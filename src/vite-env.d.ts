@@ -1,3 +1,5 @@
+// Ambient types of the build: the Svelte and Vite client types and the two constants the Vite config defines.
+
 /// <reference types="svelte" />
 /// <reference types="vite/client" />
 

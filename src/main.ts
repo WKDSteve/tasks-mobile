@@ -1,3 +1,6 @@
+// The start of the page: takes the pairing code, a share and a tapped notice out of the address, wires the app to the
+// hub (or to the synthetic vault of the fake build), this phone's device key, its stores and timers, and mounts it.
+
 import { mount } from 'svelte';
 import { ApiError, HubClient } from 'appkit-ui/client';
 import { canConfirm, confirmHeader, indexedDbDeviceStore, type DeviceDeps } from 'appkit-ui/device';
