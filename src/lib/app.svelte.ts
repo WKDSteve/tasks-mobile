@@ -951,20 +951,27 @@ export class App {
     this.sheetsProblem = null;
     this.codePlaces = null;
     if (!this.source || this.connection === 'offline') return;
+    let detail: TaskDetail;
     try {
-      this.detail = await this.source.task(brief.id);
+      detail = await this.source.task(brief.id);
     } catch (error) {
-      this.failed(error);
+      if (this.opened?.id === brief.id) this.failed(error);
       return;
     }
-    await this.loadSheets(brief.id);
-    await this.loadCode(brief.id);
+    // Another task was opened while this one was read: it keeps its own detail, and this read asks nothing more.
+    if (this.opened?.id !== brief.id) return;
+    this.detail = detail;
+    // The sheets go through the testing hub and may take long: the places do not wait for them.
+    await Promise.all([this.loadSheets(brief.id), this.loadCode(brief.id, detail.task.hasCode === true)]);
   }
 
-  /** The places in code of the task, when it names some; a hub that cannot say (an older one) leaves the section out. */
-  private async loadCode(id: string): Promise<void> {
+  /**
+   * The places in code of the task `id`, when its entry names some (`hasCode` of the detail read for that very task); a
+   * hub that cannot say (an older one) leaves the section out.
+   */
+  private async loadCode(id: string, hasCode: boolean): Promise<void> {
     const source = this.source;
-    if (!source || this.connection !== 'live' || !this.detail?.task.hasCode) return;
+    if (!source || this.connection !== 'live' || !hasCode) return;
     try {
       const places = await source.codePlaces(id);
       if (this.opened?.id === id) this.codePlaces = places.length > 0 ? places : null;
@@ -1180,7 +1187,11 @@ export class App {
     try {
       const detail = await this.source.task(brief.id);
       // Another task was opened while this was read (a read the timer of a run started): it keeps its own detail.
-      if (this.opened?.id === brief.id) this.detail = detail;
+      if (this.opened?.id !== brief.id) return;
+      this.detail = detail;
+      // The places may have changed on the PC, or were not read before (the task was opened offline).
+      await this.loadCode(brief.id, detail.task.hasCode === true);
+      if (this.opened?.id === brief.id && detail.task.hasCode !== true) this.codePlaces = null;
     } catch (error) {
       if (this.opened?.id === brief.id) this.failed(error);
     }

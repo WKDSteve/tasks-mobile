@@ -119,13 +119,17 @@
               {#each group.places as p, i (i)}
                 <li data-code-place={p.place}>
                   <code class="untrusted" translate="no">{markHidden((p.path === '' ? '/' : p.path) + (p.name ? `#${p.name}` : ''))}</code>
-                  {#if p.docmap === 'stale'}<span class="stale" title={t('code.stale_hint')} data-code-stale>{t('code.stale')}</span>{/if}
+                  {#if p.docmap === 'stale'}<span class="stale" data-code-stale>{t('code.stale')}</span>{/if}
                   {#if p.githubFile && p.path !== ''}<a href={p.githubFile} target="_blank" rel="noopener noreferrer" data-code-file>{t('code.file')}</a>{/if}
                 </li>
               {/each}
             </ul>
           </div>
         {/each}
+        {#if app.codePlaces?.some((p) => p.docmap === 'stale')}
+          <!-- what "outdated" means, as text: a phone has no hover for a title -->
+          <p class="muted" data-code-stale-note>{t('code.stale')}: {t('code.stale_hint')}</p>
+        {/if}
       </section>
     {/if}
 
@@ -260,7 +264,9 @@
   .code a {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 44px;
+    min-width: 44px;
   }
   .repo-head {
     display: flex;

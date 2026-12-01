@@ -1537,6 +1537,53 @@ describe('the test sheets of a task, run on the PC', () => {
     expect(app.codePlaces).toBeNull();
   });
 
+  it('a late read of a task opened before decides nothing for the task opened after it', async () => {
+    const fake = new FakeSource();
+    fake.deviceLevel = 'trigger';
+    const app = new App(deps(fake, { device: fakeDevice(true) }));
+    await app.start(null);
+    const read = fake.task.bind(fake);
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const OTHER = 'kitchen/fix-the-tap';
+    fake.task = async (id: string) => {
+      if (id === OTHER) await held;
+      return read(id);
+    };
+    // The task without places is opened first, its read held back; the task with places is opened after it.
+    const first = app.openTask(app.view!.tasks.find((t) => t.id === OTHER)!);
+    await app.openTask(app.view!.tasks.find((t) => t.id === ID)!);
+    release();
+    await first;
+    expect(app.opened?.id).toBe(ID);
+    expect(app.detail?.task.id, 'the late read keeps no detail').toBe(ID);
+    expect(app.codePlaces?.[0]?.place).toBe('src/pump.rs#start');
+  });
+
+  it('the places do not wait for the test sheets', async () => {
+    const fake = new FakeSource();
+    fake.deviceLevel = 'trigger';
+    fake.testingLinked = true;
+    const app = new App(deps(fake, { device: fakeDevice(true) }));
+    await app.start(null);
+    fake.testingSheets = () => new Promise(() => {});
+    void app.openTask(app.view!.tasks.find((t) => t.id === ID)!);
+    await vi.waitFor(() => expect(app.codePlaces?.length).toBe(4));
+  });
+
+  it('reads the places again when the task is read again (a change of its status)', async () => {
+    const { app, fake } = await opened();
+    const asked: string[] = [];
+    const codePlaces = fake.codePlaces.bind(fake);
+    fake.codePlaces = async (id: string) => {
+      asked.push(id);
+      return codePlaces(id);
+    };
+    await app.setStatus(app.opened!, 'doing');
+    expect(asked).toEqual([ID]);
+    expect(app.codePlaces?.length).toBe(4);
+  });
+
   it('shows the sheets, starts them with the confirmation of exactly that request, and follows the run', async () => {
     const { app, fake } = await opened();
     expect(app.sheets).toEqual(['watering.sheet.lua', 'hoses.sheet.lua']);

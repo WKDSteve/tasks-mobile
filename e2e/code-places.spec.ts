@@ -18,6 +18,12 @@ test('the places in code of a task by repo, with GitHub only; axe', async ({ pag
     'https://github.com/example-garden/garden/blob/HEAD/src/pump.rs',
   );
   await expect(garden.locator('[data-code-place="src/old_valve.rs"] [data-code-stale]')).toBeVisible();
+  // what "outdated" means stands as text (a phone has no hover), and every link is a target of 44 px at least
+  await expect(section.locator('[data-code-stale-note]')).toContainText('no longer knows this place');
+  for (const link of await section.locator('a').all()) {
+    const box = await link.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44, `${await link.textContent()}: ${JSON.stringify(box)}`).toBe(true);
+  }
   await expect(section.locator('[data-code-repo="sensors"] a')).toHaveCount(0);
   await expect(section.locator('[data-code-repo="evil"] a')).toHaveCount(0);
   await expect(section.locator('button')).toHaveCount(0);
