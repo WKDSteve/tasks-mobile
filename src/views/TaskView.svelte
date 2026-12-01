@@ -12,6 +12,20 @@
   let { app, t }: { app: App; t: Translate } = $props();
 
   const task = $derived(app.detail?.task ?? app.opened);
+  /** The places in code by repo, in the order the task names them (the hub resolved them; read only here). */
+  const codeRepos = $derived.by(() => {
+    const out: { repo: string; github: string | null; places: NonNullable<typeof app.codePlaces> }[] = [];
+    for (const p of app.codePlaces ?? []) {
+      let group = out.find((g) => g.repo === p.repo);
+      if (!group) {
+        group = { repo: p.repo, github: p.github ?? null, places: [] };
+        out.push(group);
+      }
+      group.github ??= p.github ?? null;
+      group.places.push(p);
+    }
+    return out;
+  });
   const round = $derived(task ? roundOf(task) : null);
   const waits = $derived(task ? waitsFor(task) : null);
   let chosen = $state<Status | ''>('');
@@ -89,6 +103,30 @@
           {/if}
         </div>
       </dialog>
+    {/if}
+
+    {#if codeRepos.length > 0}
+      <!-- The places in code the task names, read only: GitHub only (the docmap page opens on the PC). -->
+      <section class="code" data-testid="code-places" aria-label={t('code.title')}>
+        <h3>{t('code.title')}</h3>
+        {#each codeRepos as group (group.repo)}
+          <div class="repo" role="group" aria-label={t('code.repo', { repo: group.repo })} data-code-repo={group.repo}>
+            <p class="repo-head">
+              <span class="chip untrusted" translate="no">{markHidden(group.repo)}</span>
+              {#if group.github}<a href={group.github} target="_blank" rel="noopener noreferrer" data-code-github>{t('code.github')}</a>{/if}
+            </p>
+            <ul>
+              {#each group.places as p, i (i)}
+                <li data-code-place={p.place}>
+                  <code class="untrusted" translate="no">{markHidden((p.path === '' ? '/' : p.path) + (p.name ? `#${p.name}` : ''))}</code>
+                  {#if p.docmap === 'stale'}<span class="stale" title={t('code.stale_hint')} data-code-stale>{t('code.stale')}</span>{/if}
+                  {#if p.githubFile && p.path !== ''}<a href={p.githubFile} target="_blank" rel="noopener noreferrer" data-code-file>{t('code.file')}</a>{/if}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/each}
+      </section>
     {/if}
 
     {#if app.sheets !== null || app.sheetsProblem !== null}
@@ -205,6 +243,43 @@
   .option.chosen {
     border-color: var(--ok);
     background: var(--accent-soft);
+  }
+  .code ul {
+    list-style: none;
+    margin: 4px 0 10px;
+    padding: 0 0 0 10px;
+  }
+  .code li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  .code a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .repo-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+  }
+  .chip {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 10px;
+    font-weight: 600;
+  }
+  .stale {
+    color: var(--warn);
+    border: 1px solid var(--warn);
+    border-radius: 6px;
+    padding: 0 6px;
   }
   .body {
     margin-top: 14px;

@@ -26,6 +26,7 @@ function source(answers: ((op: QueueOp) => OpOutcome | Error)[]): DataSource & {
     hello: async () => ({ version: '', engineReady: true, engineProblem: null, capabilities: null }),
     level: async () => 'change' as const,
     testingSheets: async () => [],
+    codePlaces: async () => [],
     testingRun: async () => ({ available: false, run: null }),
     testingStart: async () => {
       throw new Error('unused');

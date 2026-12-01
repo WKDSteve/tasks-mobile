@@ -66,6 +66,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       hello: () => gate(() => fake.hello()),
       level: () => gate(() => fake.level()),
       testingSheets: (id) => gate(() => fake.testingSheets(id)),
+      codePlaces: (id) => gate(() => fake.codePlaces(id)),
       testingRun: () => gate(() => fake.testingRun()),
       testingStart: (id, confirm) => gate(() => fake.testingStart(id, confirm)),
       vault: () => gate(() => fake.vault()),
@@ -1516,6 +1517,25 @@ describe('the test sheets of a task, run on the PC', () => {
     await app.openTask(app.view!.tasks.find((t) => t.id === ID)!);
     return { app, fake };
   }
+
+  it('reads the places in code of a task that names some, and none for one that does not', async () => {
+    const { app, fake } = await opened();
+    expect(app.codePlaces?.map((p) => [p.place, p.docmap, p.github ?? null])).toEqual([
+      ['src/pump.rs#start', 'found', 'https://github.com/example-garden/garden'],
+      ['src/old_valve.rs', 'stale', 'https://github.com/example-garden/garden'],
+      ['sensors:lib/moisture.c', 'no_map', null],
+      ['evil:x', 'no_map', null],
+    ]);
+    const asked: string[] = [];
+    const codePlaces = fake.codePlaces.bind(fake);
+    fake.codePlaces = async (id: string) => {
+      asked.push(id);
+      return codePlaces(id);
+    };
+    await app.openTask(app.view!.tasks.find((t) => t.id !== ID)!);
+    expect(asked, 'a task without places asks nothing').toEqual([]);
+    expect(app.codePlaces).toBeNull();
+  });
 
   it('shows the sheets, starts them with the confirmation of exactly that request, and follows the run', async () => {
     const { app, fake } = await opened();

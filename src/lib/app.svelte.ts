@@ -15,7 +15,7 @@ import { contactOp, type ContactForm, type ContactProblem } from './contactForm'
 import { localDay } from './today';
 import { RESULT_MAX } from './exercise';
 import type { CacheStore } from 'appkit-ui/cache';
-import type { CaptureKind, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, PathBrief, PathDetail, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
+import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, PathBrief, PathDetail, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
 import type { TextKey } from './i18n';
 import type { Shared } from './share';
 
@@ -153,6 +153,8 @@ export class App {
   sheets = $state<string[] | null>(null);
   /** Why there are no sheets to show: the code of the hub (`testing_not_linked`, ...). */
   sheetsProblem = $state<string | null>(null);
+  /** The places in code of the opened task (`null`: none, not asked, or the hub could not say). */
+  codePlaces = $state<CodePlace[] | null>(null);
   /** Where the run of the testing hub stands, as last asked. */
   testing = $state<TestingRun | null>(null);
   /** Whether this device can confirm a start (paired with a confirmation key). */
@@ -947,6 +949,7 @@ export class App {
     this.screen = 'task';
     this.sheets = null;
     this.sheetsProblem = null;
+    this.codePlaces = null;
     if (!this.source || this.connection === 'offline') return;
     try {
       this.detail = await this.source.task(brief.id);
@@ -955,6 +958,19 @@ export class App {
       return;
     }
     await this.loadSheets(brief.id);
+    await this.loadCode(brief.id);
+  }
+
+  /** The places in code of the task, when it names some; a hub that cannot say (an older one) leaves the section out. */
+  private async loadCode(id: string): Promise<void> {
+    const source = this.source;
+    if (!source || this.connection !== 'live' || !this.detail?.task.hasCode) return;
+    try {
+      const places = await source.codePlaces(id);
+      if (this.opened?.id === id) this.codePlaces = places.length > 0 ? places : null;
+    } catch (error) {
+      if (!(error instanceof HubRefused) && !(error instanceof Unreachable)) this.failed(error);
+    }
   }
 
   /** The test sheets of the task, and whether a run can be confirmed here; a hub without the way says why. */
@@ -1284,6 +1300,7 @@ export class App {
     this.level = null;
     this.sheets = null;
     this.sheetsProblem = null;
+    this.codePlaces = null;
     this.testing = null;
     this.confirmable = false;
     this.detail = null;

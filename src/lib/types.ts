@@ -35,6 +35,8 @@ export interface TaskBrief {
   repeatStep?: number;
   /** The task or path (or point of one) the routine waits for; with no `due` it has not started yet. */
   repeatAfter?: string;
+  /** The task names places in code (`code:`): its section "Betrifft" asks the hub for them. */
+  hasCode?: true;
   /** The version the engine read: every change sends it back (`if_match`), so a newer file is never overwritten. */
   etag: string | null;
 }
@@ -79,6 +81,22 @@ export interface Question {
   title: string;
   answered: boolean;
   options: QuestionOption[];
+}
+
+/**
+ * A place in code a task names (`code:`), as the hub resolves it (`/api/tasks/code`): its repo, whether the docmap map
+ * of the repo still names it, and its addresses on GitHub (only `https://github.com/...`; anything else is left out).
+ */
+export interface CodePlace {
+  /** As the task writes it, untrusted text. */
+  place: string;
+  repo: string;
+  /** Repo-relative; empty: the root of the repo. */
+  path: string;
+  name?: string;
+  docmap: 'found' | 'stale' | 'no_map';
+  github?: string;
+  githubFile?: string;
 }
 
 export interface TaskDetail {

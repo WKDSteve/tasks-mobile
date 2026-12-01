@@ -6,12 +6,12 @@
 //
 // The names are neutral (APP-01): nothing here is a real area or a real task.
 
-import { areaClasses, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, testingRun, testingSheets, opOutcome, pathDetail, pathList, taskDetail, vaultView } from './parse';
+import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, testingRun, testingSheets, opOutcome, pathDetail, pathList, taskDetail, vaultView } from './parse';
 import { AnswerLost, HubRefused, Unreachable, type DataSource } from './source';
 import { hasBlock, needsResult } from './exercise';
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 interface FakeTask {
   id: string;
@@ -347,6 +347,25 @@ export class FakeSource implements DataSource, FakeControls {
   deviceLevel: Right | null = 'change';
   testingLinked = true;
   readonly testingStarts: { id: string; confirm: string }[] = [];
+  /** The places in code a task names, as the hub resolves them (`/api/tasks/code`). */
+  private readonly code: Record<string, Record<string, unknown>[]> = {
+    'garden/water-the-plants': [
+      {
+        place: 'src/pump.rs#start',
+        repo: 'garden',
+        path: 'src/pump.rs',
+        name: 'start',
+        docmap: 'found',
+        github: 'https://github.com/example-garden/garden',
+        github_file: 'https://github.com/example-garden/garden/blob/HEAD/src/pump.rs',
+        open: true,
+      },
+      { place: 'src/old_valve.rs', repo: 'garden', path: 'src/old_valve.rs', docmap: 'stale', github: 'https://github.com/example-garden/garden', github_file: 'https://github.com/example-garden/garden/blob/HEAD/src/old_valve.rs' },
+      { place: 'sensors:lib/moisture.c', repo: 'sensors', path: 'lib/moisture.c', docmap: 'no_map' },
+      { place: 'evil:x', repo: 'evil', path: 'x', docmap: 'no_map', github: 'javascript:alert(1)', github_file: 'https://evil.example/x' },
+    ],
+  };
+
   /** The sheets that name a task, as a testing hub would find them. */
   private readonly sheets: Record<string, string[]> = { 'garden/water-the-plants': ['watering.sheet.lua', 'hoses.sheet.lua'] };
   private run: TestingRun['run'] = null;
@@ -429,6 +448,7 @@ export class FakeSource implements DataSource, FakeControls {
       ...(t.repeatStep !== undefined ? { repeat_step: t.repeatStep } : {}),
       ...(t.repeatAfter !== undefined ? { repeat_after: t.repeatAfter } : {}),
       ...(open > 0 ? { open_questions: open } : {}),
+      ...(this.code[t.id] ? { code: this.code[t.id]!.map((p) => p['place']) } : {}),
       etag: `e${t.etag}`,
     };
   }
@@ -471,6 +491,11 @@ export class FakeSource implements DataSource, FakeControls {
     // As the hub: no testing is no error, only `linked: false`.
     const doc = { kind: 'tasks.testing_sheets', schema: 1, id, linked: this.testingLinked, sheets: this.testingLinked ? (this.sheets[id] ?? []) : [] };
     return testingSheets(doc, id);
+  }
+
+  async codePlaces(id: string): Promise<CodePlace[]> {
+    this.reachable();
+    return codePlaces({ kind: 'tasks.code_places', schema: 1, id, places: this.code[id] ?? [] }, id);
   }
 
   async testingRun(): Promise<TestingRun> {

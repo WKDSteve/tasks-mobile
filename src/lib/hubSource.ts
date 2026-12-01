@@ -2,11 +2,11 @@
 // the kit's `HubClient`; this file maps the routes and turns every failure into one of the errors of `source.ts`.
 
 import { HubClient } from 'appkit-ui/client';
-import { areaClasses, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, OP_ERROR_CODES, opOutcome, pathDetail, pathList, taskDetail, testingRun, testingSheets, vaultView } from './parse';
+import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, OP_ERROR_CODES, opOutcome, pathDetail, pathList, taskDetail, testingRun, testingSheets, vaultView } from './parse';
 import { pushKey, type PushSubscriptionBody } from './push';
 import type { Right } from './rights';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
-import type { ConfirmRequest, ContactBrief, ContactDetail, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpErrorCode, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpErrorCode, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 /** How long a read may take before the page calls the hub unreachable (MSEC-08). */
 export const READ_TIMEOUT_MS = 15_000;
@@ -222,6 +222,10 @@ export class HubSource implements DataSource {
 
   async testingSheets(id: string): Promise<string[] | null> {
     return testingSheets(await this.read(`/api/tasks/testing_sheets?id=${idParam(id)}`), id);
+  }
+
+  async codePlaces(id: string): Promise<CodePlace[]> {
+    return codePlaces(await this.read(`/api/tasks/code?id=${idParam(id)}`), id);
   }
 
   async testingRun(): Promise<TestingRun> {

@@ -29,6 +29,9 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
 - The routes the page uses: `GET /api/tasks/hello`, `/api/tasks/areas`, `/api/tasks/snapshot`, `/api/tasks/next`,
   `/api/tasks/task`, `/api/tasks/done_preview`, `/api/tasks/device` (the level of this device now; a hub without it
   leaves the page at read, create and change), `/api/tasks/testing_sheets`, `/api/tasks/testing_run`,
+  `/api/tasks/code` (the places in code of a task that names some, its section "Betrifft", read only: by repo, with
+  the repository and the file on GitHub; an address that is not `https://github.com/` is not shown, and a hub without the
+  route leaves the section out),
   `/api/tasks/paths`, `/api/tasks/path` (the learning paths, cut by the hub; a point is ticked with `node_set`, an exercise point
   learned with its `result` in the same `node_set` where `hello` names the capability `node_result`),
   `/api/tasks/learn_next`, `/api/tasks/learn_history` (the page Lernen: the next steps and the series by day, asked of

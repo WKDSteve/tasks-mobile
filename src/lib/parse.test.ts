@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaClasses, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, pathDetail, pathList, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
+import { areaClasses, codePlaces, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, pathDetail, pathList, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
 
 const classes = new Map([
   ['garden', 'public' as const],
@@ -262,6 +262,51 @@ describe('the level of the device', () => {
     for (const doc of [{ kind: 'tasks.device', level: 'admin' }, { kind: 'tasks.device' }, { kind: 'tasks.hello', level: 'read' }, null]) {
       expect(() => deviceLevel(doc)).toThrow(ShapeError);
     }
+  });
+});
+
+describe('the places in code of a task', () => {
+  const place = (over: Record<string, unknown> = {}) => ({ place: 'a.lua', repo: 'r', path: 'a.lua', docmap: 'found', ...over });
+
+  it('reads the places of this task only, with the addresses of GitHub alone', () => {
+    const doc = {
+      kind: 'tasks.code_places',
+      id: 'a/b',
+      places: [
+        place({ name: 'M.f', github: 'https://github.com/o/r', github_file: 'https://github.com/o/r/blob/HEAD/a.lua', open: true }),
+        place({ place: 'x', path: 'x', docmap: 'stale' }),
+      ],
+    };
+    expect(codePlaces(doc, 'a/b')).toEqual([
+      { place: 'a.lua', repo: 'r', path: 'a.lua', name: 'M.f', docmap: 'found', github: 'https://github.com/o/r', githubFile: 'https://github.com/o/r/blob/HEAD/a.lua' },
+      { place: 'x', repo: 'r', path: 'x', docmap: 'stale' },
+    ]);
+    expect(() => codePlaces({ ...doc, id: 'a/c' }, 'a/b')).toThrow(ShapeError);
+    expect(() => codePlaces({ kind: 'tasks.task', id: 'a/b', places: [] }, 'a/b')).toThrow(ShapeError);
+  });
+
+  it('leaves out an address that is not GitHub, a place without its repo or with an unknown state, and keeps at most 50', () => {
+    const bad = [
+      place({ github: 'javascript:alert(1)', github_file: 'https://evil.example/a.lua' }),
+      place({ github: 'https://github.com.evil.example/o/r', github_file: 'https://github.com/o/r/blob/HEAD/../../x' }),
+      place({ github: 'https://user@github.com/o/r', github_file: 'http://github.com/o/r/blob/HEAD/a.lua' }),
+    ];
+    for (const p of codePlaces({ kind: 'tasks.code_places', id: 'a/b', places: bad }, 'a/b')) {
+      expect(p.github, JSON.stringify(p)).toBeUndefined();
+      expect(p.githubFile, JSON.stringify(p)).toBeUndefined();
+    }
+    const odd = [place({ repo: '' }), place({ docmap: 'maybe' }), place({ path: 3 }), null, 'a.lua'];
+    expect(codePlaces({ kind: 'tasks.code_places', id: 'a/b', places: odd }, 'a/b')).toEqual([]);
+    const many = Array.from({ length: 60 }, (_, i) => place({ place: `f${i}` }));
+    expect(codePlaces({ kind: 'tasks.code_places', id: 'a/b', places: many }, 'a/b')).toHaveLength(50);
+  });
+
+  it('a task entry says whether the task names places at all', () => {
+    const entry = { id: 'a/b', area: 'a', title: 'B', status: 'open' };
+    expect(taskBrief({ ...entry, code: ['x.lua'] })?.hasCode).toBe(true);
+    expect(taskBrief({ ...entry, code: [] })?.hasCode).toBeUndefined();
+    expect(taskBrief({ ...entry, code: [1] })?.hasCode).toBeUndefined();
+    expect(taskBrief(entry)?.hasCode).toBeUndefined();
   });
 });
 

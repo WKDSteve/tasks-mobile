@@ -4,6 +4,7 @@
 
 import type {
   AreaInfo,
+  CodePlace,
   DataClass,
   DonePreview,
   HubHello,
@@ -123,6 +124,7 @@ export function taskBrief(value: unknown): TaskBrief | null {
     ...(repeat !== null ? { repeat } : {}),
     ...(step !== null && step >= 1 ? { repeatStep: step } : {}),
     ...(after !== null ? { repeatAfter: after } : {}),
+    ...(Array.isArray(value['code']) && value['code'].some((c) => typeof c === 'string' && c !== '') ? { hasCode: true as const } : {}),
     etag: str(value['etag'], 200),
   };
 }
@@ -675,6 +677,49 @@ export function deviceLevel(doc: unknown): Right {
  * `/api/tasks/testing_sheets`: the names of the sheets that name the task `id` (only for that id); `null` when the PC is
  * not paired with testing (`linked: false`), which is the usual case and nothing to show.
  */
+const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+const GITHUB_FILE = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}(?:\/blob\/HEAD\/[A-Za-z0-9._~%/-]+)?$/;
+
+/** An address on GitHub as the hub gave it, or null: only a repository of github.com, and a file below it. */
+function githubUrl(value: unknown, file: boolean): string | null {
+  if (typeof value !== 'string' || !(file ? GITHUB_FILE : GITHUB_REPO).test(value)) return null;
+  return value.includes('/../') || value.endsWith('/..') ? null : value;
+}
+
+const DOCMAP_STATES: readonly CodePlace['docmap'][] = ['found', 'stale', 'no_map'];
+
+/**
+ * `/api/tasks/code`: the places in code of the task `id`, at most 50; a place without its repo or with a state the page
+ * does not know is left out, an address that is not GitHub's too (`open` is the PC's: a phone opens nothing).
+ */
+export function codePlaces(doc: unknown, id: string): CodePlace[] {
+  if (!isObj(doc) || doc['kind'] !== 'tasks.code_places' || doc['id'] !== id || !Array.isArray(doc['places'])) {
+    throw new ShapeError('code places');
+  }
+  const out: CodePlace[] = [];
+  for (const p of doc['places'].slice(0, 50)) {
+    if (!isObj(p)) continue;
+    const place = str(p['place'], 300);
+    const repo = str(p['repo'], 300);
+    const path = str(p['path'], 300);
+    const docmap = DOCMAP_STATES.find((s) => s === p['docmap']);
+    if (place === null || place === '' || repo === null || repo === '' || path === null || docmap === undefined) continue;
+    const name = str(p['name'], 300);
+    const github = githubUrl(p['github'], false);
+    const githubFile = githubUrl(p['github_file'], true);
+    out.push({
+      place,
+      repo,
+      path,
+      ...(name !== null && name !== '' ? { name } : {}),
+      docmap,
+      ...(github !== null ? { github } : {}),
+      ...(githubFile !== null ? { githubFile } : {}),
+    });
+  }
+  return out;
+}
+
 export function testingSheets(doc: unknown, id: string): string[] | null {
   if (!isObj(doc) || doc['kind'] !== 'tasks.testing_sheets' || doc['id'] !== id || !Array.isArray(doc['sheets'])) {
     throw new ShapeError('testing sheets');

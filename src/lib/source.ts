@@ -4,7 +4,7 @@
 
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { ConfirmRequest, ContactBrief, ContactDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 /** The hub could not be reached at all (no tunnel, no network): the page is offline, the write waits. */
 export class Unreachable extends Error {
@@ -91,6 +91,8 @@ export interface DataSource {
   upload(id: string, file: Blob, name: string, kind?: UploadKind): Promise<OpOutcome>;
   /** The names of the test sheets that name the task `id` (the testing hub, through this hub); `null`: no testing. */
   testingSheets(id: string): Promise<string[] | null>;
+  /** The places in code the task `id` names, resolved by the hub (its section "Betrifft", read only). */
+  codePlaces(id: string): Promise<CodePlace[]>;
   /** Where the run of the testing hub stands. */
   testingRun(): Promise<TestingRun>;
   /**
