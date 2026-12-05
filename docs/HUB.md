@@ -32,7 +32,10 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   `/api/tasks/code` (the places in code of a task that names some, its section "Betrifft", read only: by repo, with
   the repository and the file on GitHub; an address that is not `https://github.com/` is not shown, and a hub without the
   route leaves the section out),
-  `/api/tasks/paths`, `/api/tasks/path` (the learning paths, cut by the hub; a point is ticked with `node_set`, an exercise point
+  `/api/tasks/paths`, `/api/tasks/path` (the learning paths, cut by the hub; the competence map asks `paths` with
+  `include_done=1` where `hello` names the capability `requires`, and reads `stage`, `project`, `requires`,
+  `waiting_on` of each path and `requires_cycles`, `done_projects` of the list, each id only of a released area; a hub
+  whose cut leaves them out gets the list without stages and a sentence why; a point is ticked with `node_set`, an exercise point
   learned with its `result` in the same `node_set` where `hello` names the capability `node_result`),
   `/api/tasks/learn_next`, `/api/tasks/learn_history` (the page Lernen: the next steps and the series by day, asked of
   the engine for the released areas alone and cut by the hub),

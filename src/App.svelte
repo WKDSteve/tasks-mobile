@@ -73,6 +73,11 @@
     <Learn {app} {t} />
   {:else if app.screen === 'paths'}
     <PathList {app} {t} />
+  {:else if app.screen === 'pathmap'}
+    <!-- Loaded when first opened: it is not part of the start, whose size the tunnel pays for (tools/check-bundle-size.mjs). -->
+    {#await import('./views/PathMap.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="pathmap-load-failed"
+        >{t('pathmap.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'path'}
     <PathView {app} {t} />
   {:else if app.screen === 'meetings'}
@@ -95,7 +100,7 @@
     <button aria-current={app.screen === 'today' ? 'page' : undefined} onclick={() => (app.screen = 'today')}>{t('nav.today')}</button>
     <button aria-current={app.screen === 'list' ? 'page' : undefined} onclick={() => (app.screen = 'list')}>{t('nav.list')}</button>
     {#if app.hasPaths}
-      <button aria-current={app.screen === 'learn' || app.screen === 'paths' || app.screen === 'path' ? 'page' : undefined} onclick={() => void app.openLearn()}
+      <button aria-current={app.screen === 'learn' || app.screen === 'paths' || app.screen === 'pathmap' || app.screen === 'path' ? 'page' : undefined} onclick={() => void app.openLearn()}
         >{t('nav.paths')}</button
       >
     {/if}

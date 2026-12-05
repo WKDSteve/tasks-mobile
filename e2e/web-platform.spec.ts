@@ -207,6 +207,11 @@ test('every control of every screen is at least 44 px, a checkbox with its label
       await page.getByTestId('learn-all-paths').click();
     }],
     ['Path', () => page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click()],
+    ['Competence map', async () => {
+      await page.getByRole('button', { name: 'Learn', exact: true }).click();
+      await page.getByTestId('learn-pathmap').click();
+      await expect(page.locator('[data-path="garden/lernpfad-c"]')).toBeVisible();
+    }],
     ['Meeting', async () => {
       await page.getByRole('button', { name: 'Today', exact: true }).click();
       await page.getByTestId('meetings').locator(MEETING).click();

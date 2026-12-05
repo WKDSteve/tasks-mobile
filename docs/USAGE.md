@@ -177,3 +177,22 @@ PC says to tick the point off there. A point already learned shows its result in
 
 The next step on **Learn** carries no note: an exercise point that asks for a proof is learned in its path, not from the
 step.
+
+### The competence map
+
+**Learn** › **Competence map** shows which path builds on which (`requires:` in the path's file), as a list: one group
+per project, the paths without a project after them, and the paths of a circle of requirements last, in a dashed red
+group that says to resolve it in the files. Each path shows
+
+- its stage, a symbol and a word: `✓ finished`, `◐ running`, `🔒 waiting on <title>` (an open **hard** requirement, also
+  one of its project), `○ not started`, `‖ paused`;
+- a `!` when a **soft** requirement is still open (a hint only: the path keeps its stage);
+- its progress (`18 of 40`);
+- **Needs**: each requirement with `hard`/`soft` and `met`/`open`; one of an area this phone may not see is said as
+  `not released`, never named;
+- **Required for**: the paths that build on it.
+
+A tap opens the path; its back button returns to the map. **Hide finished** hides the finished paths and is kept on
+this phone. The map only reads: requirements are set in the files on the PC. Every stage and every "met" is the
+engine's; the page computes none of them. A hub that does not send them to a phone yet lists the paths without them
+and says so. The drawn map with boxes and arrows is on the PC (tasks-desktop, **Competence map**).

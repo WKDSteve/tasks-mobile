@@ -4,7 +4,7 @@
 
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 /** The hub could not be reached at all (no tunnel, no network): the page is offline, the write waits. */
 export class Unreachable extends Error {
@@ -67,6 +67,11 @@ export interface DataSource {
   task(id: string): Promise<TaskDetail>;
   /** The learning paths of the areas this phone may show; `partial`: some could not be read on the PC. */
   paths(): Promise<{ paths: PathBrief[]; partial: boolean }>;
+  /**
+   * The learning paths for the competence map: with `includeDone` (only where the engine has `requires`) the finished
+   * ones too, with the circles of requirements and the finished projects they name.
+   */
+  pathMap(includeDone: boolean): Promise<PathMapData>;
   /** One learning path with its points. */
   path(id: string): Promise<PathDetail>;
   /** The next point to learn of each running path of the shown areas (`HubRefused` from a hub without the way). */

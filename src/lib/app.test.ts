@@ -72,6 +72,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       vault: () => gate(() => fake.vault()),
       task: (id) => gate(() => fake.task(id)),
       paths: () => gate(() => fake.paths()),
+      pathMap: (includeDone: boolean) => gate(() => fake.pathMap(includeDone)),
       meetings: (since, until) => gate(() => fake.meetings(since, until)),
       meeting: (id) => gate(() => fake.meeting(id)),
       contacts: () => gate(() => fake.contacts()),
@@ -1720,6 +1721,40 @@ describe('App, the page Lernen', () => {
     await app.setLearnPeriod('year');
     expect(p.kept.get('tasks-mobile.learn-period')).toBe('year');
     expect(app.learnShown?.days.length).toBeGreaterThan(0);
+  });
+
+  it('reads the competence map with the finished paths, keeps "hide finished" and opens a path with the way back', async () => {
+    const fake = new FakeSource();
+    const p = prefs();
+    p.kept.set('tasks-mobile.pathmap-hide-done', '1');
+    const app = new App(deps(fake, { now: realNow, prefs: p }));
+    await app.start(null);
+    expect(app.hasRequires).toBe(true);
+    await app.openPathMap();
+    expect(app.screen).toBe('pathmap');
+    expect(app.pathMapHideDone).toBe(true);
+    expect(app.pathMap?.paths.map((x) => [x.id, x.stage])).toEqual([
+      ['garden/lernpfad-rust', 'idle'],
+      ['garden/lernpfad-c', 'done'],
+    ]);
+    expect(JSON.stringify(app.pathMap)).not.toContain('SECRET-MARKER');
+    expect(app.view?.projects).toEqual([{ id: 'garden/projekt-programmieren', title: 'Programmieren' }]);
+    app.setPathMapHideDone(false);
+    expect(p.kept.get('tasks-mobile.pathmap-hide-done')).toBe('0');
+    await app.openPath(app.pathMap!.paths[0]!, 'pathmap');
+    expect(app.pathFrom).toBe('pathmap');
+    await app.openPaths();
+    await app.openPath(app.paths![0]!);
+    expect(app.pathFrom).toBe('paths');
+  });
+
+  it('asks the map without the finished paths when the engine has no requirements', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { now: realNow }));
+    await app.start(null);
+    app.capabilities = ['paths', 'path'];
+    await app.openPathMap();
+    expect(app.pathMap?.paths.map((x) => x.id)).toEqual(['garden/lernpfad-rust']);
   });
 
   it('ticks the next step with the version of its path; the step after it is next and today counts it', async () => {

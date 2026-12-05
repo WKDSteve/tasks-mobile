@@ -16,11 +16,11 @@ import { localDay } from './today';
 import { RESULT_MAX } from './exercise';
 import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
-import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, PathBrief, PathDetail, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
+import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, PathBrief, PathDetail, PathMapData, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
 import type { TextKey } from './i18n';
 import type { Shared } from './share';
 
-export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'path' | 'meetings' | 'meeting' | 'contacts' | 'contact' | 'contactform';
+export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'meetings' | 'meeting' | 'contacts' | 'contact' | 'contactform';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -878,6 +878,41 @@ export class App {
   openedPath = $state<PathBrief | null>(null);
   pathView = $state<PathDetail | null>(null);
 
+  /** Where the path opened came from: its back button returns there. */
+  pathFrom = $state<'paths' | 'pathmap'>('paths');
+
+  /** Whether the engine knows requirements between paths (capability `requires`): the competence map asks the finished ones too. */
+  get hasRequires(): boolean {
+    return this.capabilities?.includes('requires') ?? false;
+  }
+
+  /** The paths of the competence map, as last read (finished ones too where the engine has `requires`). */
+  pathMap = $state<PathMapData | null>(null);
+  /** The finished paths are hidden on the competence map (kept on this device). */
+  pathMapHideDone = $state(false);
+  private pathMapPrefRead = false;
+
+  /** The competence map (as a list), read now (only with the hub there). */
+  async openPathMap(): Promise<void> {
+    this.screen = 'pathmap';
+    if (!this.pathMapPrefRead) {
+      this.pathMapPrefRead = true;
+      this.pathMapHideDone = this.deps.prefs?.get('tasks-mobile.pathmap-hide-done') === '1';
+    }
+    if (!this.source || this.connection !== 'live') return;
+    try {
+      this.pathMap = await this.source.pathMap(this.hasRequires);
+    } catch (error) {
+      this.failed(error);
+    }
+  }
+
+  /** Hide or show the finished paths on the competence map: kept on this device. */
+  setPathMapHideDone(hide: boolean): void {
+    this.pathMapHideDone = hide;
+    this.deps.prefs?.set('tasks-mobile.pathmap-hide-done', hide ? '1' : '0');
+  }
+
   /** The list of the learning paths, read now (only with the hub there). */
   async openPaths(): Promise<void> {
     this.screen = 'paths';
@@ -891,7 +926,8 @@ export class App {
     }
   }
 
-  async openPath(brief: PathBrief): Promise<void> {
+  async openPath(brief: PathBrief, from: 'paths' | 'pathmap' = 'paths'): Promise<void> {
+    this.pathFrom = from;
     this.openedPath = brief;
     this.pathView = null;
     this.screen = 'path';

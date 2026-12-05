@@ -5,8 +5,8 @@
 //   node tools/check-bundle-size.mjs [dist-dir]      checks (exit 1 over the budget)
 //   node tools/check-bundle-size.mjs --measure       prints the sizes, to set a new budget
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 /**
@@ -17,26 +17,38 @@ export const BUDGET = { rawBytes: 283_000, gzipBytes: 85_000 };
 
 const START = new Set(['.html', '.js', '.css']);
 
+/** What `index.html` loads: its module scripts, its style sheets and its module preloads (relative addresses). */
+const HTML_REF = /<(?:script|link)\b[^>]*?\b(?:src|href)="(\.\/[^"]+\.(?:js|css))"/g;
+/** A static import of a script (`import{a}from"./x.js"`, `import"./x.js"`); never `import("./x.js")`, loaded later. */
+const STATIC_IMPORT = /\bimport\s*(?:[\w\${},*\s]+?\s*from\s*)?["'](\.\.?\/[^"']+\.js)["']/g;
+
 /**
- * The files of `dir` that a phone loads at the start, with their raw and gzip sizes.
+ * The files of `dir` that a phone loads at the start, with their raw and gzip sizes: `index.html`, what it names, the
+ * scripts those import statically, and `sw.js` (also a script of the start). A part of the page loaded only when its
+ * screen opens (`import()`) is not the start.
  * @param {string} dir
  * @returns {{ path: string, raw: number, gzip: number }[]}
  */
 export function measure(dir) {
   /** @type {{ path: string, raw: number, gzip: number }[]} */
   const files = [];
-  /** @param {string} folder */
-  const walk = (folder) => {
-    for (const name of readdirSync(folder)) {
-      const path = join(folder, name);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (START.has(extname(name))) {
-        const bytes = readFileSync(path);
-        files.push({ path: path.slice(dir.length + 1), raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length });
-      }
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @param {string} rel */
+  const take = (rel) => {
+    const path = join(dir, rel);
+    if (seen.has(path) || !START.has(extname(rel)) || !existsSync(path) || !statSync(path).isFile()) return;
+    seen.add(path);
+    const bytes = readFileSync(path);
+    files.push({ path: relative(dir, path), raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length });
+    if (extname(rel) === '.html') {
+      for (const m of bytes.toString('utf8').matchAll(HTML_REF)) take(join(dirname(rel), m[1] ?? ''));
+    } else if (extname(rel) === '.js') {
+      for (const m of bytes.toString('utf8').matchAll(STATIC_IMPORT)) take(join(dirname(rel), m[1] ?? ''));
     }
   };
-  walk(dir);
+  take('index.html');
+  take('sw.js');
   return files;
 }
 

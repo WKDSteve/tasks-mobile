@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaClasses, codePlaces, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, pathDetail, pathList, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
+import { areaClasses, codePlaces, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, pathDetail, pathList, pathMapData, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
 
 const classes = new Map([
   ['garden', 'public' as const],
@@ -39,6 +39,15 @@ describe('data classes (MOB-02, fail closed)', () => {
   it('drops a task that claims a shown area its id does not belong to', () => {
     const view = vaultView(snapshot([{ id: 'secret/x', area: 'garden', title: 'smuggled' }]), classes);
     expect(view.tasks).toEqual([]);
+  });
+
+  it('keeps the projects of shown areas (id and title) for the competence map', () => {
+    const doc = {
+      ...(snapshot([]) as Record<string, unknown>),
+      projects: [{ id: 'garden/p', title: 'Programmieren' }, { id: 'secret/q', title: 'SECRET' }, { id: 'garden/r' }, 'x'],
+    };
+    expect(vaultView(doc, classes).projects).toEqual([{ id: 'garden/p', title: 'Programmieren' }]);
+    expect(vaultView(snapshot([]), classes).projects).toEqual([]);
   });
 
   it('refuses the detail of a task of a hidden area', () => {
@@ -366,6 +375,63 @@ describe('learning paths (the hub cut them; the page checks again)', () => {
     expect(paths[0]?.progress).toEqual({ learned: 1, seen: 0, dropped: 0, open: 0, blocked: 0, total: 3 });
     expect(partial).toBe(true);
     expect(() => pathList({ kind: 'tasks.snapshot' }, classes)).toThrow(ShapeError);
+  });
+
+  it('reads the stage and the requirements of a path; an id of a hidden area or another vault is never named', () => {
+    const { paths } = pathList(
+      {
+        kind: 'tasks.paths',
+        items: [
+          entry('garden/rust', 'garden', {
+            stage: 'waiting',
+            project: 'garden/prog',
+            requires: [
+              { id: 'garden/c', gate: 'hard', kind: 'path', met: false },
+              { id: 'secret/x', gate: 'soft', kind: 'path', met: false },
+              { id: 'other:garden/y', gate: 'soft', kind: 'foreign', met: false },
+              { id: 'garden/gone', gate: 'hard', kind: 'unknown', met: false },
+              { id: 'garden/odd', gate: 'weird', kind: 'nonsense', met: 'yes' },
+              'not an object',
+            ],
+            waiting_on: [{ id: 'garden/c' }, { id: 'secret/p', via: 'secret/proj' }, 7],
+          }),
+          entry('kitchen/lua', 'kitchen', { stage: 'nonsense', project: 'secret/proj' }),
+        ],
+      },
+      classes,
+    );
+    const [rust, lua] = paths;
+    expect(rust?.stage).toBe('waiting');
+    expect(rust?.project).toBe('garden/prog');
+    expect(rust?.requires).toEqual([
+      { id: 'garden/c', gate: 'hard', kind: 'path', met: false },
+      { id: null, gate: 'soft', kind: 'path', met: false },
+      { id: null, gate: 'soft', kind: 'foreign', met: false },
+      { id: 'garden/gone', gate: 'hard', kind: 'unknown', met: false },
+      { id: null, gate: 'soft', kind: 'bad', met: false },
+    ]);
+    expect(rust?.waitingOn).toEqual([{ id: 'garden/c', via: null }, { id: null, via: null }]);
+    expect(lua?.stage).toBeNull();
+    expect(lua?.project).toBeNull();
+    expect(lua?.requires).toEqual([]);
+    expect(JSON.stringify(paths)).not.toContain('secret');
+  });
+
+  it('reads the circles and finished projects of the map, of shown areas only', () => {
+    const data = pathMapData(
+      {
+        kind: 'tasks.paths',
+        items: [entry('garden/a', 'garden'), entry('garden/b', 'garden')],
+        requires_cycles: [['garden/a', 'garden/b'], ['garden/a', 'secret/z'], [], 'x'],
+        done_projects: [{ id: 'garden/p', title: 'P' }, { id: 'secret/q', title: 'SECRET' }, { id: 'garden/r' }],
+      },
+      classes,
+    );
+    expect(data.cycles).toEqual([['garden/a', 'garden/b']]);
+    expect(data.doneProjects).toEqual([{ id: 'garden/p', title: 'P' }]);
+    // A hub before the map sends neither.
+    const old = pathMapData({ kind: 'tasks.paths', items: [] }, classes);
+    expect(old).toEqual({ paths: [], partial: false, cycles: [], doneProjects: [] });
   });
 
   it('reads the points of a path, a link only as a web address, and refuses a path of a hidden area', () => {

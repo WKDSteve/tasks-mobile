@@ -6,13 +6,13 @@
 //
 // The names are neutral (APP-01): nothing here is a real area or a real task.
 
-import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, testingRun, testingSheets, opOutcome, pathDetail, pathList, taskDetail, vaultView } from './parse';
+import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
 import { AnswerLost, HubRefused, Unreachable, type DataSource } from './source';
 import { hasBlock, needsResult } from './exercise';
 import { isRemindDay, isRemindTime, type RemindPatch } from './remind';
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 interface FakeTask {
   id: string;
@@ -54,6 +54,8 @@ export interface FakeControls {
   loseNextUploadAnswer: boolean;
   /** A hub from before reminders could be set on a phone: a `set` of a device takes the status only (`not_for_devices`). */
   statusOnlyHub: boolean;
+  /** A hub from before the competence map reached a phone: its cut of `tasks.paths` drops stage and requirements. */
+  requiresCut: boolean;
   /** The level the PC gave this device (`tasks-hub devices level`); `null`: a hub that does not tell it. */
   deviceLevel: Right | null;
   /** Whether this hub is paired with the testing hub (`tasks-hub testing link`). */
@@ -394,6 +396,7 @@ export class FakeSource implements DataSource, FakeControls {
   readonly uploads: { id: string; name: string; type: string; size: number; kind?: UploadKind }[] = [];
   refuseNextUpload = false;
   statusOnlyHub = false;
+  requiresCut = false;
   loseNextUploadAnswer = false;
   /** The subscription the fake hub keeps for this device (Web Push), or `null`. */
   pushed: PushSubscriptionBody | null = null;
@@ -482,7 +485,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : [])],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : [])],
       },
     });
   }
@@ -558,6 +561,10 @@ export class FakeSource implements DataSource, FakeControls {
       }),
       // One entry claims an area its id does not start with: it is dropped by the check, not shown.
       tasks: [...open.map((t) => this.entry(t)), { id: 'vault-secret/claims-garden', area: 'garden', title: 'SECRET-MARKER' }],
+      projects: [
+        { id: 'garden/projekt-programmieren', title: 'Programmieren', areas: ['garden'], phase_order: [], valid: true },
+        { id: 'vault-secret/projekt', title: 'SECRET-MARKER', areas: ['vault-secret'], phase_order: [], valid: true },
+      ],
     };
     return vaultView(doc, this.classes(), this.nextDoc(open));
   }
@@ -640,7 +647,52 @@ export class FakeSource implements DataSource, FakeControls {
       icon: { kind: 'emoji', value: '🦀' },
       progress: this.progressOf(leaves),
       etag: `e${p.etag}`,
+      ...(this.requiresCut ? {} : this.mapFields(leaves)),
     };
+  }
+
+  /**
+   * What the engine adds for the competence map (capability `requires`): the Rust path builds on the finished C path
+   * (hard, met) and on a path of a private area (soft, open: the page must not name it); its stage as the engine names
+   * it (a point closed: `doing`).
+   */
+  private mapFields(leaves: FakePoint[]): Record<string, unknown> {
+    return {
+      project: 'garden/projekt-programmieren',
+      stage: leaves.some((x) => CLOSED.has(x.state)) ? 'doing' : 'idle',
+      requires: [
+        { id: 'garden/lernpfad-c', gate: 'hard', kind: 'path', met: true },
+        { id: 'vault-secret/lernpfad-geheim', gate: 'soft', kind: 'path', met: false },
+      ],
+      waiting_on: [],
+    };
+  }
+
+  async pathMap(includeDone: boolean): Promise<PathMapData> {
+    this.reachable();
+    const done = {
+      id: 'garden/lernpfad-c',
+      area: 'garden',
+      slug: 'lernpfad-c',
+      title: 'C lernen',
+      status: 'done',
+      summary: '',
+      progress: { learned: 3, seen: 0, dropped: 0, open: 0, blocked: 0, total: 3 },
+      etag: 'e1',
+      ...(this.requiresCut ? {} : { project: 'garden/projekt-programmieren', stage: 'done' }),
+    };
+    const doc = {
+      ...HEAD,
+      kind: 'tasks.paths',
+      items: [
+        ...this.learning.map((p) => this.pathEntry(p)),
+        ...(includeDone ? [done] : []),
+        { id: 'vault-secret/lernpfad-geheim', area: 'vault-secret', title: 'SECRET-MARKER', stage: 'idle' },
+      ],
+      partial: false,
+      ...(this.requiresCut ? {} : { requires_cycles: [], done_projects: [] }),
+    };
+    return pathMapData(doc, this.classes());
   }
 
   async paths(): Promise<{ paths: PathBrief[]; partial: boolean }> {

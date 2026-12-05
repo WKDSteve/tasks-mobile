@@ -58,7 +58,13 @@
   }
 </script>
 
-<p><button onclick={() => void app.openPaths()}>← {t('paths.back')}</button></p>
+<p>
+  {#if app.pathFrom === 'pathmap'}
+    <button onclick={() => void app.openPathMap()}>← {t('pathmap.title')}</button>
+  {:else}
+    <button onclick={() => void app.openPaths()}>← {t('paths.back')}</button>
+  {/if}
+</p>
 
 {#if path}
   <h2 class="untrusted" data-testid="path-title">{#if path.icon}<span aria-hidden="true">{path.icon} </span>{/if}{markHidden(path.title)}</h2>

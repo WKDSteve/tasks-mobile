@@ -204,9 +204,17 @@
   {/if}
 </section>
 
-<p><button onclick={() => void app.openPaths()} data-testid="learn-all-paths">{t('learn.all_paths')} →</button></p>
+<p class="more">
+  <button onclick={() => void app.openPaths()} data-testid="learn-all-paths">{t('learn.all_paths')} →</button>
+  <button onclick={() => void app.openPathMap()} data-testid="learn-pathmap">{t('pathmap.title')} →</button>
+</p>
 
 <style>
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .tile {
     display: grid;
     gap: 10px;

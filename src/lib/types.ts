@@ -70,6 +70,8 @@ export interface VaultView {
   counts: StatusCounts;
   /** What the engine would take next, only the picks of shown areas. */
   next: NextPick[];
+  /** The projects of shown areas (id and title), for the groups of the competence map; absent in an older copy. */
+  projects?: { id: string; title: string }[];
 }
 
 export interface QuestionOption {
@@ -141,6 +143,44 @@ export interface PathBrief {
   level: { level: number; name: string } | null;
   /** The version the page saw; a tick goes out with it (MOB-08). */
   etag: string | null;
+  /** The engine's stage for the competence map (capability `requires`); null: the hub did not send it. */
+  stage: PathStage | null;
+  /** The project the path belongs to, when the hub released it. */
+  project: string | null;
+  /** What the path builds on (`requires`), as the engine judged it; empty when it names nothing or the hub cut it. */
+  requires: PathRequire[];
+  /** The open hard requirements it waits on (also inherited from its project, `via`). */
+  waitingOn: PathWait[];
+}
+
+/** The stage of a path for the competence map, as the engine names it (MOB-05: the page never derives it). */
+export type PathStage = 'done' | 'parked' | 'waiting' | 'doing' | 'idle';
+
+/**
+ * One requirement of a path. `id` is null when it names something this phone may not see (another area, another vault,
+ * a broken entry): the page then says "not released" instead of a name.
+ */
+export interface PathRequire {
+  id: string | null;
+  gate: 'soft' | 'hard';
+  kind: 'path' | 'project' | 'unknown' | 'foreign' | 'bad';
+  met: boolean;
+}
+
+/** An open hard requirement a path waits on; `via` the project it is inherited from. Ids null as in `PathRequire`. */
+export interface PathWait {
+  id: string | null;
+  via: string | null;
+}
+
+/** The learning paths for the competence map: the finished ones too, with the circles and finished projects. */
+export interface PathMapData {
+  paths: PathBrief[];
+  partial: boolean;
+  /** Circles of requirements among the paths (ids of shown areas only). */
+  cycles: string[][];
+  /** Finished projects a requirement names: id and title. */
+  doneProjects: { id: string; title: string }[];
 }
 
 /** One point of the tree of a path (`tasks.path`, cut by the hub). Label, note and reason are untrusted text. */

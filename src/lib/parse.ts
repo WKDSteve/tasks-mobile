@@ -18,6 +18,9 @@ import type {
   MinuteLine,
   PathBrief,
   PathDetail,
+  PathMapData,
+  PathRequire,
+  PathStage,
   PathPoint,
   PathProgress,
   RoutineStarted,
@@ -184,7 +187,15 @@ export function vaultView(doc: unknown, classes: Map<string, DataClass>, nextDoc
     for (const s of STATUSES) if (add[s] !== undefined) counts[s] = (counts[s] ?? 0) + add[s];
   }
   const next = nextDoc === undefined ? [] : nextPicks(nextDoc, shown);
-  return { rev, tasks, areas, hiddenAreas, counts, next };
+  // The projects (titles for the groups of the competence map): of shown areas only, as the hub cut them.
+  const projects = Array.isArray(doc['projects'])
+    ? doc['projects'].slice(0, MAX_PATHS).flatMap((p) => {
+        if (!isObj(p) || !isTaskId(p['id']) || !shown.has(p['id'].split('/')[0]!)) return [];
+        const title = str(p['title']);
+        return title === null ? [] : [{ id: p['id'], title }];
+      })
+    : [];
+  return { rev, tasks, areas, hiddenAreas, counts, next, projects };
 }
 
 /** The kind of the file `tasks-hub phone export` writes: the vault as a paired phone is given it, read only. */
@@ -369,6 +380,44 @@ export function pathBrief(value: unknown, classes: Map<string, DataClass>): Path
     xp: xp && xp.possible > 0 ? xp : null,
     level,
     etag: str(value['etag'], 200),
+    stage: pathStage(value['stage']),
+    project: shownId(value['project'], classes),
+    requires: Array.isArray(value['requires'])
+      ? value['requires']
+          .slice(0, MAX_EDGES)
+          .map((r) => pathRequire(r, classes))
+          .filter((r): r is PathRequire => r !== null)
+      : [],
+    waitingOn: Array.isArray(value['waiting_on'])
+      ? value['waiting_on'].slice(0, MAX_EDGES).flatMap((w) => (isObj(w) ? [{ id: shownId(w['id'], classes), via: shownId(w['via'], classes) }] : []))
+      : [],
+  };
+}
+
+/** The most requirements of one path taken (a file names a handful). */
+const MAX_EDGES = 50;
+const PATH_STAGES: readonly PathStage[] = ['done', 'parked', 'waiting', 'doing', 'idle'];
+const REQUIRE_KINDS: readonly PathRequire['kind'][] = ['path', 'project', 'unknown', 'foreign', 'bad'];
+
+function pathStage(value: unknown): PathStage | null {
+  return typeof value === 'string' && (PATH_STAGES as readonly string[]).includes(value) ? (value as PathStage) : null;
+}
+
+/** An id of a path or project this phone may name: `area/slug` of a shown area; anything else is null (MOB-02). */
+function shownId(value: unknown, classes: Map<string, DataClass>): string | null {
+  if (!isTaskId(value)) return null;
+  return shownClass(classes.get(value.split('/')[0]!) ?? 'unclassified') ? value : null;
+}
+
+/** One requirement; its id kept only when it names a path or project of a shown area. */
+function pathRequire(value: unknown, classes: Map<string, DataClass>): PathRequire | null {
+  if (!isObj(value)) return null;
+  const kind = typeof value['kind'] === 'string' && (REQUIRE_KINDS as readonly string[]).includes(value['kind']) ? (value['kind'] as PathRequire['kind']) : 'bad';
+  return {
+    id: kind === 'path' || kind === 'project' || kind === 'unknown' ? shownId(value['id'], classes) : null,
+    gate: value['gate'] === 'hard' ? 'hard' : 'soft',
+    kind,
+    met: value['met'] === true,
   };
 }
 
@@ -380,6 +429,31 @@ export function pathList(doc: unknown, classes: Map<string, DataClass>): { paths
     .map((item) => pathBrief(item, classes))
     .filter((p): p is PathBrief => p !== null);
   return { paths, partial: doc['partial'] === true };
+}
+
+/**
+ * `tasks.paths` with `include_done` for the competence map: the list, the circles (only those whose every id is of a
+ * shown area) and the finished projects a requirement names (shown areas only).
+ */
+export function pathMapData(doc: unknown, classes: Map<string, DataClass>): PathMapData {
+  const { paths, partial } = pathList(doc, classes);
+  const d = doc as Obj;
+  const cycles = Array.isArray(d['requires_cycles'])
+    ? d['requires_cycles'].slice(0, MAX_EDGES).flatMap((c) => {
+        if (!Array.isArray(c) || c.length === 0) return [];
+        const ids = c.slice(0, MAX_EDGES).map((id) => shownId(id, classes));
+        return ids.every((id): id is string => id !== null) ? [ids] : [];
+      })
+    : [];
+  const doneProjects = Array.isArray(d['done_projects'])
+    ? d['done_projects'].slice(0, MAX_PATHS).flatMap((p) => {
+        if (!isObj(p)) return [];
+        const id = shownId(p['id'], classes);
+        const title = str(p['title']);
+        return id !== null && title !== null ? [{ id, title }] : [];
+      })
+    : [];
+  return { paths, partial, cycles, doneProjects };
 }
 
 /** A web address of a point, or null: the phone opens nothing else. */

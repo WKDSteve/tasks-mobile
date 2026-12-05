@@ -53,6 +53,14 @@ describe('HubSource', () => {
     expect(h.calls[0]!.url).toBe('/api/tasks/upload?id=garden/a&exact=1');
   });
 
+  it('asks the paths of the competence map with the finished ones only where the engine knows requirements', async () => {
+    const h = hub({ '/api/tasks/areas': areas, '/api/tasks/paths': () => json({ kind: 'tasks.paths', items: [], requires_cycles: [] }) });
+    const source = new HubSource(h.fetch, TOKEN);
+    await source.pathMap(true);
+    await source.pathMap(false);
+    expect(h.calls.map((c) => c.url)).toEqual(['/api/tasks/areas', '/api/tasks/paths?include_done=1', '/api/tasks/paths']);
+  });
+
   it('sends the session as a bearer token, without cookie, cache or referrer', async () => {
     const h = hub(vaultRoutes);
     await new HubSource(h.fetch, TOKEN).vault();
