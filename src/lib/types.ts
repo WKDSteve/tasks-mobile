@@ -4,6 +4,8 @@
 //
 // These are the shapes after `parse.ts` checked them: a document of the hub is untrusted until then (MSEC-13).
 
+import type { RemindPatch } from './remind';
+
 export type Status = 'doing' | 'decision' | 'blocked' | 'open' | 'parked' | 'done';
 
 export const STATUSES: readonly Status[] = ['doing', 'decision', 'blocked', 'open', 'parked', 'done'];
@@ -28,6 +30,8 @@ export interface TaskBrief {
   prio: number | null;
   due: string | null;
   remind: string | null;
+  /** The time of day of the reminder (`remind_at`, `HH:MM`, the zone of the hub); absent: none, or a hub that does not send it. */
+  remindAt?: string;
   openQuestions: number;
   /** A routine (`repeat`): one interval (`8w`) or a ladder (`1w,4w,12w`), as the engine wrote it; absent: no routine. */
   repeat?: string;
@@ -304,7 +308,7 @@ export type UploadKind = 'image' | 'audio';
 /** The operations this page sends. The engine checks every one of them. */
 export type Op =
   | { op: 'new'; area: string; title: string; body?: string }
-  | { op: 'set'; id: string; patch: { status: Status }; if_match?: string }
+  | { op: 'set'; id: string; patch: { status: Status } | RemindPatch; if_match?: string }
   | { op: 'answer'; id: string; question: string; option: number; if_match?: string }
   | { op: 'done'; id: string; confirm: string }
   | { op: 'node_set'; id: string; point: string; state: PointState; reason?: string; ack?: true; result?: string; if_match?: string }

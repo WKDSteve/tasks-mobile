@@ -102,6 +102,34 @@ the internet for them, not the tunnel; the task itself still loads over the tunn
 site: allow notifications in its site settings, then turn them on here. **Turn notifications off** stops them, and so
 does disconnecting.
 
+### Setting a reminder
+
+On an open task, **Reminder** shows the reminder it has (`Reminds on 24 Dec 2026 at 09:30`, or `No reminder.`) and
+sets it:
+
+- **Day**: the day of the reminder (the date picker of the phone). With a day alone the reminder comes in the one
+  summary notification of that day (from 08:00 on the hub, `reminders.send_at`).
+- **Time (optional)**: shown only once a day is there; the reminder then comes at that minute, in the time zone of the
+  PC that runs the hub, not of the phone. Emptying the field takes the time away, the day stays.
+- **Save reminder** sends only what changed; **Remove reminder** takes the day away, and the engine takes the time
+  with it.
+
+The write is the one of the status (`set` with the version the page read, `if_match`): offline it waits under
+**Waiting**, a task changed on the PC meanwhile is a conflict, never overwritten. Whether a reminder holds is the
+engine's to say; a refusal is said on the page with the engine's words, the form goes back to what the task has, and
+the write stays under **Waiting** to be dropped. A hub that takes only the status from a phone (from before this) says
+so: then set the reminder on the PC.
+
+The format, the same on the phone and on the PC (tasks.nvim `docs/CONTRACT.md`, operation `set`):
+
+| Key | Value | Removed by |
+|---|---|---|
+| `remind` | the day, `YYYY-MM-DD` (`2026-12-24`) | `null`; takes `remind_at` (and `remind_to`) with it |
+| `remind_at` | the time of day, `HH:MM`, 24 hours, `00:00` to `23:59` (`09:30`); only with a `remind` day, a time alone is refused (`remind_at needs a remind day`) | `null` |
+
+The page sends the values as the native inputs give them (`<input type="date">`, `<input type="time" step="60">`) and
+checks only their form (`src/lib/remind.ts`); the rules are the engine's.
+
 ## 6. Test sheets of a task
 
 A task that a test sheet names shows **Test sheets** with their names. To run them on the PC, the PC must be paired

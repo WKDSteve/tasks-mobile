@@ -77,3 +77,9 @@ The page subscribes a paired device with `appkit-hub::push` (`GET /api/push/key`
 kinds `remind` and `decision`, `POST /api/push/unsubscribe`). The hub (`crates/tasks-hub/src/notices.rs`) sends
 `remind` when the `remind:` day of a task comes and `decision` when a task starts to wait for the author's decision.
 Only the kind and the id go out (PWA-06); the id only when the class of its area is released for devices.
+
+Setting a reminder on the phone (`docs/USAGE.md`, "Setting a reminder") sends `set` with a patch of `remind` and/or
+`remind_at` (each a value or `null`, with `if_match`). The hub has to release both keys of a `set` to devices
+(`DEVICE_PATCH_FIELDS` in `crates/tasks-hub/src/server/routes.rs`) and send `remind_at` in the task entries of a device
+(`TASK_FIELDS` in `device_cut.rs`); a hub that releases only `status` refuses the write with `not_for_devices`, which
+the page says in words.

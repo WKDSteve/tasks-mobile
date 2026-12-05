@@ -22,6 +22,7 @@ import {
 import { isMeetingAsset, meetingAsset, memoryFileStore, restoreRef, type AttachmentRef, type FileStore } from './attach';
 import { isAreaName, isTaskId } from './parse';
 import { RESULT_MAX } from './exercise';
+import { isRemindPatch } from './remind';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
 import type { Op, RoutineStarted } from './types';
 import { CAPTURE_KINDS, MEDIA_CAPTURE_KINDS, POINT_STATES, STATUSES, type MediaCaptureKind } from './types';
@@ -67,7 +68,9 @@ function validOp(value: unknown): value is QueueOp {
       );
     case 'set': {
       const patch = op['patch'] as Record<string, unknown> | undefined;
-      return isTaskId(op['id']) && typeof patch === 'object' && patch !== null && (STATUSES as readonly unknown[]).includes(patch['status']) && ifMatch;
+      if (!isTaskId(op['id']) || typeof patch !== 'object' || patch === null || !ifMatch) return false;
+      // A status (and nothing else), or the keys of a reminder (`remind.ts`).
+      return (Object.keys(patch).length === 1 && (STATUSES as readonly unknown[]).includes(patch['status'])) || isRemindPatch(patch);
     }
     case 'answer':
       return isTaskId(op['id']) && typeof op['question'] === 'string' && Number.isInteger(op['option']) && ifMatch;

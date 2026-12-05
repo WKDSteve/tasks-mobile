@@ -1809,3 +1809,80 @@ describe('App, the page Lernen', () => {
     expect(app.hasPaths).toBe(false);
   });
 });
+
+describe('the reminder of a task', () => {
+  async function opened(id: string) {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    const brief = app.view!.tasks.find((t) => t.id === id)!;
+    await app.openTask(brief);
+    return { fake, app, brief };
+  }
+
+  it('reads the day and the time the hub sends', async () => {
+    const { app } = await opened('garden/water-the-plants');
+    expect(app.detail?.task).toMatchObject({ remind: '2099-06-01', remindAt: '09:30' });
+  });
+
+  it('sets a day and a time through the same write as the status, with the version it read', async () => {
+    const { fake, app, brief } = await opened('kitchen/fix-the-tap');
+    await app.setRemind(brief, { remind: '2026-12-24', remind_at: '07:05' });
+    expect(fake.writes[0]?.op).toEqual({ op: 'set', id: brief.id, patch: { remind: '2026-12-24', remind_at: '07:05' }, if_match: 'e1' });
+    expect(app.pending).toEqual([]);
+    expect(app.detail?.task).toMatchObject({ remind: '2026-12-24', remindAt: '07:05' });
+  });
+
+  it('changes the time, and takes the day away with its time', async () => {
+    const { app } = await opened('garden/water-the-plants');
+    await app.setRemind(app.detail!.task, { remind_at: '18:00' });
+    expect(app.detail?.task).toMatchObject({ remind: '2099-06-01', remindAt: '18:00' });
+    await app.setRemind(app.detail!.task, { remind: null });
+    expect(app.detail?.task.remind).toBeNull();
+    expect(app.detail?.task).not.toHaveProperty('remindAt');
+  });
+
+  it('says the refusal of the engine of a time without a day in words, and changes nothing', async () => {
+    const { app, brief } = await opened('kitchen/fix-the-tap');
+    await app.setRemind(brief, { remind_at: '09:30' });
+    expect(app.notice).toMatchObject({ key: 'remind.refused', tone: 'error' });
+    expect(app.notice?.params?.['message']).toContain('needs a remind day');
+    expect(app.remindRefusals).toBe(1);
+    expect(app.pending[0]?.state).toBe('refused');
+    expect(app.detail?.task.remind).toBeNull();
+    expect(app.detail?.task).not.toHaveProperty('remindAt');
+  });
+
+  it('says that a hub which takes only the status from a phone is too old for it', async () => {
+    const { fake, app, brief } = await opened('kitchen/fix-the-tap');
+    fake.statusOnlyHub = true;
+    await app.setRemind(brief, { remind: '2026-12-24' });
+    expect(app.notice).toMatchObject({ key: 'remind.hub_too_old', tone: 'error' });
+    expect(app.pending[0]).toMatchObject({ state: 'refused', code: 'not_for_devices' });
+    expect(app.detail?.task.remind).toBeNull();
+    // The status still goes through such a hub.
+    await app.drop(app.pending[0]!.clientOpId);
+    await app.setStatus(app.detail!.task, 'blocked');
+    expect(app.detail?.task.status).toBe('blocked');
+  });
+
+  it('keeps a reminder offline and sends it with the version it read', async () => {
+    const { fake, app, brief } = await opened('kitchen/fix-the-tap');
+    fake.offline = true;
+    await app.refresh();
+    await app.setRemind(brief, { remind: '2026-12-24' });
+    expect(app.pending.map((p) => p.state)).toEqual(['waiting']);
+    fake.offline = false;
+    await app.refresh();
+    expect(app.pending).toEqual([]);
+    expect((await fake.task(brief.id)).task.remind).toBe('2026-12-24');
+  });
+
+  it('a changed task on the PC is a conflict, never overwritten', async () => {
+    const { fake, app, brief } = await opened('garden/water-the-plants');
+    fake.touch(brief.id);
+    await app.setRemind(brief, { remind: null });
+    expect(app.notice).toMatchObject({ key: 'task.conflict' });
+    expect((await fake.task(brief.id)).task.remind).toBe('2099-06-01');
+  });
+});

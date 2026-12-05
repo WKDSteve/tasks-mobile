@@ -6,6 +6,7 @@
   import { reason, type Translate, type TextKey } from '../lib/i18n';
   import type { Pending } from '../lib/queue';
   import { modal } from '../lib/modal';
+  import { remindText } from '../lib/remind';
   import ExportPick from './ExportPick.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
@@ -21,7 +22,8 @@
       case 'upload':
         return t('queue.op.upload', { label, name: item.op.file.name });
       case 'set':
-        return t('queue.op.set', { label, status: t(`status.${item.op.patch.status}` as TextKey) });
+        if ('status' in item.op.patch) return t('queue.op.set', { label, status: t(`status.${item.op.patch.status}` as TextKey) });
+        return remindText(t, label, item.op.patch);
       case 'answer':
         return t('queue.op.answer', { label });
       case 'done':

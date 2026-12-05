@@ -8,6 +8,8 @@
   import type { Translate, TextKey } from '../lib/i18n';
   import { SETTABLE, type Status } from '../lib/types';
   import { everyOf, roundOf, waitsFor } from '../lib/routine';
+  import { remindPatch } from '../lib/remind';
+  import { dayText } from '../lib/format';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -48,6 +50,26 @@
     void statusKey;
     chosen = untrack(() => (task?.status && task.status !== 'done' ? task.status : ''));
   });
+
+  // The form of the reminder: what the task has, again when another task is shown, its reminder changed, or the PC
+  // refused a write (a conflict, or a reminder the hub or the engine did not take).
+  let remindDay = $state('');
+  let remindTime = $state('');
+  const remindKey = $derived(task ? `${task.id}:${task.remind ?? ''}:${task.remindAt ?? ''}:${app.conflicts}:${app.remindRefusals}` : '');
+  $effect(() => {
+    void remindKey;
+    untrack(() => {
+      remindDay = task?.remind ?? '';
+      remindTime = task?.remind ? (task.remindAt ?? '') : '';
+    });
+  });
+
+  function saveRemind(event: SubmitEvent): void {
+    event.preventDefault();
+    if (!task) return;
+    const patch = remindPatch(task, remindDay, remindTime);
+    if (patch) void app.setRemind(task, patch);
+  }
 </script>
 
 <p><button onclick={() => (app.screen = app.returnTo)}>← {t('task.back')}</button></p>
@@ -79,6 +101,27 @@
         </button>
         <button disabled={app.busy} onclick={() => void app.askFinish(task)}>{t('task.done')}</button>
       </div>
+
+      <!-- The reminder: a day, and a time only with a day (the engine refuses a time alone; the page does not offer it). -->
+      <form class="remind" aria-labelledby="remind-title" data-testid="remind" onsubmit={saveRemind}>
+        <h3 id="remind-title">{t('remind.title')}</h3>
+        <p role="status" data-testid="remind-now">
+          {#if task.remind}{t(task.remindAt ? 'remind.on_day_at' : 'remind.on_day', { day: dayText(task.remind), time: task.remindAt ?? '' })}{:else}{t('remind.none')}{/if}
+        </p>
+        <label for="remind-day">{t('remind.day')}</label>
+        <input id="remind-day" name="remind" type="date" bind:value={remindDay} aria-describedby="remind-hint" />
+        {#if remindDay !== ''}
+          <label for="remind-time">{t('remind.time')}</label>
+          <input id="remind-time" name="remind_at" type="time" step="60" bind:value={remindTime} aria-describedby="remind-hint" />
+        {/if}
+        <p id="remind-hint" class="muted">{t('remind.time_hint')}</p>
+        <div class="actions">
+          <button type="submit" class="primary" disabled={app.busy}>{t('remind.save')}</button>
+          {#if task.remind || task.remindAt}
+            <button type="button" disabled={app.busy} data-testid="remind-remove" onclick={() => void app.setRemind(task, { remind: null })}>{t('remind.remove')}</button>
+          {/if}
+        </div>
+      </form>
     {/if}
 
     {#if app.preview}
@@ -213,6 +256,12 @@
 {/if}
 
 <style>
+  .remind {
+    margin-top: 14px;
+  }
+  .remind h3 {
+    margin-bottom: 4px;
+  }
   .status {
     display: grid;
     grid-template-columns: 1fr;

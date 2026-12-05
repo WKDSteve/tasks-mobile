@@ -35,6 +35,7 @@ import type {
   LearnStep,
 } from './types';
 import { STATUSES } from './types';
+import { isRemindTime } from './remind';
 import { LEVELS, type Right } from './rights';
 
 /** The hub sent something this page cannot read. */
@@ -120,6 +121,7 @@ export function taskBrief(value: unknown): TaskBrief | null {
     prio: int(value['prio']),
     due: day(value['due']),
     remind: day(value['remind']),
+    ...(isRemindTime(value['remind_at']) ? { remindAt: value['remind_at'] } : {}),
     openQuestions: questions !== null && questions > 0 ? questions : 0,
     ...(repeat !== null ? { repeat } : {}),
     ...(step !== null && step >= 1 ? { repeatStep: step } : {}),

@@ -9,6 +9,7 @@ import { isAreaName, isTaskId, MAX_NEXT, statusCounts } from './parse';
 import type { QueueStore } from './queue';
 import type { AreaInfo, NextPick, Status, TaskBrief, VaultView } from './types';
 import { STATUSES } from './types';
+import { isRemindTime } from './remind';
 
 const DB = 'tasks-mobile';
 
@@ -34,6 +35,7 @@ function brief(value: unknown): TaskBrief | null {
     prio: Number.isInteger(v['prio']) ? (v['prio'] as number) : null,
     due: optDay(v['due']),
     remind: optDay(v['remind']),
+    ...(isRemindTime(v['remindAt']) ? { remindAt: v['remindAt'] } : {}),
     openQuestions: Number.isInteger(v['openQuestions']) && (v['openQuestions'] as number) > 0 ? (v['openQuestions'] as number) : 0,
     etag: typeof v['etag'] === 'string' ? v['etag'].slice(0, 200) : null,
   };

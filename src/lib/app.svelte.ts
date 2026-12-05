@@ -14,6 +14,7 @@ import { isFresh } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
 import { RESULT_MAX } from './exercise';
+import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
 import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, PathBrief, PathDetail, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
 import type { TextKey } from './i18n';
@@ -138,6 +139,8 @@ export class App {
   level = $state<Right | null>(null);
   /** Counts the writes of the task page the PC refused as a conflict: the page sets its choices back to the new state. */
   conflicts = $state(0);
+  /** Counts the reminders the hub or the engine refused: the form of the reminder goes back to what the task has. */
+  remindRefusals = $state(0);
   busy = $state(false);
   /**
    * The hub is there but refused the login for now (429: too many logins at once, e.g. several devices starting
@@ -1207,6 +1210,35 @@ export class App {
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * Set, change or take away the reminder of a task (`remind`, `remind_at`): the same write as the status, with the
+   * version seen. Whether it holds is the engine's (a time without a day is refused); a refusal is said on the page.
+   */
+  async setRemind(task: TaskBrief, patch: RemindPatch): Promise<void> {
+    if (Object.keys(patch).length === 0) return;
+    const op: Op = { op: 'set', id: task.id, patch, ...(task.etag ? { if_match: task.etag } : {}) };
+    this.busy = true;
+    try {
+      const item = await this.enqueue(op, task.area, task.title);
+      await this.reopen();
+      this.sayConflict(item);
+      this.sayRemindRefused(item);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** A reminder the hub or the engine did not take: why, in words (it stays under "Waiting" to be dropped). */
+  private sayRemindRefused(item: Pending | null): void {
+    const left = item ? this.queue.items.find((i) => i.clientOpId === item.clientOpId) : undefined;
+    if (left?.state !== 'refused') return;
+    this.remindRefusals += 1;
+    this.notice =
+      left.code === 'not_for_devices'
+        ? { key: 'remind.hub_too_old', tone: 'error' }
+        : { key: 'remind.refused', params: { message: left.message ?? left.code ?? '' }, tone: 'error' };
   }
 
   /**

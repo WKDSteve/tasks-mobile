@@ -26,8 +26,9 @@ What is there:
   **voice note** (recorded in the app, heard before it is sent; up to 25 MB each). The files are sent to the task once
   the engine made it. Also as a **share target** on Android: share a link or a text from another app to tasks, and the
   form is filled (it never creates a task by itself).
-- **A task**: its text, its status (set it), its open questions (answer them), and finishing it after the engine said
-  what that sets off (a plan it closes, tasks it frees).
+- **A task**: its text, its status (set it), its reminder (a day, and a time only with a day: set, change or remove
+  it, [docs/USAGE.md](docs/USAGE.md#setting-a-reminder)), its open questions (answer them), and finishing it after the
+  engine said what that sets off (a plan it closes, tasks it frees).
 - **Meetings**: Today names the coming meetings of the next two weeks; one shows its time, place, agenda, minutes and
   follow-ups, Join where the PC lets the address out (a public area, or an internal one it allows), and takes a line of
   the minutes: a note, a task, a decision or a question, or a photo from the camera or a voice note. Where the PC lets

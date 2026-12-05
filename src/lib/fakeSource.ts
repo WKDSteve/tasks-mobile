@@ -9,6 +9,7 @@
 import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, testingRun, testingSheets, opOutcome, pathDetail, pathList, taskDetail, vaultView } from './parse';
 import { AnswerLost, HubRefused, Unreachable, type DataSource } from './source';
 import { hasBlock, needsResult } from './exercise';
+import { isRemindDay, isRemindTime, type RemindPatch } from './remind';
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
 import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
@@ -20,6 +21,9 @@ interface FakeTask {
   status: string;
   prio?: number;
   due?: string;
+  /** The reminder: its day and its time of day, as the engine writes them. */
+  remind?: string;
+  remindAt?: string;
   /** A routine: one interval or a ladder (`1w,4w,12w`), its round, and what it waits for (no `due` yet). */
   repeat?: string;
   repeatStep?: number;
@@ -48,6 +52,8 @@ export interface FakeControls {
   refuseNextUpload: boolean;
   /** The next upload is attached but its answer is lost. */
   loseNextUploadAnswer: boolean;
+  /** A hub from before reminders could be set on a phone: a `set` of a device takes the status only (`not_for_devices`). */
+  statusOnlyHub: boolean;
   /** The level the PC gave this device (`tasks-hub devices level`); `null`: a hub that does not tell it. */
   deviceLevel: Right | null;
   /** Whether this hub is paired with the testing hub (`tasks-hub testing link`). */
@@ -73,6 +79,9 @@ function initialTasks(): FakeTask[] {
       status: 'open',
       prio: 2,
       due: '2026-01-10',
+      // A reminder with a time of day, far ahead (not due on any day a test runs).
+      remind: '2099-06-01',
+      remindAt: '09:30',
       body: 'Twice a week.\n\nSee https://example.org/plants and javascript:alert(1) for details.',
       etag: 1,
     },
@@ -384,6 +393,7 @@ export class FakeSource implements DataSource, FakeControls {
   readonly writes: { clientOpId: string; op: Op }[] = [];
   readonly uploads: { id: string; name: string; type: string; size: number; kind?: UploadKind }[] = [];
   refuseNextUpload = false;
+  statusOnlyHub = false;
   loseNextUploadAnswer = false;
   /** The subscription the fake hub keeps for this device (Web Push), or `null`. */
   pushed: PushSubscriptionBody | null = null;
@@ -444,6 +454,8 @@ export class FakeSource implements DataSource, FakeControls {
       status: t.status,
       ...(t.prio !== undefined ? { prio: t.prio } : {}),
       ...(t.due !== undefined ? { due: t.due } : {}),
+      ...(t.remind !== undefined ? { remind: t.remind } : {}),
+      ...(t.remindAt !== undefined ? { remind_at: t.remindAt } : {}),
       ...(t.repeat !== undefined ? { repeat: t.repeat } : {}),
       ...(t.repeatStep !== undefined ? { repeat_step: t.repeatStep } : {}),
       ...(t.repeatAfter !== undefined ? { repeat_after: t.repeatAfter } : {}),
@@ -972,7 +984,13 @@ export class FakeSource implements DataSource, FakeControls {
     }
     if (op.if_match !== undefined && op.if_match !== `e${t.etag}`)
       return this.result(false, t.id, { code: 'conflict', message: 'the file changed since it was read' });
-    if (op.op === 'set') t.status = op.patch.status;
+    if (op.op === 'set') {
+      if ('status' in op.patch) t.status = op.patch.status;
+      else {
+        const refused = remindSet(t, op.patch);
+        if (refused !== null) return this.result(false, t.id, { code: 'invalid_argument', message: refused });
+      }
+    }
     if (op.op === 'answer') {
       const q = (t.questions ?? []).find((x) => x.key === op.question);
       if (!q || op.option < 1 || op.option > q.options.length)
@@ -986,6 +1004,9 @@ export class FakeSource implements DataSource, FakeControls {
   async write(clientOpId: string, op: Op): Promise<OpOutcome> {
     this.reachable();
     this.writes.push({ clientOpId, op });
+    // A hub that releases only the status of a `set` to a device refuses the whole request, like `device_refusal`.
+    if (this.statusOnlyHub && op.op === 'set' && !('status' in op.patch))
+      throw new HubRefused(403, 'not_for_devices', 'this operation, or one of its fields, is not released for devices');
     // The same `client_op_id` twice gets the first answer again, like a hub that tells a repeat.
     const before = this.seen.get(clientOpId);
     if (before) return before;
@@ -1056,4 +1077,26 @@ export class FakeSource implements DataSource, FakeControls {
         : {}),
     });
   }
+}
+
+/**
+ * A reminder changed as the engine does it (tasks.nvim `mutate.lua`): `null` removes a key, taking the day away takes
+ * the time with it, and a time without a day is refused. The reason of a refusal, or `null` once it is written.
+ */
+function remindSet(t: FakeTask, patch: RemindPatch): string | null {
+  if (patch.remind != null && !isRemindDay(patch.remind)) return `remind must be a date, got ${patch.remind}`;
+  if (patch.remind_at != null && !isRemindTime(patch.remind_at)) return `remind_at must be a time of day (HH:MM), got ${patch.remind_at}`;
+  const day = 'remind' in patch ? patch.remind : t.remind;
+  if (patch.remind_at != null && day == null) return 'remind_at needs a remind day: set remind=<date> too';
+  if ('remind' in patch) {
+    if (patch.remind === null) {
+      delete t.remind;
+      if (!('remind_at' in patch)) delete t.remindAt;
+    } else if (patch.remind !== undefined) t.remind = patch.remind;
+  }
+  if ('remind_at' in patch) {
+    if (patch.remind_at == null) delete t.remindAt;
+    else t.remindAt = patch.remind_at;
+  }
+  return null;
 }
