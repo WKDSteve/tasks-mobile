@@ -10,7 +10,7 @@ import { App as AppState, type AppDeps, type DeviceAccess } from './lib/app.svel
 import { loginAt, pairAt } from './lib/device';
 import { indexedDbFileStore, memoryFileStore } from './lib/attach';
 import { HubSource } from './lib/hubSource';
-import { browserPush, meetingFromAddress, taskFromAddress, withoutTask } from './lib/push';
+import { browserPush, meetingFromAddress, milestoneFromAddress, taskFromAddress, withoutTask } from './lib/push';
 import { readShare, withoutShare } from './lib/share';
 import type { DataSource } from './lib/source';
 import { draftStore, memoryStore, queueStore, viewStore } from './lib/storage';
@@ -65,8 +65,9 @@ async function main(): Promise<void> {
   // A tapped notice opens the page with the id of its task (`public/sw.js`); it leaves the address too.
   const openTask = taskFromAddress(window.location.search);
   const openMeeting = meetingFromAddress(window.location.search);
+  const openMilestone = milestoneFromAddress(window.location.search);
   const asked = new URLSearchParams(window.location.search);
-  if (asked.has('task') || asked.has('meeting')) {
+  if (asked.has('task') || asked.has('meeting') || asked.has('milestone')) {
     window.history.replaceState(null, '', withoutTask(window.location.pathname, window.location.search, window.location.hash));
   }
 
@@ -122,6 +123,7 @@ async function main(): Promise<void> {
   await state.start(pairingCode);
   if (openTask) await state.openById(openTask);
   else if (openMeeting) await state.openMeetingById(openMeeting);
+  else if (openMilestone) await state.openMilestoneById(openMilestone);
 
   // Back online, or back to the app: send what waits and read again.
   window.addEventListener('online', () => void state.refresh());
@@ -133,10 +135,15 @@ async function main(): Promise<void> {
   if ('serviceWorker' in navigator) {
     // A notice tapped while the page is open: the worker names the task, the page opens it (checked like the address).
     navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
-      const data = event.data as { open?: unknown; meeting?: unknown } | null;
+      const data = event.data as { open?: unknown; meeting?: unknown; milestone?: unknown } | null;
       const meeting = meetingFromAddress(`?meeting=${encodeURIComponent(String(data?.meeting ?? ''))}`);
       if (meeting) {
         void state.openMeetingById(meeting);
+        return;
+      }
+      const milestone = milestoneFromAddress(`?milestone=${encodeURIComponent(String(data?.milestone ?? ''))}`);
+      if (milestone) {
+        void state.openMilestoneById(milestone);
         return;
       }
       const id = taskFromAddress(`?task=${encodeURIComponent(String((event.data as { open?: unknown } | null)?.open ?? ''))}`);

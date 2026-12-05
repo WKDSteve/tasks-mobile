@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaClasses, codePlaces, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, pathDetail, pathList, pathMapData, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
+import { areaClasses, codePlaces, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, milestoneDetail, pathDetail, pathList, pathMapData, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
 
 const classes = new Map([
   ['garden', 'public' as const],
@@ -415,6 +415,35 @@ describe('learning paths (the hub cut them; the page checks again)', () => {
     expect(lua?.project).toBeNull();
     expect(lua?.requires).toEqual([]);
     expect(JSON.stringify(paths)).not.toContain('secret');
+  });
+
+  it('reads a milestone, names no part of a hidden area, and refuses one of a hidden area', () => {
+    const doc = (id: string) => ({
+      kind: 'tasks.milestone',
+      milestone: { id, title: 'Release', reached: '2026-12-05', due: 'soon', summary: 'S', progress: { members: 3, members_done: 2 } },
+      members: [
+        { id: 'garden/a', kind: 'task', state: 'done', title: 'A' },
+        { id: 'secret/b', kind: 'task', state: 'done', title: 'SECRET' },
+        { hidden: true, state: 'open' },
+        'x',
+      ],
+    });
+    const m = milestoneDetail(doc('garden/release'), classes);
+    expect(m).toEqual({
+      id: 'garden/release',
+      title: 'Release',
+      reached: '2026-12-05',
+      due: null,
+      summary: 'S',
+      progress: { members: 3, membersDone: 2 },
+      members: [
+        { id: 'garden/a', title: 'A', kind: 'task', done: true },
+        { id: null, title: null, kind: 'task', done: true },
+        { id: null, title: null, kind: '', done: false },
+      ],
+    });
+    expect(() => milestoneDetail(doc('secret/release'), classes)).toThrow(ShapeError);
+    expect(() => milestoneDetail({ kind: 'tasks.task' }, classes)).toThrow(ShapeError);
   });
 
   it('reads the circles and finished projects of the map, of shown areas only', () => {

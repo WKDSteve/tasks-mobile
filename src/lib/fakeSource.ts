@@ -6,13 +6,13 @@
 //
 // The names are neutral (APP-01): nothing here is a real area or a real task.
 
-import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
+import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
 import { AnswerLost, HubRefused, Unreachable, type DataSource } from './source';
 import { hasBlock, needsResult } from './exercise';
 import { isRemindDay, isRemindTime, type RemindPatch } from './remind';
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 interface FakeTask {
   id: string;
@@ -54,6 +54,8 @@ export interface FakeControls {
   loseNextUploadAnswer: boolean;
   /** A hub from before reminders could be set on a phone: a `set` of a device takes the status only (`not_for_devices`). */
   statusOnlyHub: boolean;
+  /** A hub without the route of a milestone for devices (before the hub gave it): reading one is refused. */
+  milestoneRoute: boolean;
   /** A hub from before the competence map reached a phone: its cut of `tasks.paths` drops stage and requirements. */
   requiresCut: boolean;
   /** The level the PC gave this device (`tasks-hub devices level`); `null`: a hub that does not tell it. */
@@ -397,6 +399,7 @@ export class FakeSource implements DataSource, FakeControls {
   refuseNextUpload = false;
   statusOnlyHub = false;
   requiresCut = false;
+  milestoneRoute = true;
   loseNextUploadAnswer = false;
   /** The subscription the fake hub keeps for this device (Web Push), or `null`. */
   pushed: PushSubscriptionBody | null = null;
@@ -666,6 +669,46 @@ export class FakeSource implements DataSource, FakeControls {
       ],
       waiting_on: [],
     };
+  }
+
+  /**
+   * The one milestone of the fake vault, reached: a task, a path and a member of a private area (the page must not name
+   * it). A milestone of another id is not there (404), as is any without the route (`milestoneRoute`).
+   */
+  async milestone(id: string): Promise<MilestoneDetail> {
+    this.reachable();
+    if (!this.milestoneRoute) throw new HubRefused(404, 'not_found', 'no such route');
+    if (id !== 'garden/release-1') throw new HubRefused(404, 'not_found', 'no such milestone');
+    const doc = {
+      ...HEAD,
+      kind: 'tasks.milestone',
+      milestone: {
+        id,
+        area: 'garden',
+        slug: 'release-1',
+        title: 'Garten fertig',
+        status: 'done',
+        due: dayFrom(3),
+        reached: dayFrom(0),
+        close: 'auto',
+        includes: [],
+        progress: { members: 3, members_done: 3, done: 3, total: 3 },
+        complete: true,
+        overdue: false,
+        summary: 'Zaun, Beete und der Lernpfad Rust',
+        file: 'x',
+        valid: true,
+        problems: [],
+      },
+      body: '',
+      body_truncated: false,
+      members: [
+        { id: 'garden/choose-a-fence', kind: 'task', state: 'done', title: 'Zaun aussuchen', done: 1, total: 1 },
+        { id: 'garden/lernpfad-rust', kind: 'path', state: 'done', title: 'Rust lernen', done: 1, total: 1 },
+        { id: 'vault-secret/x', kind: 'task', state: 'done', title: 'SECRET-MARKER', done: 1, total: 1 },
+      ],
+    };
+    return milestoneDetail(doc, this.classes());
   }
 
   async pathMap(includeDone: boolean): Promise<PathMapData> {

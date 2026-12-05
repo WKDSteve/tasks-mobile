@@ -4,7 +4,7 @@
 
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 /** The hub could not be reached at all (no tunnel, no network): the page is offline, the write waits. */
 export class Unreachable extends Error {
@@ -72,6 +72,8 @@ export interface DataSource {
    * ones too, with the circles of requirements and the finished projects they name.
    */
   pathMap(includeDone: boolean): Promise<PathMapData>;
+  /** One milestone, as a tapped notice opens it (`HubRefused` from a hub that does not give it to this phone). */
+  milestone(id: string): Promise<MilestoneDetail>;
   /** One learning path with its points. */
   path(id: string): Promise<PathDetail>;
   /** The next point to learn of each running path of the shown areas (`HubRefused` from a hub without the way). */

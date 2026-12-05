@@ -49,8 +49,10 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
   `new`; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a
   meeting, followed by its `meeting_capture` with `photo` or `audio` and the asset `assets/images/<name>` or
-  `assets/audio/<name>`), `POST /api/push/subscribe` (kinds `remind`, `decision`, `meeting`, `meeting_end`; a notice of
-  a meeting opens the page with `?meeting=<id>`), `POST /auth/exchange`.
+  `assets/audio/<name>`), `POST /api/push/subscribe` (kinds `remind`, `decision`, `meeting`, `meeting_end`, `milestone`; a notice of
+  a meeting opens the page with `?meeting=<id>`, one of a milestone reached with `?milestone=<id>`), `GET
+  /api/tasks/milestone?id=` (the milestone of such a notice, cut by the hub: its head, and its members with the id and
+  title only of a released area; a hub without the route leaves the page at the congratulation without details), `POST /auth/exchange`.
 
 ## 2. Filter by class for the phone (MOB-02) — done
 

@@ -73,6 +73,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       task: (id) => gate(() => fake.task(id)),
       paths: () => gate(() => fake.paths()),
       pathMap: (includeDone: boolean) => gate(() => fake.pathMap(includeDone)),
+      milestone: (id: string) => gate(() => fake.milestone(id)),
       meetings: (since, until) => gate(() => fake.meetings(since, until)),
       meeting: (id) => gate(() => fake.meeting(id)),
       contacts: () => gate(() => fake.contacts()),
@@ -1198,7 +1199,7 @@ describe('notices of the hub', () => {
     expect(b.state.asked).toBe(0);
     await app.enablePush();
     expect(app.pushState).toBe('on');
-    expect(fake.pushed).toEqual({ endpoint: 'https://push.example.org/x', p256dh: 'p', auth: 'a', kinds: ['remind', 'decision', 'meeting', 'meeting_end'] });
+    expect(fake.pushed).toEqual({ endpoint: 'https://push.example.org/x', p256dh: 'p', auth: 'a', kinds: ['remind', 'decision', 'meeting', 'meeting_end', 'milestone'] });
     await app.disablePush();
     expect(app.pushState).toBe('off');
     expect(fake.pushed).toBeNull();
@@ -1215,7 +1216,7 @@ describe('notices of the hub', () => {
     await app.start(null);
     expect(app.pushState).toBe('on');
     expect(b.state.asked).toBe(0);
-    expect(fake.pushed).toEqual({ endpoint: 'https://push.example.org/old', p256dh: 'p', auth: 'a', kinds: ['remind', 'decision', 'meeting', 'meeting_end'] });
+    expect(fake.pushed).toEqual({ endpoint: 'https://push.example.org/old', p256dh: 'p', auth: 'a', kinds: ['remind', 'decision', 'meeting', 'meeting_end', 'milestone'] });
     fake.pushed = null;
     await app.refresh();
     expect(fake.pushed).toBeNull();
@@ -1746,6 +1747,25 @@ describe('App, the page Lernen', () => {
     await app.openPaths();
     await app.openPath(app.paths![0]!);
     expect(app.pathFrom).toBe('paths');
+  });
+
+  it('opens the milestone of a tapped notice; without the route or the PC it says why', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { now: realNow }));
+    await app.start(null);
+    await app.openMilestoneById('garden/release-1');
+    expect(app.screen).toBe('milestone');
+    expect(app.milestoneView?.title).toBe('Garten fertig');
+    expect(app.milestoneView?.members.map((m) => m.title)).toEqual(['Zaun aussuchen', 'Rust lernen', null]);
+    expect(app.milestoneMissing).toBeNull();
+    fake.milestoneRoute = false;
+    await app.openMilestoneById('garden/release-1');
+    expect(app.milestoneView).toBeNull();
+    expect(app.milestoneMissing).toBe('not_here');
+    fake.milestoneRoute = true;
+    fake.offline = true;
+    await app.openMilestoneById('garden/release-1');
+    expect(app.milestoneMissing).toBe('offline');
   });
 
   it('asks the map without the finished paths when the engine has no requirements', async () => {

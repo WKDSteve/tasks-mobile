@@ -41,6 +41,9 @@ function source(answers: ((op: QueueOp) => OpOutcome | Error)[]): DataSource & {
     pathMap: async () => {
       throw new Error('unused');
     },
+    milestone: async () => {
+      throw new Error('unused');
+    },
     meetings: async () => {
       throw new Error('unused');
     },

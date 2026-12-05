@@ -2,11 +2,11 @@
 // the kit's `HubClient`; this file maps the routes and turns every failure into one of the errors of `source.ts`.
 
 import { HubClient } from 'appkit-ui/client';
-import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, OP_ERROR_CODES, opOutcome, pathDetail, pathList, pathMapData, taskDetail, testingRun, testingSheets, vaultView } from './parse';
+import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, OP_ERROR_CODES, opOutcome, pathDetail, pathList, pathMapData, taskDetail, testingRun, testingSheets, vaultView } from './parse';
 import { pushKey, type PushSubscriptionBody } from './push';
 import type { Right } from './rights';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, OpErrorCode, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpErrorCode, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 /** How long a read may take before the page calls the hub unreachable (MSEC-08). */
 export const READ_TIMEOUT_MS = 15_000;
@@ -105,6 +105,11 @@ export class HubSource implements DataSource {
   async paths(): Promise<{ paths: PathBrief[]; partial: boolean }> {
     if (this.classes.size === 0) this.classes = areaClasses(await this.read('/api/tasks/areas'));
     return pathList(await this.read('/api/tasks/paths'), this.classes);
+  }
+
+  async milestone(id: string): Promise<MilestoneDetail> {
+    if (this.classes.size === 0) this.classes = areaClasses(await this.read('/api/tasks/areas'));
+    return milestoneDetail(await this.read(`/api/tasks/milestone?id=${idParam(id)}`), this.classes);
   }
 
   async pathMap(includeDone: boolean): Promise<PathMapData> {

@@ -12,8 +12,12 @@ import { gzipSync } from 'node:zlib';
 /**
  * Measured 2026-11-24 (`--measure`, with the service worker, which is also a script of the start): 256,938 B raw and
  * 77,211 B gzip, in html, css, the script of the page and `sw.js`. Plus 10 %, rounded up.
+ *
+ * Raised 2026-12-05 by 3 kB raw and 1 kB gzip for the notice of a milestone reached: its words in `sw.js` (always
+ * loaded) and opening it from the address or the worker; its screen and texts load later (`import()`). Measured then:
+ * 285,344 B raw, 85,335 B gzip.
  */
-export const BUDGET = { rawBytes: 283_000, gzipBytes: 85_000 };
+export const BUDGET = { rawBytes: 286_000, gzipBytes: 86_000 };
 
 const START = new Set(['.html', '.js', '.css']);
 

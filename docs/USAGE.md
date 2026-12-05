@@ -93,9 +93,15 @@ background or after five minutes.
 
 Under **Waiting**, **Turn notifications on** asks Chrome for the permission (only then, never at the start) and tells
 the hub to send this phone a notification when a task's `remind:` day has come (once a day per task) and when a task
-starts to wait for your decision. A notification says only which of the two it is, never the title or text of the
+starts to wait for your decision (and when a milestone is reached, below). A notification says only which of the two it is, never the title or text of the
 task; tapping it opens the task, which loads over the paired way then. Only tasks of areas of the class `public` or
 `internal` are ever named.
+
+When a milestone is reached (`<area>/ROADMAP/milestones/<slug>.md` on the PC, once per milestone), the notification
+says just that; tapping it opens the milestone with a small congratulation, the day it was reached and its parts (a part
+of an area this phone may not see is said, not named). Offline, or with a hub that does not give the milestone to a
+phone yet, the congratulation comes without the details and says where they are. A milestone opened again on the PC
+since says so instead of cheering.
 
 Notifications come through the push service of Chrome (Google's servers carry the encrypted message), so the phone needs
 the internet for them, not the tunnel; the task itself still loads over the tunnel or Tailscale. Chrome blocked for the

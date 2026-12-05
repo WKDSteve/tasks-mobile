@@ -109,6 +109,22 @@ describe('the service worker shows a notice', () => {
     expect(odd.opened).toEqual(['https://pc.example.ts.net/m/?task=garden%2Fx']);
   });
 
+  it('a milestone reached names only its kind, and a tap opens the milestone', async () => {
+    const w = worker();
+    await w.fire('push', pushEvent({ kind: 'milestone', id: 'garden/release-1' }));
+    expect(w.shown[0]!.options).toMatchObject({ body: 'Ein Meilenstein ist erreicht. Glückwunsch!', tag: 'milestone:garden/release-1', data: { id: 'garden/release-1', kind: 'milestone' } });
+    const en = worker('en-US');
+    await en.fire('push', pushEvent({ kind: 'milestone', id: 'garden/release-1' }));
+    expect(en.shown[0]!.options['body']).toBe('A milestone is reached. Congratulations!');
+    const notification = { data: { kind: 'milestone', id: 'garden/release-1' }, close: () => {} };
+    await w.fire('notificationclick', { notification });
+    expect(w.opened).toEqual(['https://pc.example.ts.net/m/?milestone=garden%2Frelease-1']);
+    const page = { url: 'https://pc.example.ts.net/m/', posted: [] as unknown[], focused: false };
+    const open = worker('de', [page]);
+    await open.fire('notificationclick', { notification });
+    expect(page).toMatchObject({ posted: [{ milestone: 'garden/release-1' }], focused: true });
+  });
+
   it('the worker knows the same kinds as the page', () => {
     expect(readFileSync('public/sw.js', 'utf8')).toContain(`const KINDS = [${PUSH_KINDS.map((k) => `'${k}'`).join(', ')}];`);
   });

@@ -63,7 +63,7 @@ base.describe(() => {
     await open(page, '/', 'start');
     await page.getByRole('button', { name: 'Learn' }).click();
     await page.getByTestId('learn-pathmap').click();
-    await expect(page.getByTestId('pathmap-load-failed')).toHaveText('The competence map could not be loaded. Open it again while the PC can be reached.');
+    await expect(page.getByTestId('screen-load-failed')).toHaveText('This part of the page could not be loaded. Open it again while the PC can be reached.');
     expect(problems.length).toBeGreaterThan(0);
     for (const p of problems) expect(p).toMatch(/Failed to load resource|dynamically imported module|Service Worker registration blocked by Playwright/);
   });

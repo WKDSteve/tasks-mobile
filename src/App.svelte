@@ -75,8 +75,13 @@
     <PathList {app} {t} />
   {:else if app.screen === 'pathmap'}
     <!-- Loaded when first opened: it is not part of the start, whose size the tunnel pays for (tools/check-bundle-size.mjs). -->
-    {#await import('./views/PathMap.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="pathmap-load-failed"
-        >{t('pathmap.load_failed')}</p
+    {#await import('./views/PathMap.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
+  {:else if app.screen === 'milestone'}
+    <!-- Opened from a notice only: loaded then, like the competence map. -->
+    {#await import('./views/Milestone.svelte') then view}<view.default {app} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
       >{/await}
   {:else if app.screen === 'path'}
     <PathView {app} {t} />

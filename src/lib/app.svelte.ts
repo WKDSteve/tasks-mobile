@@ -16,11 +16,11 @@ import { localDay } from './today';
 import { RESULT_MAX } from './exercise';
 import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
-import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, Op, PathBrief, PathDetail, PathMapData, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
+import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, PathBrief, PathDetail, PathMapData, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
 import type { TextKey } from './i18n';
 import type { Shared } from './share';
 
-export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'meetings' | 'meeting' | 'contacts' | 'contact' | 'contactform';
+export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meeting' | 'contacts' | 'contact' | 'contactform';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -575,6 +575,33 @@ export class App {
       this.screen = 'meeting';
     } catch (error) {
       if (error instanceof HubRefused && error.status === 404) this.notice = { key: 'push.meeting_gone', tone: 'info' };
+      else this.failed(error);
+    }
+  }
+
+  /** The milestone a tapped notice opened, once read; null while it is read or when it cannot be (`milestoneMissing`). */
+  milestoneView = $state<MilestoneDetail | null>(null);
+  /** Why the milestone of a notice is not shown in full: no connection, or the hub does not give it to this phone. */
+  milestoneMissing = $state<'offline' | 'not_here' | null>(null);
+
+  /**
+   * A tapped notice of a milestone reached (`milestone`) opens it with its congratulation; the notice carries the id
+   * only (PWA-06), the milestone is read from the hub. Offline, or a hub that does not give it to this phone: the
+   * congratulation without the details, and why.
+   */
+  async openMilestoneById(id: string): Promise<void> {
+    this.milestoneView = null;
+    this.milestoneMissing = null;
+    this.screen = 'milestone';
+    if (!this.source || this.connection !== 'live') {
+      this.milestoneMissing = 'offline';
+      return;
+    }
+    try {
+      this.milestoneView = await this.source.milestone(id);
+    } catch (error) {
+      if (error instanceof HubRefused && (error.status === 404 || error.status === 403)) this.milestoneMissing = 'not_here';
+      else if (error instanceof Unreachable) this.milestoneMissing = 'offline';
       else this.failed(error);
     }
   }

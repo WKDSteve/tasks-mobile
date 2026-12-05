@@ -183,6 +183,26 @@ export interface PathMapData {
   doneProjects: { id: string; title: string }[];
 }
 
+/** One member of a milestone; `id` and `title` null for one of an area this phone may not see. */
+export interface MilestoneMember {
+  id: string | null;
+  title: string | null;
+  kind: string;
+  done: boolean;
+}
+
+/** A milestone as a tapped notice opens it (`tasks.milestone`, cut by the hub). */
+export interface MilestoneDetail {
+  id: string;
+  title: string;
+  /** The day it was reached (`YYYY-MM-DD`); null: not reached (or reached and opened again since). */
+  reached: string | null;
+  due: string | null;
+  summary: string;
+  progress: { members: number; membersDone: number };
+  members: MilestoneMember[];
+}
+
 /** One point of the tree of a path (`tasks.path`, cut by the hub). Label, note and reason are untrusted text. */
 export interface PathPoint {
   index: number;

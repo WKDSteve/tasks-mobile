@@ -38,8 +38,9 @@ self.addEventListener('activate', (event) => {
 // Notices of the hub (Web Push). The hub sends the kind and at most the id of a task of a released area (PWA-06), never
 // its title or text: the notice says only what kind of thing waits, the task is read over the paired way when it is
 // tapped. Anything else that arrives is not shown. Same checks as `readNotice` in `src/lib/push.ts`.
-const KINDS = ['remind', 'decision', 'meeting', 'meeting_end'];
-// The kinds whose id is a meeting (the scheduler of the hub): a tap opens the meeting.
+const KINDS = ['remind', 'decision', 'meeting', 'meeting_end', 'milestone'];
+// The kinds whose id is a meeting (the scheduler of the hub): a tap opens the meeting. `milestone`: a milestone was
+// reached (once per milestone, the hub remembers it); a tap opens it.
 const MEETING_KINDS = ['meeting', 'meeting_end'];
 const TASK_ID = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const WORDS = {
@@ -50,6 +51,7 @@ const WORDS = {
     decision: 'Eine Task wartet auf deine Entscheidung.',
     meeting: 'Ein Meeting beginnt bald.',
     meeting_end: 'Ein Meeting ist vorbei: Ergebnis eintragen oder abschließen?',
+    milestone: 'Ein Meilenstein ist erreicht. Glückwunsch!',
   },
   en: {
     remind: 'A reminder is due.',
@@ -57,6 +59,7 @@ const WORDS = {
     decision: 'A task waits for your decision.',
     meeting: 'A meeting begins soon.',
     meeting_end: 'A meeting has ended: enter the result or finish it?',
+    milestone: 'A milestone is reached. Congratulations!',
   },
 };
 
@@ -101,13 +104,16 @@ self.addEventListener('notificationclick', (event) => {
   const notice = readNotice({ kind: KINDS.includes(data.kind) ? data.kind : KINDS[0], id: data.id });
   const id = notice?.id ?? null;
   const meeting = notice !== null && MEETING_KINDS.includes(notice.kind);
+  // A milestone (`<area>/ROADMAP/milestones/<slug>.md`): a tap opens it with its congratulation.
+  const milestone = notice !== null && notice.kind === 'milestone';
+  const param = meeting ? 'meeting' : milestone ? 'milestone' : 'task';
   const target = new URL(self.registration.scope);
-  if (id !== null) target.searchParams.set(meeting ? 'meeting' : 'task', id);
+  if (id !== null) target.searchParams.set(param, id);
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => c.url.startsWith(self.registration.scope));
       if (open) {
-        if (id !== null) open.postMessage(meeting ? { meeting: id } : { open: id });
+        if (id !== null) open.postMessage(meeting ? { meeting: id } : milestone ? { milestone: id } : { open: id });
         return open.focus();
       }
       return self.clients.openWindow(target.href);

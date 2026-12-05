@@ -15,6 +15,8 @@ import type {
   ContactDetail,
   MeetingBrief,
   MeetingDetail,
+  MilestoneDetail,
+  MilestoneMember,
   MinuteLine,
   PathBrief,
   PathDetail,
@@ -454,6 +456,35 @@ export function pathMapData(doc: unknown, classes: Map<string, DataClass>): Path
       })
     : [];
   return { paths, partial, cycles, doneProjects };
+}
+
+/** The longest list of members of a milestone taken. */
+const MAX_MEMBERS = 200;
+
+/** `tasks.milestone` as the hub cut it for this phone; a milestone of an area not shown is refused. */
+export function milestoneDetail(doc: unknown, classes: Map<string, DataClass>): MilestoneDetail {
+  if (!isObj(doc) || doc['kind'] !== 'tasks.milestone' || !isObj(doc['milestone'])) throw new ShapeError('milestone');
+  const m = doc['milestone'];
+  const id = shownId(m['id'], classes);
+  const title = str(m['title']);
+  if (id === null || title === null) throw new ShapeError('milestone');
+  const progress = isObj(m['progress']) ? m['progress'] : {};
+  const members = Array.isArray(doc['members'])
+    ? doc['members'].slice(0, MAX_MEMBERS).flatMap((x): MilestoneMember[] => {
+        if (!isObj(x)) return [];
+        const shown = shownId(x['id'], classes);
+        return [{ id: shown, title: shown === null ? null : (str(x['title']) ?? shown), kind: str(x['kind'], 20) ?? '', done: x['state'] === 'done' }];
+      })
+    : [];
+  return {
+    id,
+    title,
+    reached: day(m['reached']),
+    due: day(m['due']),
+    summary: str(m['summary']) ?? '',
+    progress: { members: count(progress['members']), membersDone: count(progress['members_done']) },
+    members,
+  };
 }
 
 /** A web address of a point, or null: the phone opens nothing else. */

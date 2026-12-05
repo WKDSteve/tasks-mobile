@@ -1,5 +1,6 @@
 // Notices from the hub (Web Push, `appkit-hub::push`): a reminder that is due, a task that waits for a decision, a
-// meeting that begins soon (`meeting`) or has just ended (`meeting_end`, the scheduler of the hub). The hub sends only
+// meeting that begins soon (`meeting`) or has just ended (`meeting_end`, the scheduler of the hub), a milestone reached
+// (`milestone`, once per milestone). The hub sends only
 // the kind and the id of a task or meeting of a released area (PWA-06); the phone fetches the rest (title, time, place,
 // Join) over its paired way when the notice is tapped. The service worker (`public/sw.js`) shows the notice; this file subscribes and
 // unsubscribes. Permission is asked only when the person turns notices on (AND-01), never at the start.
@@ -7,7 +8,7 @@
 import { isTaskId } from './parse';
 
 /** The kinds of notices tasks-mobile subscribes to. The hub sends exactly these words. */
-export const PUSH_KINDS = ['remind', 'decision', 'meeting', 'meeting_end'] as const;
+export const PUSH_KINDS = ['remind', 'decision', 'meeting', 'meeting_end', 'milestone'] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
 /** The kinds whose id is a meeting: a tap opens the meeting, not a task. */
@@ -67,11 +68,18 @@ export function meetingFromAddress(search: string): string | null {
   return id !== null && isTaskId(id) ? id : null;
 }
 
-/** The address without `?task=` and `?meeting=`, so a reload does not open them again. */
+/** The id of a milestone the address asks to open (`?milestone=<area>/<slug>`, from a tapped notice), or `null`. */
+export function milestoneFromAddress(search: string): string | null {
+  const id = new URLSearchParams(search).get('milestone');
+  return id !== null && isTaskId(id) ? id : null;
+}
+
+/** The address without `?task=`, `?meeting=` and `?milestone=`, so a reload does not open them again. */
 export function withoutTask(pathname: string, search: string, hash: string): string {
   const params = new URLSearchParams(search);
   params.delete('task');
   params.delete('meeting');
+  params.delete('milestone');
   const rest = params.toString();
   return `${pathname}${rest ? `?${rest}` : ''}${hash}`;
 }
