@@ -513,7 +513,8 @@ export class App {
     const until = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
     try {
       const read = await source.meetings(since, until);
-      this.meetings = read.meetings;
+      // The hub windows by the day as written; one written in another zone may end before today in the phone's time.
+      this.meetings = read.meetings.filter((m) => (m.endsAt ?? m.startsAt ?? m.date).slice(0, 10) >= since);
       this.meetingsPartial = read.partial;
     } catch (error) {
       // A lost session is the hub's word for the whole page; anything else (a slow answer, a hub without the route)

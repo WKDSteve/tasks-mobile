@@ -9,6 +9,7 @@ import { HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './s
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
 import { loginAt } from './device';
+import { meetingList } from './parse';
 
 const GOOD_CODE = 'b'.repeat(32);
 
@@ -440,6 +441,27 @@ describe('App on the synthetic vault', () => {
     // The internal meeting of the kitchen has no participants on the phone: nothing to tick.
     await app.openMeeting(app.meetings!.find((m) => m.id === 'kitchen/einkauf-planen')!);
     expect(app.meetingView?.participants).toEqual([]);
+  });
+
+  it('leaves out of the coming meetings one that, in the phone time, ended before today', async () => {
+    const fake = new FakeSource();
+    const read = fake.meetings.bind(fake);
+    let today = '';
+    fake.meetings = async (since, until) => {
+      today = since;
+      const got = await read(since, until);
+      // 07:00 at UTC+14 is the day before in every zone west of UTC+7, the phone's too
+      const far = meetingList(
+        { kind: 'tasks.meetings', items: [{ id: 'garden/kiritimati', area: 'garden', title: 'Far', date: since, time: '07:00', starts_at: `${since}T07:00`, ends_at: `${since}T08:00`, tz: 'Pacific/Kiritimati' }] },
+        new Map([['garden', 'public' as const]]),
+      ).meetings;
+      return { meetings: [...far, ...got.meetings], partial: got.partial };
+    };
+    const app = new App(deps(fake));
+    await app.start(null);
+    expect(today).toBe(app.day);
+    expect(app.meetings?.map((m) => m.id)).not.toContain('garden/kiritimati');
+    expect(app.meetings?.length).toBeGreaterThan(0);
   });
 
   it('opens a day of meetings: the coming ones at once, then that day and the days beside it from the hub', async () => {
