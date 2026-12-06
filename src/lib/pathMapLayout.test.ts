@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOX, layoutPathMap, mapTitles } from './pathMapLayout';
+import { BOX, clipText, layoutPathMap, mapTitles } from './pathMapLayout';
 import type { PathBrief, PathMapData } from './types';
 
 function path(id: string, more: Partial<PathBrief> = {}): PathBrief {
@@ -134,5 +134,82 @@ describe('the competence map drawn', () => {
 
   it('is empty without paths', () => {
     expect(lay(data([]))).toMatchObject({ boxes: [], edges: [], height: 0 });
+  });
+
+  it('names a requirement by its kind: broken or of another vault as unknown, a path not on the map as a path', () => {
+    const d = data([
+      path('a/x', {
+        requires: [
+          { id: null, gate: 'hard', kind: 'foreign', met: false },
+          { id: null, gate: 'hard', kind: 'bad', met: false },
+          { id: 'a/elsewhere', gate: 'soft', kind: 'path', met: false },
+        ],
+      }),
+    ]);
+    const map = layoutPathMap(d, new Map([['a/elsewhere', 'Anderswo']]), false);
+    expect(map.boxes.filter((b) => b.kind !== 'path').map((b) => [b.kind, b.title])).toEqual([
+      ['unknown', ''],
+      ['unknown', ''],
+      ['absent', 'Anderswo'],
+    ]);
+  });
+
+  it('draws red every arrow whose ends share a circle, also of a path in two circles', () => {
+    const d = data(
+      [
+        path('a/a', { requires: [{ id: 'a/x', gate: 'hard', kind: 'path', met: false }] }),
+        path('a/x', {
+          requires: [
+            { id: 'a/a', gate: 'hard', kind: 'path', met: false },
+            { id: 'a/b', gate: 'hard', kind: 'path', met: false },
+          ],
+        }),
+        path('a/b', { requires: [{ id: 'a/x', gate: 'hard', kind: 'path', met: false }] }),
+        path('a/c', { requires: [{ id: 'a/x', gate: 'soft', kind: 'path', met: true }] }),
+      ],
+      { cycles: [['a/a', 'a/x'], ['a/x', 'a/b']] },
+    );
+    const bad = new Map(lay(d).edges.map((e) => [`${e.from}>${e.to}`, e.bad] as const));
+    expect(bad.get('p:a/b>p:a/x')).toBe(true);
+    expect(bad.get('p:a/x>p:a/b')).toBe(true);
+    expect(bad.get('p:a/x>p:a/a')).toBe(true);
+    expect(bad.get('p:a/x>p:a/c')).toBe(false);
+  });
+
+  it('puts the box of a requirement right above the path that needs it, not in the first row', () => {
+    const d = data([
+      path('a/a'),
+      path('a/b', { requires: [{ id: 'a/a', gate: 'hard', kind: 'path', met: true }] }),
+      path('a/c', {
+        requires: [
+          { id: 'a/b', gate: 'hard', kind: 'path', met: true },
+          { id: null, gate: 'soft', kind: 'path', met: false },
+        ],
+      }),
+    ]);
+    const map = lay(d);
+    const c = map.boxes.find((b) => b.key === 'p:a/c')!;
+    expect(c.row).toBe(2);
+    expect(map.boxes.find((b) => b.kind === 'hidden')!.row).toBe(1);
+    // Many hidden requirements spread over the rows of their paths instead of widening the first.
+    expect(map.width).toBe(16 * 2 + 2 * BOX.w + 16);
+  });
+
+  it('draws a loop for a path that requires itself, and a path held twice once', () => {
+    const self = path('a/s', { requires: [{ id: 'a/s', gate: 'hard', kind: 'path', met: false }] });
+    const map = lay(data([self, self]));
+    expect(map.boxes).toHaveLength(1);
+    expect(map.edges).toHaveLength(1);
+    const ys = [...map.edges[0]!.d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2]));
+    expect(new Set(ys).size).toBeGreaterThan(2);
+  });
+
+  it('cuts a title by characters as a person counts them, never inside an emoji', () => {
+    expect(clipText('kurz', 18)).toBe('kurz');
+    // One grapheme of five code points (three people joined by U+200D), eight UTF-16 units.
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+    expect(clipText(`ab${family}cd`, 4)).toBe(`ab${family}…`);
+    expect(clipText(`abc${family}`, 4)).toBe(`abc${family}`);
+    expect(clipText('🦀🦀🦀🦀', 3)).toBe('🦀🦀…');
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pathMapList } from './pathMap';
+import { describeRow, needKind, needName, pathMapList } from './pathMap';
+import { mapTranslator } from './pathMapTexts';
 import type { PathBrief, PathMapData } from './types';
 
 function path(id: string, more: Partial<PathBrief> = {}): PathBrief {
@@ -99,5 +100,41 @@ describe('the competence map as a list', () => {
   it('puts a path of two circles into the first one only', () => {
     const list = pathMapList(data([path('a/a'), path('a/b'), path('a/c')], { cycles: [['a/a', 'a/b'], ['a/a', 'a/c']] }), [], false);
     expect(list.groups.map((g) => g.rows.map((r) => r.path.id))).toEqual([['a/a', 'a/b'], ['a/c']]);
+  });
+
+  it('names a requirement by its kind, the same wherever it is said', () => {
+    const mt = mapTranslator('en');
+    const n = (id: string | null, kind: 'path' | 'project' | 'unknown' | 'foreign' | 'bad', title: string | null = null) => needName({ id, kind, title }, mt);
+    expect(n(null, 'foreign')).toBe('unknown requirement');
+    expect(n(null, 'bad')).toBe('unknown requirement');
+    expect(n('a/gone', 'unknown')).toBe('unknown requirement a/gone');
+    expect(n(null, 'path')).toBe('not released');
+    expect(n(null, 'project')).toBe('not released');
+    expect(n('a/p', 'project', 'Programmieren')).toBe('Project: Programmieren');
+    expect(n('a/c', 'path', 'C lernen')).toBe('C lernen');
+    expect(needKind({ id: null, kind: 'bad' })).toBe('unknown');
+  });
+
+  it('says of a path what the drawing shows of it, for those who do not see it', () => {
+    const mt = mapTranslator('en');
+    const list = pathMapList(
+      data(
+        [
+          path('a/c'),
+          path('a/rust', {
+            requires: [
+              { id: 'a/c', gate: 'hard', kind: 'path', met: true },
+              { id: null, gate: 'soft', kind: 'path', met: false },
+            ],
+          }),
+        ],
+        { cycles: [] },
+      ),
+      [],
+      false,
+    );
+    const rows = new Map(list.groups.flatMap((g) => g.rows).map((r) => [r.path.id, r] as const));
+    expect(describeRow(rows.get('a/rust')!, mt, false)).toBe('Needs: T c (hard, met); not released (soft, open). A soft requirement is still open.');
+    expect(describeRow(rows.get('a/c')!, mt, true)).toBe('Required for: T rust (hard). Part of a circle of requirements.');
   });
 });

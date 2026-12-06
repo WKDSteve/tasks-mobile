@@ -1,22 +1,38 @@
 <script lang="ts" module>
   import type { View } from '../lib/panZoom';
 
-  // Where the map stood when a path was opened from it: back returns to the same place (this visit of the page only).
-  let kept: { size: string; view: View } | null = null;
+  // Where the map stood when a path was opened from it: the next time the map is drawn (back from the path) it stands
+  // there again, once, and only when it holds the same boxes in the same places; any later time it shows the whole map.
+  let kept: { boxes: string; view: View } | null = null;
 </script>
 
 <script lang="ts">
   // The competence map drawn: boxes and arrows (`layoutPathMap`), one finger moves it, two fingers zoom, a tap on a
-  // path's box opens the path. The drawing is for the eye only (aria-hidden); the same boxes follow as a list of
-  // buttons with name and stage, for the keyboard and a screen reader, shown when a key reaches it.
+  // path's box opens the path. The drawing is for the eye only (aria-hidden); the paths follow as a list of buttons
+  // with name and stage, each with what the drawing shows of it (what it needs and is needed for, hard or soft, met or
+  // open, a circle), for the keyboard and a screen reader, shown when a key reaches it.
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
-  import { fit, PanZoom } from '../lib/panZoom';
-  import { BOX, type MapBox, type MapLayout } from '../lib/pathMapLayout';
+  import { fit, PanZoom, wheelFactor } from '../lib/panZoom';
+  import { BOX, clipText, type MapBox, type MapLayout } from '../lib/pathMapLayout';
   import type { MapTranslate } from '../lib/pathMapTexts';
   import type { PathStage } from '../lib/types';
 
-  let { app, mt, layout }: { app: App; mt: MapTranslate; layout: MapLayout } = $props();
+  let {
+    app,
+    mt,
+    layout,
+    describe,
+    stage,
+  }: {
+    app: App;
+    mt: MapTranslate;
+    layout: MapLayout;
+    /** What a path's box says beyond its name and stage (`describeRow`). */
+    describe: (id: string, cycle: boolean) => string;
+    /** The stage of a path in words, as the list says it ("waiting on ..."). */
+    stage: (id: string) => string;
+  } = $props();
 
   const SYMBOL: Record<PathStage, string> = { done: '✓', doing: '◐', waiting: '🔒', idle: '○', parked: '‖' };
   /** About the characters of a title that fit a box; the whole title is in the list of boxes. */
@@ -29,14 +45,16 @@
   let view = $state<View>({ x: 0, y: 0, k: 1 });
   let downBox: string | null = null;
 
-  const size = $derived(`${layout.width}x${layout.height}`);
+  /** The boxes and their places: the map is placed anew when they change. */
+  const boxes = $derived(layout.boxes.map((b) => `${b.key}@${b.x},${b.y}`).join(' '));
   let placed = '';
 
   // Show the whole map once its place is known, or where it stood when a path was opened from it.
   $effect(() => {
-    if (vw <= 0 || vh <= 0 || placed === size) return;
-    placed = size;
-    pz.view = kept?.size === size ? kept.view : fit(layout.width, layout.height, vw, vh);
+    if (vw <= 0 || vh <= 0 || placed === boxes) return;
+    placed = boxes;
+    pz.view = kept?.boxes === boxes ? kept.view : fit(layout.width, layout.height, vw, vh);
+    kept = null;
     view = pz.view;
   });
 
@@ -59,8 +77,10 @@
     const el = canvas;
     if (!el) return;
     const wheel = (e: WheelEvent) => {
+      const factor = wheelFactor(e.deltaY, e.deltaMode);
+      if (factor === 1) return;
       e.preventDefault();
-      pz.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, local(e));
+      pz.zoomBy(factor, local(e));
       view = pz.view;
     };
     el.addEventListener('wheel', wheel, { passive: false });
@@ -74,9 +94,13 @@
 
   function down(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    canvas?.setPointerCapture?.(e.pointerId);
     downBox = (e.target as Element | null)?.closest('[data-box]')?.getAttribute('data-box') ?? null;
     pz.pointerDown(e.pointerId, local(e));
+    try {
+      canvas?.setPointerCapture(e.pointerId);
+    } catch {
+      // A pointer that is gone already: its up or the lost capture ends it.
+    }
   }
 
   function move(e: PointerEvent) {
@@ -93,7 +117,7 @@
 
   function open(box: MapBox) {
     if (!box.path) return;
-    kept = { size, view: pz.view };
+    kept = { boxes, view: pz.view };
     void app.openPath(box.path, 'pathmap');
   }
 
@@ -107,14 +131,12 @@
     view = pz.view;
   }
 
-  const clip = (s: string) => (s.length > FIT ? `${s.slice(0, FIT - 1)}…` : s);
-  const stageWord = (b: MapBox) => (b.stage === null ? '' : mt(`stage.${b.stage}`));
-  function boxName(b: MapBox): string {
-    if (b.kind === 'hidden') return mt('box_hidden');
-    if (b.kind === 'unknown') return `${mt('box_unknown')} ${b.title}`;
-    if (b.kind === 'project') return `${mt('box_project')}: ${b.title}`;
-    return b.title;
+  /** The second line of a box: the stage of a path, else what kind of requirement it is (named as in the list). */
+  function second(b: MapBox): string {
+    if (b.kind === 'path') return b.stage === null ? '' : `${SYMBOL[b.stage]} ${mt(`stage.${b.stage}`)}${b.softOpen ? ' !' : ''}`;
+    return mt(b.kind === 'project' ? 'box_project' : b.kind === 'absent' ? 'box_path' : b.kind === 'hidden' ? 'hidden' : 'unknown');
   }
+  const paths = $derived(layout.boxes.filter((b) => b.path !== null));
 </script>
 
 <div class="tools">
@@ -133,6 +155,7 @@
   onpointermove={move}
   onpointerup={(e) => up(e)}
   onpointercancel={(e) => up(e, true)}
+  onlostpointercapture={(e) => up(e, true)}
   data-testid="pathmap-canvas"
   style="--map-h: {Math.max(200, layout.height)}px"
   data-k={view.k.toFixed(3)}
@@ -154,14 +177,8 @@
         <g class="box" transform="translate({b.x} {b.y})" data-box={b.key} data-kind={b.kind} data-stage={b.stage ?? 'none'} class:cycle={b.cycle}>
           <rect class="frame" width={BOX.w} height={BOX.h} rx="8" />
           {#if b.kind === 'path'}<rect class="stripe" width="6" height={BOX.h} rx="3" />{/if}
-          {#if b.kind === 'hidden'}
-            <text x={BOX.w / 2} y={BOX.h / 2 + 6} text-anchor="middle" class="ghost">?</text>
-          {:else}
-            <text x="14" y="24" class="title">{#if b.path?.icon}{`${b.path.icon} `}{/if}{markHidden(clip(b.title))}</text>
-            <text x="14" y="46" class="stage">
-              {#if b.stage !== null}{`${SYMBOL[b.stage]} ${stageWord(b)}${b.softOpen ? ' !' : ''}`}{:else if b.kind === 'project'}{mt('box_project')}{:else}{mt('box_unknown')}{/if}
-            </text>
-          {/if}
+          <text x="14" y="24" class="title">{#if b.path?.icon}{`${b.path.icon} `}{/if}{b.title === '' ? '?' : markHidden(clipText(b.title, FIT))}</text>
+          <text x="14" y="46" class="stage">{second(b)}</text>
         </g>
       {/each}
     </g>
@@ -171,13 +188,15 @@
 <section class="boxlist" aria-label={mt('boxes')} data-testid="pathmap-boxes">
   <h3>{mt('boxes')}</h3>
   <ul>
-    {#each layout.boxes as b (b.key)}
+    {#each paths as b, i (b.key)}
+      {@const id = b.path?.id ?? ''}
+      {@const about = describe(id, b.cycle)}
+      {@const word = stage(id)}
       <li>
-        {#if b.path}
-          <button class="untrusted" onclick={() => open(b)} data-boxitem={b.path.id}>{markHidden(b.title)}{b.stage !== null ? `, ${stageWord(b)}` : ''}</button>
-        {:else}
-          <span class="untrusted">{markHidden(boxName(b))}</span>
-        {/if}
+        <button class="untrusted" onclick={() => open(b)} data-boxitem={id} aria-describedby={about ? `pathmap-about-${i}` : undefined}
+          >{markHidden(b.title)}{word ? `, ${markHidden(word)}` : ''}</button
+        >
+        {#if about}<p class="untrusted muted" id="pathmap-about-{i}">{markHidden(about)}</p>{/if}
       </li>
     {/each}
   </ul>
@@ -272,12 +291,8 @@
   .title {
     font-weight: 600;
   }
-  .stage,
-  .ghost {
+  .stage {
     fill: var(--muted);
-  }
-  .ghost {
-    font-size: 22px;
   }
   .box[data-stage='done'] .stage {
     fill: var(--ok);

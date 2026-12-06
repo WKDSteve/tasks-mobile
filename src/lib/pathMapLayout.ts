@@ -2,8 +2,10 @@
 // the requirement down to the path that builds on it. Top to bottom, since a phone is narrow: a row per step of the
 // longest chain, two boxes side by side fit 360 px. Whether a requirement is met, the stage and the circles are the
 // engine's (MOB-05); this file only places them. A requirement this phone may not see (`id` null) is a neutral box
-// without title or id, one per requirement (two of them may be the same thing; the phone cannot know, and must not).
+// without title or id, one per requirement (two of them may be the same thing; the phone cannot know, and must not),
+// right above the path that needs it.
 
+import { needKind } from './pathMap';
 import type { PathBrief, PathMapData, PathRequire, PathStage } from './types';
 
 export const BOX = { w: 148, h: 60 } as const;
@@ -11,15 +13,19 @@ const COL_GAP = 16;
 const ROW_GAP = 52;
 const PAD = 16;
 
-/** What a box stands for: a path, a project or path it requires, one this phone may not see, one that names nothing. */
-export type BoxKind = 'path' | 'project' | 'hidden' | 'unknown';
+/**
+ * What a box stands for: a path on the map, or a requirement without a box of its own, named by its kind
+ * (`needKind`): a project, a path that is not on the map (`absent`), one this phone may not see (`hidden`), one that
+ * names nothing or is broken (`unknown`).
+ */
+export type BoxKind = 'path' | 'project' | 'absent' | 'hidden' | 'unknown';
 
 export interface MapBox {
   key: string;
   kind: BoxKind;
   /** The path of a `path` box (a tap opens it). */
   path: PathBrief | null;
-  /** The title (empty for a hidden box). */
+  /** The title, or the id of an `unknown` one; empty for a hidden box and an unknown one without an id. */
   title: string;
   stage: PathStage | null;
   /** An open soft requirement: a hint only. */
@@ -59,18 +65,25 @@ interface Node {
  * out (no box, no arrow to them).
  */
 export function layoutPathMap(data: PathMapData, titles: ReadonlyMap<string, string>, hideDone: boolean): MapLayout {
-  const shown = data.paths.filter((p) => !(hideDone && p.stage === 'done'));
+  // A path the answer holds twice is drawn once (its arrows too).
+  const seen = new Set<string>();
+  const shown = data.paths.filter((p) => !(hideDone && p.stage === 'done') && !seen.has(p.id) && seen.add(p.id));
   const all = new Set(data.paths.map((p) => p.id));
   const nodes = new Map<string, Node>();
   const order: string[] = [];
-  const circle = new Map<string, number>();
+  // Every circle an id is part of (it may be in more than one).
+  const circles = new Map<string, Set<number>>();
   data.cycles.forEach((c, i) => {
-    for (const id of c) if (!circle.has(id)) circle.set(id, i);
+    for (const id of c) circles.set(id, (circles.get(id) ?? new Set()).add(i));
   });
-  const add = (key: string, box: Omit<MapBox, 'key' | 'row' | 'x' | 'y'>): Node => {
+  const together = (a: string | null, b: string) => {
+    const of = circles.get(b);
+    return a !== null && of !== undefined && [...(circles.get(a) ?? [])].some((i) => of.has(i));
+  };
+  const add = (key: string, box: Omit<MapBox, 'key' | 'row' | 'x' | 'y' | 'path' | 'stage' | 'softOpen' | 'cycle'> & Partial<MapBox>): Node => {
     let node = nodes.get(key);
     if (!node) {
-      node = { box: { key, ...box, row: 0, x: 0, y: 0 }, deps: [] };
+      node = { box: { path: null, stage: null, softOpen: false, cycle: false, ...box, key, row: 0, x: 0, y: 0 }, deps: [] };
       nodes.set(key, node);
       order.push(key);
     }
@@ -83,31 +96,41 @@ export function layoutPathMap(data: PathMapData, titles: ReadonlyMap<string, str
       title: p.title,
       stage: p.stage,
       softOpen: p.requires.some((r) => r.gate === 'soft' && !r.met),
-      cycle: circle.has(p.id),
+      cycle: circles.has(p.id),
     });
   }
   const edges: Omit<MapEdge, 'd'>[] = [];
   for (const p of shown) {
     const to = `p:${p.id}`;
     p.requires.forEach((r, i) => {
+      // One box per requirement where the phone cannot tell two apart (no id); one per id otherwise.
+      const own = `${p.id}:${i}`;
       let from: string;
-      if (r.id === null) {
-        from = `h:${p.id}:${i}`;
-        add(from, { kind: 'hidden', path: null, title: '', stage: null, softOpen: false, cycle: false });
-      } else if (r.kind === 'path' && all.has(r.id)) {
-        from = `p:${r.id}`;
-        // A finished path left out: no arrow to it.
-        if (!nodes.has(from)) return;
-      } else if (r.kind === 'project' || r.kind === 'path') {
-        from = `j:${r.id}`;
-        add(from, { kind: 'project', path: null, title: titles.get(r.id) ?? r.id, stage: null, softOpen: false, cycle: false });
-      } else {
-        from = `u:${r.id}`;
-        add(from, { kind: 'unknown', path: null, title: r.id, stage: null, softOpen: false, cycle: false });
+      switch (needKind(r)) {
+        case 'hidden':
+          from = `h:${own}`;
+          add(from, { kind: 'hidden', title: '' });
+          break;
+        case 'unknown':
+          from = `u:${r.id ?? own}`;
+          add(from, { kind: 'unknown', title: r.id ?? '' });
+          break;
+        case 'project':
+          from = `j:${r.id}`;
+          add(from, { kind: 'project', title: titles.get(r.id!) ?? r.id! });
+          break;
+        default:
+          if (all.has(r.id!)) {
+            from = `p:${r.id}`;
+            // A finished path left out: no arrow to it.
+            if (!nodes.has(from)) return;
+          } else {
+            from = `a:${r.id}`;
+            add(from, { kind: 'absent', title: titles.get(r.id!) ?? r.id! });
+          }
       }
       nodes.get(to)!.deps.push(from);
-      const a = circle.get(r.id ?? '');
-      edges.push({ key: `${from}>${to}:${i}`, from, to, gate: r.gate, met: r.met, bad: a !== undefined && a === circle.get(p.id) });
+      edges.push({ key: `${from}>${to}:${i}`, from, to, gate: r.gate, met: r.met, bad: together(r.id, p.id) });
     });
   }
 
@@ -126,11 +149,18 @@ export function layoutPathMap(data: PathMapData, titles: ReadonlyMap<string, str
     row.set(key, r);
     return r;
   };
-  const rows: string[][] = [];
+  for (const key of order) rowOf(key);
+  // A requirement without a box of its own stands right above the highest path that needs it, not all of them in the
+  // first row (they would make it wide and the whole map small).
+  const lowest = new Map<string, number>();
   for (const key of order) {
-    const r = rowOf(key);
-    (rows[r] ??= []).push(key);
+    for (const dep of nodes.get(key)!.deps) {
+      if (nodes.get(dep)!.box.kind !== 'path') lowest.set(dep, Math.min(lowest.get(dep) ?? Infinity, row.get(key)! - 1));
+    }
   }
+  for (const [key, r] of lowest) row.set(key, Math.max(0, r));
+  const rows: string[][] = [];
+  for (const key of order) (rows[row.get(key)!] ??= []).push(key);
 
   // Within a row: by the mean place of what they build on (fewer crossings), stable otherwise.
   const place = new Map<string, number>();
@@ -146,7 +176,8 @@ export function layoutPathMap(data: PathMapData, titles: ReadonlyMap<string, str
     keys.forEach((k, i) => place.set(k, i));
   });
 
-  const widest = Math.max(1, ...rows.map((keys) => keys?.length ?? 0));
+  const filled = rows.filter((keys) => keys !== undefined);
+  const widest = Math.max(1, ...filled.map((keys) => keys.length));
   const width = PAD * 2 + widest * BOX.w + (widest - 1) * COL_GAP;
   const boxes: MapBox[] = [];
   rows.forEach((keys, r) => {
@@ -180,7 +211,10 @@ export function layoutPathMap(data: PathMapData, titles: ReadonlyMap<string, str
   };
 }
 
-/** An arrow from the bottom of `a` to the top of `b` (`shift` across); back up (a circle) it leaves at the side. */
+/**
+ * An arrow from the bottom of `a` to the top of `b` (`shift` across); back up or across (a circle) it leaves at the
+ * side, and a path that requires itself gets a loop at its right edge.
+ */
 function curve(a: MapBox, b: MapBox, shift: number): string {
   const x1 = a.x + BOX.w / 2;
   const x2 = b.x + BOX.w / 2 + shift;
@@ -192,6 +226,7 @@ function curve(a: MapBox, b: MapBox, shift: number): string {
   }
   const xa = a.x + BOX.w;
   const xb = b.x + BOX.w;
+  if (a === b) return `M${xa} ${a.y + 14} C${xa + 44} ${a.y - 16} ${xa + 44} ${a.y + BOX.h + 16} ${xa} ${a.y + BOX.h - 14}`;
   const ya = a.y + BOX.h / 2;
   const yb = b.y + BOX.h / 2;
   const out = Math.max(xa, xb) + 40;
@@ -205,4 +240,13 @@ export function mapTitles(data: PathMapData, projects: readonly { id: string; ti
   for (const p of data.doneProjects) titles.set(p.id, p.title);
   for (const p of data.paths) titles.set(p.id, p.title);
   return titles;
+}
+
+/**
+ * `text` cut to `n` characters as a person counts them (graphemes: an emoji of several code points, a letter with its
+ * accent), with `…` in place of the rest; never in the middle of one.
+ */
+export function clipText(text: string, n: number): string {
+  const parts = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  return parts.length > n ? `${parts.slice(0, n - 1).join('')}…` : text;
 }

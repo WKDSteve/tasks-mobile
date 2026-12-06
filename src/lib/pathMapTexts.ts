@@ -42,8 +42,8 @@ const de = {
   'zoom_fit': 'Ganz zeigen',
   'boxes': 'Boxen der Karte',
   'box_project': 'Projekt',
-  'box_hidden': 'nicht freigegebene Voraussetzung',
-  'box_unknown': 'unbekannte Voraussetzung',
+  'box_path': 'Lernpfad',
+  'in_cycle': 'Teil eines Zyklus von Voraussetzungen.',
 };
 
 export type MapTextKey = keyof typeof de;
@@ -86,8 +86,8 @@ const en: Record<MapTextKey, string> = {
   'zoom_fit': 'Show all',
   'boxes': 'Boxes of the map',
   'box_project': 'Project',
-  'box_hidden': 'requirement not released',
-  'box_unknown': 'unknown requirement',
+  'box_path': 'Learning path',
+  'in_cycle': 'Part of a circle of requirements.',
 };
 
 export const MAP_TEXTS = { de, en } as const;

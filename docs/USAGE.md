@@ -192,15 +192,20 @@ step.
 **As map** draws every path as a box and every requirement as an arrow down to the path that builds on it: a row per
 step of the longest chain, the paths a path builds on in the rows above it. An arrow is solid for a **hard** and dashed
 for a **soft** requirement, grey when it is met and amber while it is open; the arrows of a circle of requirements and
-the frames of its paths are red. A box shows the title, the stage (below) and a `!` for an open soft requirement. A
-requirement of an area this phone may not see is a dashed box with a `?`, without title or id; a required project and
-a requirement that names nothing are dashed boxes too.
+the frames of its paths are red; a path that requires itself has a loop at its side. A box shows the title, the stage
+(below) and a `!` for an open soft requirement. A requirement without a box of its own is a dashed box right above
+the path that needs it, named by its kind as in the list: `?` and `not released` for one of an area this phone may not
+see (never its title or id), `unknown requirement` for one that names nothing, another vault or a broken entry,
+`Project` under a required project and `Learning path` under a path that is not on the map.
 
-- One finger moves the map, two fingers zoom it (a mouse wheel too); **−**, **+** and **Show all** do the same with a
-  tap or a key.
-- A tap on a path's box opens the path; its back button returns to the map where it stood.
+- One finger moves the map, two fingers zoom it (a mouse wheel or a trackpad too, by how far it turns; scrolling
+  sideways does not zoom); **−**, **+** and **Show all** do the same with a tap or a key.
+- A tap on a path's box opens the path; its back button returns to the map where it stood. Opened anew later (from
+  **Learn**), the map shows all of it again.
 - Without pointing: after the map comes the list **Boxes of the map**, out of sight until a key reaches it (Tab), each
-  path a button with its name and stage; a screen reader reads it as it is.
+  path a button with its name and stage and, below it, what the drawing shows of it: what it needs (`hard`/`soft`,
+  `met`/`open`, one not released said as such), what it is required for, an open soft requirement, a circle. A screen
+  reader reads it as it is.
 
 **As list** shows one group per project, the paths without a project after them, and the paths of a circle of
 requirements last, in a dashed red group that says to resolve it in the files. Each path shows
@@ -210,7 +215,8 @@ requirements last, in a dashed red group that says to resolve it in the files. E
 - a `!` when a **soft** requirement is still open (a hint only: the path keeps its stage);
 - its progress (`18 of 40`);
 - **Needs**: each requirement with `hard`/`soft` and `met`/`open`; one of an area this phone may not see is said as
-  `not released`, never named;
+  `not released`, never named, one that names nothing or is broken as `unknown requirement`, a project as
+  `Project: <title>`;
 - **Required for**: the paths that build on it.
 
 In the list a tap opens the path; its back button returns to the map. **Hide finished** hides the finished paths (in

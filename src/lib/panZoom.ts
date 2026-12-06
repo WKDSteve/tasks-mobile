@@ -27,6 +27,16 @@ export function zoomAbout(view: View, k: number, p: Point): View {
   return { x: p.x - (p.x - view.x) * f, y: p.y - (p.y - view.y) * f, k: next };
 }
 
+/**
+ * The zoom of one wheel event, from how far it turned (`deltaMode` 0 pixels, 1 lines, 2 pages): a notch of a mouse
+ * (about 100 px) zooms by about a fifth, a pinch on a trackpad (many small steps) smoothly, one event at most by half.
+ * A turn across (`deltaY` 0, scrolling sideways) zooms not at all: 1.
+ */
+export function wheelFactor(deltaY: number, deltaMode = 0): number {
+  const px = deltaY * (deltaMode === 1 ? 16 : deltaMode === 2 ? 400 : 1);
+  return Math.exp(-Math.max(-200, Math.min(200, px)) / 500);
+}
+
 /** The view that shows the whole map (`w`×`h`) in a viewport of `vw`×`vh`, never larger than 1:1, centred across. */
 export function fit(w: number, h: number, vw: number, vh: number): View {
   if (w <= 0 || h <= 0 || vw <= 0 || vh <= 0) return { x: 0, y: 0, k: 1 };

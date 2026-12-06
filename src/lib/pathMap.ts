@@ -2,7 +2,55 @@
 // paths without a project after them, the paths of a circle of requirements last. Every stage and every "met" is the
 // engine's (MOB-05); this only groups, looks up titles and turns the edges round for "needed for" (display alone).
 
+import type { MapTranslate } from './pathMapTexts';
 import type { PathBrief, PathMapData, PathRequire } from './types';
+
+/**
+ * How a requirement is named, by its kind, the same on the drawing, in the list of its boxes and in the list:
+ * `unknown` names nothing or is broken (`unknown`, `foreign`, `bad`; with its id where the phone may see it),
+ * `hidden` is of an area this phone may not see (never named), `project` and `path` by their title.
+ */
+export type NeedKind = 'unknown' | 'hidden' | 'project' | 'path';
+
+export function needKind(r: { id: string | null; kind: PathRequire['kind'] }): NeedKind {
+  if (r.kind === 'unknown' || r.kind === 'foreign' || r.kind === 'bad') return 'unknown';
+  if (r.id === null) return 'hidden';
+  return r.kind;
+}
+
+/** The name of a requirement in a sentence ("Needs: ..."). */
+export function needName(n: { id: string | null; title: string | null; kind: PathRequire['kind'] }, mt: MapTranslate): string {
+  switch (needKind(n)) {
+    case 'unknown':
+      return n.id === null ? mt('unknown') : `${mt('unknown')} ${n.id}`;
+    case 'hidden':
+      return mt('hidden');
+    case 'project':
+      return `${mt('box_project')}: ${n.title ?? n.id}`;
+    default:
+      return n.title ?? n.id ?? '';
+  }
+}
+
+/** `hard, met` and the like. */
+export const needState = (n: { gate: PathRequire['gate']; met: boolean }, mt: MapTranslate): string =>
+  `${mt(n.gate === 'hard' ? 'hard' : 'soft')}, ${mt(n.met ? 'met' : 'open')}`;
+
+/** What a path waits on, a hidden one as "not released". */
+export const waitNames = (row: MapRow, mt: MapTranslate): string => row.waitingOn.map((n) => (n === '' ? mt('hidden') : n)).join(', ');
+
+/**
+ * What a path's box says beyond its name and stage, for those who do not see the drawing: what it needs (with hard or
+ * soft, met or open), what it is required for, an open soft requirement, a circle.
+ */
+export function describeRow(row: MapRow, mt: MapTranslate, cycle: boolean): string {
+  const parts: string[] = [];
+  if (row.needs.length > 0) parts.push(`${mt('needs')}: ${row.needs.map((n) => `${needName(n, mt)} (${needState(n, mt)})`).join('; ')}.`);
+  if (row.neededBy.length > 0) parts.push(`${mt('needed_by')}: ${row.neededBy.map((n) => `${n.title} (${mt(n.gate === 'hard' ? 'hard' : 'soft')})`).join('; ')}.`);
+  if (row.softOpen) parts.push(mt('soft_open'));
+  if (cycle) parts.push(mt('in_cycle'));
+  return parts.join(' ');
+}
 
 /** One requirement of a path as the list names it: its title where the phone may see it. */
 export interface MapNeed {

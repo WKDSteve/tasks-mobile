@@ -8,7 +8,7 @@
   import type { App } from '../lib/app.svelte';
   import type { Lang, Translate } from '../lib/i18n';
   import { mapTranslator } from '../lib/pathMapTexts';
-  import { pathMapList, type MapNeed, type MapRow } from '../lib/pathMap';
+  import { describeRow, needName, needState, pathMapList, waitNames, type MapRow } from '../lib/pathMap';
   import { layoutPathMap, mapTitles } from '../lib/pathMapLayout';
   import PathMapDrawn from './PathMapDrawn.svelte';
   import type { PathStage } from '../lib/types';
@@ -23,13 +23,14 @@
   const SYMBOL: Record<PathStage, string> = { done: '✓', doing: '◐', waiting: '🔒', idle: '○', parked: '‖' };
   const done = (row: MapRow) => row.path.progress.learned + row.path.progress.seen + row.path.progress.dropped;
 
-  function needName(n: MapNeed): string {
-    if (n.kind === 'unknown') return n.id === null ? mt('unknown') : `${mt('unknown')} ${n.id}`;
-    if (n.id === null) return mt('hidden');
-    return n.title ?? n.id;
-  }
-  const needState = (n: MapNeed) => `${mt(n.gate === 'hard' ? 'hard' : 'soft')}, ${mt(n.met ? 'met' : 'open')}`;
-  const waitNames = (row: MapRow) => row.waitingOn.map((n) => (n === '' ? mt('hidden') : n)).join(', ');
+  // For the list of the boxes under the drawing: what each path's box says beyond its name and stage.
+  const rows = $derived(new Map((list?.groups ?? []).flatMap((g) => g.rows.map((r) => [r.path.id, r] as const))));
+  const describe = (id: string, cycle: boolean) => {
+    const row = rows.get(id);
+    return row ? describeRow(row, mt, cycle) : '';
+  };
+  const stageText = (row: MapRow) =>
+    row.path.stage === 'waiting' && row.waitingOn.length > 0 ? mt('waiting_on', { names: waitNames(row, mt) }) : row.path.stage ? mt(`stage.${row.path.stage}`) : '';
 </script>
 
 <p><button onclick={() => void app.openLearn()}>← {t('learn.title')}</button></p>
@@ -67,7 +68,7 @@
     </p>
   {/if}
   {#if layout && !list.allDoneHidden}
-    <PathMapDrawn {app} {mt} {layout} />
+    <PathMapDrawn {app} {mt} {layout} {describe} stage={(id) => (rows.get(id) ? stageText(rows.get(id)!) : '')} />
   {:else if app.pathMapAsList}
   {#each list.groups as group, gi (group.kind + (group.id ?? '') + gi)}
     <section class="group" class:cycle={group.kind === 'cycle'} aria-labelledby="pathmap-group-{gi}" data-group={group.kind}>
@@ -87,7 +88,7 @@
               {#if stage !== null}
                 <span class="stage">
                   <span aria-hidden="true">{SYMBOL[stage]}</span>
-                  {#if stage === 'waiting' && row.waitingOn.length > 0}{mt('waiting_on', { names: waitNames(row) })}{:else}{mt(`stage.${stage}`)}{/if}
+                  {#if stage === 'waiting' && row.waitingOn.length > 0}{mt('waiting_on', { names: waitNames(row, mt) })}{:else}{mt(`stage.${stage}`)}{/if}
                 </span>
               {/if}
               <span class="progress">
@@ -98,7 +99,7 @@
               {#if row.needs.length > 0}
                 <span class="edges"
                   ><span class="label">{mt('needs')}:</span>
-                  {#each row.needs as n, i (i)}<span class="untrusted" class:open={!n.met}>{markHidden(needName(n))} ({needState(n)}){i < row.needs.length - 1 ? '; ' : ''}</span>{/each}</span
+                  {#each row.needs as n, i (i)}<span class="untrusted" class:open={!n.met}>{markHidden(needName(n, mt))} ({needState(n, mt)}){i < row.needs.length - 1 ? '; ' : ''}</span>{/each}</span
                 >
               {/if}
               {#if row.neededBy.length > 0}

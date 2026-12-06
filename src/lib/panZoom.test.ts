@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fit, MAX_K, MIN_K, PanZoom, zoomAbout } from './panZoom';
+import { fit, MAX_K, MIN_K, PanZoom, wheelFactor, zoomAbout } from './panZoom';
 
 describe('moving and zooming the map', () => {
   it('moves the map with one finger and counts a touch that hardly moved as a tap', () => {
@@ -52,5 +52,14 @@ describe('moving and zooming the map', () => {
     expect(fit(656, 300, 328, 500)).toEqual({ x: 0, y: 0, k: 0.5 });
     expect(fit(100, 100, 300, 500)).toEqual({ x: 100, y: 0, k: 1 });
     expect(fit(0, 0, 300, 500)).toEqual({ x: 0, y: 0, k: 1 });
+  });
+
+  it('zooms with the wheel by how far it turned, and not at all when it turned across', () => {
+    expect(wheelFactor(0)).toBe(1);
+    expect(wheelFactor(-100)).toBeGreaterThan(1.15);
+    expect(wheelFactor(100)).toBeCloseTo(1 / wheelFactor(-100));
+    expect(wheelFactor(-2)).toBeLessThan(1.01);
+    expect(wheelFactor(-3, 1)).toBeCloseTo(wheelFactor(-48));
+    expect(wheelFactor(-10_000)).toBeCloseTo(Math.exp(200 / 500));
   });
 });

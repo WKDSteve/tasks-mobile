@@ -42,7 +42,9 @@ test('draws the paths as boxes with arrows, and a requirement not released as a 
   await expect(canvas.locator('[data-box="p:garden/lernpfad-c"]')).toContainText('finished');
   const hidden = canvas.locator('[data-kind="hidden"]');
   await expect(hidden).toHaveCount(1);
-  await expect(hidden).toHaveText('?');
+  // Named as in the list, without title or id.
+  await expect(hidden.locator('.title')).toHaveText('?');
+  await expect(hidden.locator('.stage')).toHaveText('not released');
   await expect(canvas.locator('[data-edge]')).toHaveCount(2);
   await expect(canvas.locator('path.edge.met:not(.soft)')).toHaveCount(1);
   await expect(canvas.locator('path.edge.open.soft')).toHaveCount(1);
@@ -118,19 +120,85 @@ test('moves with one finger, zooms with two and the buttons, and a tap opens the
   await expect(page.getByTestId('pathmap-canvas')).toBeVisible();
   await expect.poll(() => transform(page)).toBe(placed);
 
-  // A tap on the neutral box opens nothing.
+  // A tap on the neutral box opens nothing (the box lies inside the drawing, so the tap did reach it).
+  await page.getByRole('button', { name: 'Show all' }).click();
   await canvas.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const ghost = await centre(canvas.locator('[data-kind="hidden"] .frame'));
+  const area = (await canvas.boundingBox())!;
+  expect(ghost.x).toBeGreaterThan(area.x);
+  expect(ghost.x).toBeLessThan(area.x + area.width);
+  expect(ghost.y).toBeGreaterThan(area.y);
+  expect(ghost.y).toBeLessThan(area.y + area.height);
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-box]')?.getAttribute('data-kind'), ghost)).toBe('hidden');
   await page.touchscreen.tap(ghost.x, ghost.y);
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
+});
+
+// Where the map stood is kept for the way back from the path only: opened again later, it shows the whole map.
+test('shows the whole map again when it is opened anew, not where it stood once', async ({ page }) => {
+  await openMap(page);
+  const canvas = page.getByTestId('pathmap-canvas');
+  await expect(canvas.locator('[data-box="p:garden/lernpfad-rust"]')).toBeVisible();
+  const whole = await transform(page);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const placed = await transform(page);
+  await page.getByRole('region', { name: 'Boxes of the map' }).getByRole('button', { name: /^Rust lernen/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('path-title')).toContainText('Rust lernen');
+  await page.getByRole('button', { name: '← Competence map' }).click();
+  await expect.poll(() => transform(page)).toBe(placed);
+  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await page.getByTestId('learn-pathmap').click();
+  await expect(canvas.locator('[data-box="p:garden/lernpfad-rust"]')).toBeVisible();
+  await expect.poll(() => transform(page)).toBe(whole);
+});
+
+// A finger whose capture the browser takes away (another gesture of the system, a dialog) without an up must not stay
+// down: else every later touch would count as a second finger, and a tap would open nothing.
+test('a touch that lost its capture ends, and the next tap opens the path', async ({ page }) => {
+  await openMap(page);
+  const canvas = page.getByTestId('pathmap-canvas');
+  await expect(canvas.locator('[data-box="p:garden/lernpfad-rust"]')).toBeVisible();
+  await canvas.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await canvas.evaluate((el) => {
+    const at = el.getBoundingClientRect();
+    const init = { pointerId: 77, pointerType: 'touch', clientX: at.x + 5, clientY: at.y + 5, bubbles: true, isPrimary: true };
+    el.dispatchEvent(new PointerEvent('pointerdown', init));
+    el.dispatchEvent(new PointerEvent('lostpointercapture', init));
+  });
+  const rust = await centre(canvas.locator('[data-box="p:garden/lernpfad-rust"] .frame'));
+  await page.touchscreen.tap(rust.x, rust.y);
+  await expect(page.getByTestId('path-title')).toContainText('Rust lernen');
+});
+
+// The wheel zooms by how far it turned; turned across (scrolling sideways) it does not zoom.
+test('the wheel zooms up and down and not when turned across', async ({ page }) => {
+  await openMap(page);
+  const canvas = page.getByTestId('pathmap-canvas');
+  await expect(canvas.locator('[data-box="p:garden/lernpfad-rust"]')).toBeVisible();
+  await canvas.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const k0 = await scale(canvas);
+  const at = await centre(canvas);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.wheel(120, 0);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(() => scale(canvas)).toBeGreaterThan(k0);
+  const k1 = await scale(canvas);
+  await page.mouse.wheel(-120, 0);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => scale(canvas)).toBeLessThan(k1);
+  expect(await scale(canvas)).toBeCloseTo(k0, 2);
 });
 
 test('without pointing: the list of boxes opens a path, and the choice of list or map is kept', async ({ page }) => {
   await openMap(page);
   const boxes = page.getByRole('region', { name: 'Boxes of the map' });
-  await expect(boxes.getByRole('listitem')).toHaveCount(3);
-  await expect(boxes).toContainText('requirement not released');
+  // One entry per path, each with what the drawing shows of it; the requirement not released is said at the path
+  // that needs it, not as an entry of its own.
+  await expect(boxes.getByRole('listitem')).toHaveCount(2);
   const item = boxes.getByRole('button', { name: 'Rust lernen, not started' });
+  await expect(item).toHaveAccessibleDescription('Needs: C lernen (hard, met); not released (soft, open). A soft requirement is still open.');
+  await expect(boxes.getByRole('button', { name: 'C lernen, finished' })).toHaveAccessibleDescription('Required for: Rust lernen (hard).');
   await item.focus();
   await expect(item).toBeInViewport();
   const scan = await new AxeBuilder({ page }).analyze();
