@@ -42,12 +42,15 @@ async function openFence(page: import('@playwright/test').Page): Promise<void> {
 // A photo from the camera and a voice note go into the minutes: the file to the meeting (as an image or an audio file),
 // then the line that names it; the minutes show it by the name of its file once the engine wrote it (MOB-07).
 test('a photo and a voice note of a meeting go into its minutes', async ({ page }) => {
+  test.slow();
   await openFence(page);
   await expect(page.getByTestId('meeting-photo-input')).toHaveAttribute('capture', 'environment');
   await page.getByTestId('meeting-photo-input').setInputFiles({ name: 'IMG_0001.png', mimeType: 'image/png', buffer: PNG });
   await expect(page.getByTestId('minutes')).toContainText(/Photo: photo-\d{4}-\d{2}-\d{2}-\d{4}-[A-Za-z0-9]{6}\.png/);
   await page.getByTestId('meeting-voice').click();
-  await expect(page.getByTestId('meeting-voice-stop')).toContainText('Stop recording');
+  // Waited for is the recording itself, not a time: the microphone of a loaded machine can take seconds to answer.
+  await expect(page.getByTestId('meeting-voice-stop')).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
+  await expect(page.getByTestId('meeting-voice-stop')).toContainText('Stop recording (0:');
   await page.waitForTimeout(1200);
   await page.getByTestId('meeting-voice-stop').click();
   await expect(page.getByTestId('minutes')).toContainText(/Voice note: voice-.*\.webm/);

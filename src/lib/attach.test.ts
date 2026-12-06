@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { acceptedType, assetName, checkAttachment, HUB_EXTENSIONS, MAX_FILE_BYTES, MAX_FILES, restoreRef, sizeText } from './attach';
-import { clock, startRecording, voiceType, type RecorderDeps } from './recorder';
+import { beginRecording, clock, startRecording, voiceType, type RecorderDeps } from './recorder';
 
 const blob = (size: number, type: string) => ({ size, type }) as Blob;
 
@@ -99,6 +99,36 @@ describe('the voice note', () => {
     expect(note?.size).toBe(4);
     // Stopping twice gives the same note.
     expect(await rec.stop()).toBe(note);
+  });
+
+  it('is there before the microphone answered; a stop then waits for it and lets it go', async () => {
+    const media = fakeMedia();
+    let answer: () => void = () => {};
+    const slow: RecorderDeps = {
+      ...media.deps,
+      getUserMedia: (c) => new Promise((resolve) => (answer = () => resolve(media.deps.getUserMedia(c)))),
+    };
+    const rec = beginRecording(slow);
+    let started = false;
+    void rec.started.then(() => (started = true));
+    const stopped = rec.stop();
+    await Promise.resolve();
+    expect(started).toBe(false);
+    answer();
+    const note = await stopped;
+    expect(started).toBe(true);
+    expect(media.tracks[0]?.stopped).toBe(true);
+    expect(note?.size).toBe(4);
+    expect(await rec.stop()).toBe(note);
+  });
+
+  it('a microphone that is refused rejects the start, and the stop gives nothing', async () => {
+    const rec = beginRecording({
+      ...fakeMedia().deps,
+      getUserMedia: () => Promise.reject(new Error('Permission denied')),
+    });
+    await expect(rec.started).rejects.toThrow('Permission denied');
+    expect(await rec.stop()).toBeNull();
   });
 
   it('picks the first type the browser records', () => {

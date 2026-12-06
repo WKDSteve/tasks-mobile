@@ -18,6 +18,30 @@ export interface Recording {
   stop(): Promise<Blob | null>;
 }
 
+/** A recording that may still be starting: the page has it at once, before the microphone answered. */
+export interface StartingRecording extends Recording {
+  /** Settles once the microphone records; rejects when it could not start (no permission, no device). */
+  readonly started: Promise<void>;
+}
+
+/**
+ * Start recording without waiting for the microphone, which can take seconds on a slow phone: the stop button can be
+ * shown at once. A stop while it is still starting waits for the start and lets the microphone go right after it; a
+ * start that failed stops to nothing. Whoever begins a recording handles `started` (its rejection is the problem).
+ */
+export function beginRecording(deps: RecorderDeps): StartingRecording {
+  const pending = startRecording(deps);
+  let result: Promise<Blob | null> | null = null;
+  return {
+    started: pending.then(() => undefined),
+    stop: () =>
+      (result ??= pending.then(
+        (rec) => rec.stop(),
+        () => null,
+      )),
+  };
+}
+
 /** The first type of `VOICE_TYPES` the browser records, or none (then the browser picks). */
 export function voiceType(isTypeSupported: (type: string) => boolean): string | null {
   return VOICE_TYPES.find((t) => isTypeSupported(t)) ?? null;

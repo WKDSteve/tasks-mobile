@@ -42,12 +42,18 @@ test('a photo is shown before the task is made, and sent to the task the engine 
 });
 
 test('a voice note is recorded only on the button, can be heard before, and is sent with the task (AND-01)', async ({ page }) => {
+  // The microphone of a loaded machine can take over ten seconds to answer (the fake device of Chrome under load).
+  test.slow();
   await page.addInitScript(() => {
     const md = navigator.mediaDevices;
     const original = md.getUserMedia.bind(md);
-    (window as unknown as { __micAsked: number }).__micAsked = 0;
-    md.getUserMedia = (c) => {
-      (window as unknown as { __micAsked: number }).__micAsked += 1;
+    const w = window as unknown as { __micAsked: number; __micAnswer: () => void };
+    w.__micAsked = 0;
+    // The microphone answers only when the test says so: the page must not wait for it to show the stop button.
+    const answered = new Promise<void>((resolve) => (w.__micAnswer = resolve));
+    md.getUserMedia = async (c) => {
+      w.__micAsked += 1;
+      await answered;
       return original(c);
     };
   });
@@ -55,7 +61,13 @@ test('a voice note is recorded only on the button, can be heard before, and is s
   await newCapture(page, 'Voice about the tap');
   expect(await page.evaluate(() => (window as unknown as { __micAsked: number }).__micAsked)).toBe(0);
   await page.getByTestId('voice-start').click();
-  await expect(page.getByTestId('voice-stop')).toContainText('Stop recording');
+  const stop = page.getByTestId('voice-stop');
+  await expect(stop).toHaveAttribute('data-state', 'starting');
+  await expect(stop).toContainText('Stop recording (microphone starting)');
+  await page.evaluate(() => (window as unknown as { __micAnswer: () => void }).__micAnswer());
+  // Waited for is the recording itself, not a time: the clock shows once the microphone records.
+  await expect(stop).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
+  await expect(stop).toContainText('Stop recording (0:');
   await page.waitForTimeout(1500);
   await page.getByTestId('voice-stop').click();
   await expect(page.getByTestId('attachments').locator('audio')).toBeVisible();
@@ -133,11 +145,12 @@ test('names the limits of the files and takes none beyond them', async ({ page }
 });
 
 test('a recording running when another view is opened is kept as a voice note, with what was typed', async ({ page }) => {
+  test.slow();
   await open(page);
   await newCapture(page, 'Do not lose me');
   await page.getByLabel('One sentence of context (optional)').fill('typed before');
   await page.getByTestId('voice-start').click();
-  await expect(page.getByTestId('voice-stop')).toBeVisible();
+  await expect(page.getByTestId('voice-stop')).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.getByTestId('notice')).toContainText('waits as a voice note in the form');
