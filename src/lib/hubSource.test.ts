@@ -143,4 +143,58 @@ describe('HubSource', () => {
     await new HubSource(h.fetch, TOKEN).task('garden/a');
     expect(h.calls[1]?.url).toBe('/api/tasks/task?id=garden/a');
   });
+
+  /** A hub that pages `count` contacts of garden after its cut, as `GET /api/tasks/contacts` does for a phone. */
+  function contactsHub(count: number): { fetch: typeof fetch; calls: Call[] } {
+    const calls: Call[] = [];
+    const fetchFn = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = new URL(String(input), 'http://hub.test');
+      calls.push({ url: url.pathname + url.search, init });
+      if (url.pathname === '/api/tasks/areas') return areas();
+      if (url.pathname !== '/api/tasks/contacts') return new Response('{}', { status: 404 });
+      const limit = Number(url.searchParams.get('limit') ?? '100');
+      const offset = Number(url.searchParams.get('offset') ?? '0');
+      const items = [];
+      for (let i = offset; i < Math.min(count, offset + limit); i += 1) {
+        const n = String(i).padStart(4, '0');
+        items.push({ id: `garden/p${n}`, area: 'garden', name: `Person ${n}` });
+      }
+      const more = offset + limit < count;
+      return json({ kind: 'tasks.contacts', items, partial: more, ...(more ? { next_offset: offset + limit } : {}) });
+    }) as typeof fetch;
+    return { fetch: fetchFn, calls };
+  }
+
+  it('reads the contacts of a phone over the pages of the hub (`next_offset`), not only the first', async () => {
+    const h = contactsHub(150);
+    const read = await new HubSource(h.fetch, TOKEN).contacts();
+    expect(read.contacts).toHaveLength(150);
+    expect(read.contacts[149]?.name).toBe('Person 0149');
+    expect(read.partial).toBe(false);
+    expect(h.calls.map((c) => c.url).filter((u) => u.startsWith('/api/tasks/contacts'))).toEqual([
+      '/api/tasks/contacts?limit=100&offset=0',
+      '/api/tasks/contacts?limit=100&offset=100',
+    ]);
+  });
+
+  it('stops after ten pages of contacts and says that there are more', async () => {
+    const h = contactsHub(1050);
+    const read = await new HubSource(h.fetch, TOKEN).contacts();
+    expect(read.contacts).toHaveLength(1000);
+    expect(read.partial).toBe(true);
+    expect(h.calls.filter((c) => c.url.startsWith('/api/tasks/contacts'))).toHaveLength(10);
+  });
+
+  it('does not ask again for an offset that does not move on', async () => {
+    const calls: string[] = [];
+    const stuck = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith('/api/tasks/areas')) return areas();
+      return json({ kind: 'tasks.contacts', items: [{ id: 'garden/a', area: 'garden', name: 'A' }], partial: true, next_offset: 0 });
+    }) as typeof fetch;
+    const read = await new HubSource(stuck, TOKEN).contacts();
+    expect(calls.filter((u) => u.startsWith('/api/tasks/contacts'))).toHaveLength(1);
+    expect(read.partial).toBe(true);
+  });
 });

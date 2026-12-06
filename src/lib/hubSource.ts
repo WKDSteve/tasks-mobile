@@ -16,6 +16,10 @@ export const WRITE_TIMEOUT_MS = 30_000;
 export const UPLOAD_TIMEOUT_MS = 120_000;
 /** How many alternatives the page asks `next` for (the hub allows 0 to 10). */
 export const NEXT_ASKED = 10;
+/** The contacts of one page asked of the hub. */
+export const CONTACT_PAGE_SIZE = 100;
+/** The pages of contacts read at most (as the list of the desktop page, `CONTACT_PAGES`); `partial` says if more is left. */
+export const CONTACT_PAGES = 10;
 
 function idParam(id: string): string {
   return encodeURIComponent(id).replace(/%2F/gi, '/');
@@ -129,7 +133,22 @@ export class HubSource implements DataSource {
 
   async contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }> {
     if (this.classes.size === 0) this.classes = areaClasses(await this.read('/api/tasks/areas'));
-    return contactList(await this.read('/api/tasks/contacts?limit=100'), this.classes);
+    // The hub pages a phone's contacts after its cut (`next_offset`); every page walks the engine from the start, so
+    // the `partial` of the last page read says whether more is left (or files could not be read) for all of them.
+    const items: unknown[] = [];
+    let last: unknown = null;
+    let offset: number | null = 0;
+    for (let page = 0; page < CONTACT_PAGES && offset !== null; page += 1) {
+      const doc = await this.read(`/api/tasks/contacts?limit=${CONTACT_PAGE_SIZE}&offset=${offset}`);
+      if (typeof doc !== 'object' || doc === null) break;
+      last = doc;
+      const pageItems = (doc as { items?: unknown }).items;
+      if (Array.isArray(pageItems)) items.push(...pageItems);
+      const next = (doc as { next_offset?: unknown }).next_offset;
+      offset = typeof next === 'number' && Number.isSafeInteger(next) && next > offset ? next : null;
+    }
+    if (last === null) return contactList(last, this.classes);
+    return contactList({ ...last, items }, this.classes);
   }
 
   async contact(id: string): Promise<ContactDetail> {

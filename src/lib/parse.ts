@@ -532,8 +532,8 @@ export function pathDetail(doc: unknown, classes: Map<string, DataClass>): PathD
   return { path, body: rawBody.slice(0, MAX_BODY), points };
 }
 
-/** The longest list of contacts taken (the hub sends one page of at most 100). */
-export const MAX_CONTACTS = 100;
+/** The longest list of contacts taken (the page reads at most 10 pages of 100 from the hub). */
+export const MAX_CONTACTS = 1000;
 /** The most addresses and numbers of one contact. */
 const MAX_REACH = 20;
 
