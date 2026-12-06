@@ -614,6 +614,11 @@ export function contactDetail(doc: unknown, classes: Map<string, DataClass>): Co
 /** The longest list of meetings taken (the hub sends one page of at most 100). */
 export const MAX_MEETINGS = 100;
 
+/** `YYYY-MM-DDTHH:MM` or `YYYY-MM-DD` (the engine's `starts_at`, `ends_at`), or null. */
+function stamp(value: unknown): string | null {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(value) ? value : null;
+}
+
 /** A meeting of the list; null when it is no meeting of a shown area (the hub cut already; the page checks again). */
 export function meetingBrief(value: unknown, classes: Map<string, DataClass>): MeetingBrief | null {
   if (!isObj(value)) return null;
@@ -633,6 +638,9 @@ export function meetingBrief(value: unknown, classes: Map<string, DataClass>): M
     date,
     time,
     end: str(value['end'], 20),
+    allDay: value['all_day'] === true || time === null,
+    startsAt: stamp(value['starts_at']),
+    endsAt: stamp(value['ends_at']),
     location: str(value['location'], 200),
     online,
     onlineService: online ? str(value['online_service'], 20) : null,

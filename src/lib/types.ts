@@ -281,6 +281,14 @@ export interface MeetingBrief {
   date: string;
   time: string | null;
   end: string | null;
+  /** All day (`all_day` of the entry, or no `time`). */
+  allDay: boolean;
+  /**
+   * Beginning and end as `YYYY-MM-DDTHH:MM` (an all-day meeting: its first and last day), as the engine derived them
+   * (`starts_at`, `ends_at`); null when the hub sent none.
+   */
+  startsAt: string | null;
+  endsAt: string | null;
   location: string | null;
   /** The address to join: only when the hub let it out (a public area, or the PC's choice for an internal one). */
   online: string | null;

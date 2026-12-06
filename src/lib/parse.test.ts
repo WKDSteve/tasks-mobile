@@ -548,6 +548,25 @@ describe('meetings (the hub cut them; the page checks again)', () => {
     expect(partial).toBe(true);
   });
 
+  it('takes beginning, end and all day as the engine derived them, and nothing that is no wall time', () => {
+    const { meetings } = meetingList(
+      {
+        kind: 'tasks.meetings',
+        items: [
+          entry('garden/a', 'garden', { starts_at: '2026-11-24T10:00', ends_at: '2026-11-24T11:30', end: '11:30' }),
+          entry('garden/b', 'garden', { time: undefined, all_day: true, starts_at: '2026-11-24', ends_at: '2026-11-26' }),
+          entry('garden/c', 'garden', { starts_at: '10 o clock', ends_at: '2026-11-24T10:00Z' }),
+        ],
+      },
+      classes,
+    );
+    expect(meetings.map((m) => [m.id, m.allDay, m.startsAt, m.endsAt])).toEqual([
+      ['garden/b', true, '2026-11-24', '2026-11-26'],
+      ['garden/a', false, '2026-11-24T10:00', '2026-11-24T11:30'],
+      ['garden/c', false, null, null],
+    ]);
+  });
+
   it('reads the minutes of a body as the engine writes them, and refuses a meeting of a hidden area', () => {
     expect(minutesOf('Kurz.\n\n## Protokoll\n\n- 10:00 Start\n- 10:05 Aufgabe: Mail\nnoise\n\n## Beschlüsse\n\n- 11:00 not minutes\n')).toEqual([
       { at: '10:00', text: 'Start' },

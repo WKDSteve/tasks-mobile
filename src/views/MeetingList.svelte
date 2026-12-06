@@ -34,7 +34,11 @@
     <p class="muted">{t('meetings.none')}</p>
   {:else}
     {#each days as group (group.day)}
-      <h3 class="day">{dayName(group.day)}</h3>
+      <h3 class="day">
+        <button class="link" data-meeting-day={group.day} aria-label={t('meetings.day', { day: dayName(group.day) })} onclick={() => void app.openMeetingDay(group.day)}
+          >{dayName(group.day)} ›</button
+        >
+      </h3>
       <ul>
         {#each group.items as m (m.id)}
           <li>
@@ -65,6 +69,15 @@
   .day {
     font-size: 0.95rem;
     margin: 10px 0 4px;
+  }
+  .day .link {
+    font: inherit;
+    background: none;
+    border: none;
+    padding: 4px 0;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .row {
     width: 100%;

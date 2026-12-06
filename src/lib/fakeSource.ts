@@ -299,7 +299,9 @@ interface FakeMeeting {
   area: string;
   title: string;
   inDays: number;
-  time: string;
+  /** Absent: all day. */
+  time?: string;
+  end?: string;
   location?: string;
   online?: string;
   agenda: string[];
@@ -316,6 +318,7 @@ function initialMeetings(): FakeMeeting[] {
       title: 'Einkauf planen',
       inDays: 0,
       time: '18:00',
+      end: '19:00',
       location: 'Küche',
       agenda: ['Vorräte', 'Wochenplan'],
       minutes: ['17:55 Liste liegt bereit'],
@@ -326,6 +329,7 @@ function initialMeetings(): FakeMeeting[] {
       title: 'Zaun besprechen',
       inDays: 2,
       time: '10:00',
+      end: '11:00',
       online: 'https://meet.jit.si/zaun',
       agenda: ['Holz oder Metall'],
       minutes: [],
@@ -334,6 +338,18 @@ function initialMeetings(): FakeMeeting[] {
         { name: 'Ben Huber', present: true },
       ],
     },
+    // overlaps the shopping: the two stand side by side in the grid of the day
+    {
+      id: 'kitchen/abwasch-absprechen',
+      area: 'kitchen',
+      title: 'Abwasch absprechen',
+      inDays: 0,
+      time: '18:30',
+      end: '19:15',
+      agenda: [],
+      minutes: [],
+    },
+    { id: 'garden/gartentag', area: 'garden', title: 'Gartentag', inDays: 3, agenda: [], minutes: [] },
   ];
 }
 
@@ -757,7 +773,9 @@ export class FakeSource implements DataSource, FakeControls {
       title: m.title,
       status: 'planned',
       date: dayFrom(m.inDays),
-      time: m.time,
+      ...(m.time
+        ? { time: m.time, starts_at: `${dayFrom(m.inDays)}T${m.time}`, ...(m.end ? { end: m.end, ends_at: `${dayFrom(m.inDays)}T${m.end}` } : {}) }
+        : { all_day: true, starts_at: dayFrom(m.inDays), ends_at: dayFrom(m.inDays) }),
       ...(m.location ? { location: m.location } : {}),
       ...(m.online ? { online: m.online, online_service: 'jitsi' } : {}),
       etag: 'e1',

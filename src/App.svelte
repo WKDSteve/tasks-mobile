@@ -87,6 +87,11 @@
     <PathView {app} {t} />
   {:else if app.screen === 'meetings'}
     <MeetingList {app} {t} />
+  {:else if app.screen === 'meetingday'}
+    <!-- Loaded when it is opened, like the competence map: not part of the start of the page. -->
+    {#await import('./views/MeetingDay.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'meeting'}
     <MeetingView {app} {t} />
   {:else if app.screen === 'contacts'}

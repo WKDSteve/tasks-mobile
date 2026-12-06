@@ -33,8 +33,9 @@ What is there:
   follow-ups, Join where the PC lets the address out (a public area, or an internal one it allows), and takes a line of
   the minutes: a note, a task, a decision or a question, or a photo from the camera or a voice note. Where the PC lets
   the participants out (a public area, or an internal one it allows), they are ticked present by name. A notice before
-  a meeting begins or after it ended opens it. Read only while the PC can be reached; what is written waits in the
-  queue like any change.
+  a meeting begins or after it ended opens it. A day of the list opens as a grid by the time of day: the all-day
+  meetings above, overlapping ones side by side, day before and after. Read only while the PC can be reached; what is
+  written waits in the queue like any change.
 - **Contacts**: Today opens the contacts of the shown areas by name, with a search. A contact shows who the person is;
   where the PC lets the data out (a public area, or an internal one it allows with the same setting as the people of a
   meeting) its numbers are `tel:` links and its addresses `mailto:` links, with its notes and meetings. The form makes a

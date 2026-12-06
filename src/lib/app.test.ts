@@ -297,7 +297,7 @@ describe('App on the synthetic vault', () => {
     const fake = new FakeSource();
     const app = new App(deps(fake));
     await app.start(null);
-    expect(app.meetings?.map((m) => m.id)).toEqual(['kitchen/einkauf-planen', 'garden/zaun-besprechen']);
+    expect(app.meetings?.map((m) => m.id)).toEqual(['kitchen/einkauf-planen', 'kitchen/abwasch-absprechen', 'garden/zaun-besprechen', 'garden/gartentag']);
     await app.openMeeting(app.meetings![0]!);
     expect(app.screen).toBe('meeting');
     expect(app.meetingView?.agenda.map((a) => a.text)).toEqual(['Vorräte', 'Wochenplan']);
@@ -440,6 +440,58 @@ describe('App on the synthetic vault', () => {
     // The internal meeting of the kitchen has no participants on the phone: nothing to tick.
     await app.openMeeting(app.meetings!.find((m) => m.id === 'kitchen/einkauf-planen')!);
     expect(app.meetingView?.participants).toEqual([]);
+  });
+
+  it('opens a day of meetings: the coming ones at once, then that day and the days beside it from the hub', async () => {
+    const fake = new FakeSource();
+    const asked: string[][] = [];
+    const read = fake.meetings.bind(fake);
+    fake.meetings = async (since, until) => {
+      asked.push([since, until]);
+      return read(since, until);
+    };
+    const app = new App(deps(fake));
+    await app.start(null);
+    asked.length = 0;
+    await app.openMeetingDay('2026-03-29');
+    expect(app.screen).toBe('meetingday');
+    expect(app.meetingDay).toBe('2026-03-29');
+    expect(asked).toEqual([['2026-03-28', '2026-03-30']]);
+    expect(app.dayMeetings?.map((m) => m.id)).toEqual(app.meetings?.map((m) => m.id));
+    // A meeting opened from the day goes back to the day; one from the list to the list.
+    await app.openMeeting(app.dayMeetings![0]!, 'meetingday');
+    expect(app.meetingReturn).toBe('meetingday');
+    await app.openMeeting(app.meetings![0]!);
+    expect(app.meetingReturn).toBe('meetings');
+
+    // Offline: a day among the coming ones shows what was read; a day outside them is unread, never empty (MOB-09).
+    app.connection = 'offline';
+    await app.openMeetingDay(app.day);
+    expect(app.dayMeetings).toEqual(app.meetings);
+    await app.openMeetingDay('2027-06-01');
+    expect(app.dayMeetings).toBeNull();
+    expect(asked).toHaveLength(1);
+  });
+
+  it('a day whose meetings do not come stays as read, and a late answer for another day is dropped', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    fake.meetings = async () => {
+      throw new Unreachable(new Error('timeout'));
+    };
+    await app.openMeetingDay(app.day);
+    expect(app.dayMeetings).toEqual(app.meetings);
+    expect(app.connection).toBe('live');
+
+    let release: () => void = () => {};
+    const read = new FakeSource();
+    fake.meetings = (since, until) => new Promise((done) => (release = () => done(read.meetings(since, until)))).then((r) => r as never);
+    const late = app.openMeetingDay('2026-05-01');
+    app.meetingDay = '2026-05-02';
+    release();
+    await late;
+    expect(app.dayMeetings).toBeNull();
   });
 
   it('a tapped notice of a meeting opens the meeting; one the hub does not give is said', async () => {

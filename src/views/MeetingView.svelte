@@ -112,7 +112,11 @@
   }
 </script>
 
-<p><button onclick={() => (app.screen = 'meetings')}>← {t('meetings.back')}</button></p>
+<p>
+  <button onclick={() => (app.screen = app.meetingReturn)} data-testid="meeting-back"
+    >← {app.meetingReturn === 'meetingday' ? t('meetday.back') : t('meetings.back')}</button
+  >
+</p>
 
 {#if meeting}
   <h2 class="untrusted" data-testid="meeting-title">{#if meeting.icon}<span aria-hidden="true">{meeting.icon} </span>{/if}{markHidden(meeting.title)}</h2>

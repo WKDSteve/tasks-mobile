@@ -16,8 +16,13 @@ import { gzipSync } from 'node:zlib';
  * Raised 2026-12-05 by 3 kB raw and 1 kB gzip for the notice of a milestone reached: its words in `sw.js` (always
  * loaded) and opening it from the address or the worker; its screen and texts load later (`import()`). Measured then:
  * 285,344 B raw, 85,335 B gzip.
+ *
+ * Raised 2026-12-06 by 5 kB raw and 1 kB gzip for the day of meetings as a grid: the way into it from the list of
+ * meetings, its state and words, and what of the Svelte runtime the grid needs (shared, so in the start); the grid
+ * itself loads later (`import()`).
+ * Measured then: 290,023 B raw, 86,778 B gzip.
  */
-export const BUDGET = { rawBytes: 286_000, gzipBytes: 86_000 };
+export const BUDGET = { rawBytes: 291_000, gzipBytes: 87_000 };
 
 const START = new Set(['.html', '.js', '.css']);
 

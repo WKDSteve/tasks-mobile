@@ -94,3 +94,42 @@ test('a tapped notice of a meeting opens the meeting, and the id leaves the addr
   await expect(page.getByTestId('notice')).toContainText('meeting of the notification');
   expect(await page.content()).not.toContain('SECRET-MARKER');
 });
+
+// A day of the meetings as a grid by the time of day: the two of today that overlap stand side by side, the all-day one
+// stands above the grid, day after, today and back work, and a tap opens a meeting whose "back" returns to the day.
+test('a day of meetings as a grid by the time of day', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  const day = page.getByTestId('meeting-day');
+  const shopping = day.locator('li:has(> [data-meeting="kitchen/einkauf-planen"])');
+  const dishes = day.locator('li:has(> [data-meeting="kitchen/abwasch-absprechen"])');
+  await expect(shopping).toContainText('18:00–19:00');
+  await expect(shopping).toHaveAttribute('data-cols', '2');
+  await expect(dishes).toHaveAttribute('data-col', '1');
+  const a = (await shopping.boundingBox())!;
+  const b = (await dishes.boundingBox())!;
+  // side by side: the later one begins lower, beside the first, and both are readable
+  expect(b.x).toBeGreaterThanOrEqual(a.x + a.width - 1);
+  expect(b.y).toBeGreaterThan(a.y);
+  expect(b.y).toBeLessThan(a.y + a.height);
+  expect(a.width).toBeGreaterThan(100);
+  expect(await page.content()).not.toContain('SECRET-MARKER');
+  const scan = await new AxeBuilder({ page }).analyze();
+  expect(scan.violations).toEqual([]);
+
+  const first = await day.getAttribute('data-day');
+  for (let i = 0; i < 3; i++) await page.getByTestId('meetday-next').click();
+  await expect(day).not.toHaveAttribute('data-day', first!);
+  await expect(page.getByTestId('meetday-all-day')).toContainText('Gartentag');
+  await expect(day.locator('.blocks li')).toHaveCount(0);
+  await page.getByTestId('meetday-prev').click();
+  await expect(page.getByTestId('meetday-all-day')).toHaveCount(0);
+  await expect(day.locator('[data-meeting="garden/zaun-besprechen"]')).toContainText('10:00–11:00');
+  await page.getByTestId('meetday-today').click();
+  await expect(day).toHaveAttribute('data-day', first!);
+
+  await dishes.getByRole('button').click();
+  await expect(page.getByTestId('meeting-title')).toContainText('Abwasch absprechen');
+  await page.getByTestId('meeting-back').click();
+  await expect(day).toHaveAttribute('data-day', first!);
+});

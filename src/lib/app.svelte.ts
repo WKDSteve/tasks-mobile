@@ -13,6 +13,7 @@ import type { KeptView } from './storage';
 import { isFresh } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
+import { addDays } from './dayGrid';
 import { RESULT_MAX } from './exercise';
 import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
@@ -26,7 +27,7 @@ import type { Shared } from './share';
  */
 const MAP_PREF = 'tasks-mobile.pathmap-';
 
-export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meeting' | 'contacts' | 'contact' | 'contactform';
+export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -522,7 +523,38 @@ export class App {
     }
   }
 
-  async openMeeting(brief: MeetingBrief): Promise<void> {
+  /** The day the grid of meetings shows (`YYYY-MM-DD`); null: none opened yet. */
+  meetingDay = $state<string | null>(null);
+  /** The meetings read for that day and the days around it; null: not read (offline, and not among the coming ones). */
+  dayMeetings = $state<MeetingBrief[] | null>(null);
+  dayMeetingsPartial = $state(false);
+  /** The screen a meeting was opened from: "back" goes there. */
+  meetingReturn = $state<'meetings' | 'meetingday'>('meetings');
+
+  /**
+   * The grid of the meetings of a day. The coming meetings already read stand there at once; the hub is then asked for
+   * the day and the days beside it (a meeting moved into this day by its zone lies on the day before or after in its
+   * file). Offline, or a hub that does not give them: what was read stays (MOB-09).
+   */
+  async openMeetingDay(day: string): Promise<void> {
+    this.meetingDay = day;
+    this.screen = 'meetingday';
+    this.dayMeetings = this.meetings && day >= this.day && day < addDays(this.day, MEETING_DAYS) ? this.meetings : null;
+    this.dayMeetingsPartial = false;
+    const source = this.source;
+    if (!source || this.connection !== 'live') return;
+    try {
+      const read = await source.meetings(addDays(day, -1), addDays(day, 1));
+      if (this.meetingDay !== day) return;
+      this.dayMeetings = read.meetings;
+      this.dayMeetingsPartial = read.partial;
+    } catch (error) {
+      if (error instanceof Unpaired) this.failed(error);
+    }
+  }
+
+  async openMeeting(brief: MeetingBrief, from: 'meetings' | 'meetingday' = 'meetings'): Promise<void> {
+    this.meetingReturn = from;
     this.openedMeeting = brief;
     this.meetingView = null;
     this.screen = 'meeting';
@@ -578,6 +610,7 @@ export class App {
       const detail = await this.source.meeting(id);
       this.openedMeeting = detail.meeting;
       this.meetingView = detail;
+      this.meetingReturn = 'meetings';
       this.screen = 'meeting';
     } catch (error) {
       if (error instanceof HubRefused && error.status === 404) this.notice = { key: 'push.meeting_gone', tone: 'info' };
