@@ -135,20 +135,25 @@ export class HubSource implements DataSource {
     if (this.classes.size === 0) this.classes = areaClasses(await this.read('/api/tasks/areas'));
     // The hub pages a phone's contacts after its cut (`next_offset`); every page walks the engine from the start, so
     // the `partial` of the last page read says whether more is left (or files could not be read) for all of them.
-    const items: unknown[] = [];
-    let last: unknown = null;
+    // A contact written between two pages shifts the next one: the same contact may come twice, and the list is keyed
+    // by id. The first of an id is kept (a Map keeps the order of its first insert).
+    const byId = new Map<unknown, unknown>();
+    type Page = { items?: unknown; next_offset?: unknown } | null;
+    let last: Page = null;
     let offset: number | null = 0;
     for (let page = 0; page < CONTACT_PAGES && offset !== null; page += 1) {
-      const doc = await this.read(`/api/tasks/contacts?limit=${CONTACT_PAGE_SIZE}&offset=${offset}`);
-      if (typeof doc !== 'object' || doc === null) break;
+      const doc = (await this.read(`/api/tasks/contacts?limit=${CONTACT_PAGE_SIZE}&offset=${offset}`)) as Page;
+      if (!doc) break;
       last = doc;
-      const pageItems = (doc as { items?: unknown }).items;
-      if (Array.isArray(pageItems)) items.push(...pageItems);
-      const next = (doc as { next_offset?: unknown }).next_offset;
+      for (const item of Array.isArray(doc.items) ? doc.items : []) {
+        const id = (item as { id?: unknown } | null)?.id;
+        if (!byId.has(id)) byId.set(id, item);
+      }
+      const next = doc.next_offset;
       offset = typeof next === 'number' && Number.isSafeInteger(next) && next > offset ? next : null;
     }
-    if (last === null) return contactList(last, this.classes);
-    return contactList({ ...last, items }, this.classes);
+    // A page that is no document (null on the first) is refused by `contactList`.
+    return contactList(last && { ...last, items: [...byId.values()] }, this.classes);
   }
 
   async contact(id: string): Promise<ContactDetail> {

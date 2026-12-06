@@ -185,6 +185,20 @@ describe('HubSource', () => {
     expect(h.calls.filter((c) => c.url.startsWith('/api/tasks/contacts'))).toHaveLength(10);
   });
 
+  it('takes a contact once when a write between two pages shifts the next page over it', async () => {
+    const pages: Record<string, unknown> = {
+      '0': { kind: 'tasks.contacts', items: [{ id: 'garden/a', area: 'garden', name: 'A' }, { id: 'garden/b', area: 'garden', name: 'B' }], partial: true, next_offset: 2 },
+      '2': { kind: 'tasks.contacts', items: [{ id: 'garden/b', area: 'garden', name: 'B' }, { id: 'garden/c', area: 'garden', name: 'C' }], partial: false },
+    };
+    const shifted = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://hub.test');
+      if (url.pathname === '/api/tasks/areas') return areas();
+      return json(pages[url.searchParams.get('offset') ?? '0']);
+    }) as typeof fetch;
+    const read = await new HubSource(shifted, TOKEN).contacts();
+    expect(read.contacts.map((c) => c.id)).toEqual(['garden/a', 'garden/b', 'garden/c']);
+  });
+
   it('does not ask again for an offset that does not move on', async () => {
     const calls: string[] = [];
     const stuck = (async (input: RequestInfo | URL) => {
