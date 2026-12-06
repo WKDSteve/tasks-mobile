@@ -210,6 +210,10 @@ test('every control of every screen is at least 44 px, a checkbox with its label
     ['Competence map', async () => {
       await page.getByRole('button', { name: 'Learn', exact: true }).click();
       await page.getByTestId('learn-pathmap').click();
+      await expect(page.locator('[data-box="p:garden/lernpfad-c"]')).toBeVisible();
+    }],
+    ['Competence map as a list', async () => {
+      await page.getByRole('button', { name: 'As list' }).click();
       await expect(page.locator('[data-path="garden/lernpfad-c"]')).toBeVisible();
     }],
     ['Meeting', async () => {

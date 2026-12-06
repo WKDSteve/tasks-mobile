@@ -1734,6 +1734,9 @@ describe('App, the page Lernen', () => {
     await app.openPathMap();
     expect(app.screen).toBe('pathmap');
     expect(app.pathMapHideDone).toBe(true);
+    expect(app.pathMapAsList).toBe(false);
+    app.setPathMapAsList(true);
+    expect(p.kept.get('tasks-mobile.pathmap-list')).toBe('1');
     expect(app.pathMap?.paths.map((x) => [x.id, x.stage])).toEqual([
       ['garden/lernpfad-rust', 'idle'],
       ['garden/lernpfad-c', 'done'],
@@ -1747,6 +1750,15 @@ describe('App, the page Lernen', () => {
     await app.openPaths();
     await app.openPath(app.paths![0]!);
     expect(app.pathFrom).toBe('paths');
+  });
+
+  it('opens the competence map as the list when that was chosen on this device', async () => {
+    const p = prefs();
+    p.kept.set('tasks-mobile.pathmap-list', '1');
+    const app = new App(deps(new FakeSource(), { now: realNow, prefs: p }));
+    await app.start(null);
+    await app.openPathMap();
+    expect(app.pathMapAsList).toBe(true);
   });
 
   it('opens the milestone of a tapped notice; without the route or the PC it says why', async () => {

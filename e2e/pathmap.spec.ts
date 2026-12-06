@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test as base } from '@playwright/test';
 import { expect, fakeHub, open, test } from './fixtures';
 
-// The competence map on the phone (as a list): grouped by project, each path with its stage in symbol and word, its
+// The competence map on the phone as the list: grouped by project, each path with its stage in symbol and word, its
 // progress, what it needs and what it is required for. A requirement of a private area is said as "not released",
 // never named; finished paths can be hidden (kept on the device); a tap opens the path, and back returns to the map.
 test('lists the paths by project with stage and chain, hides the finished ones and opens a path', async ({ page }) => {
@@ -10,6 +10,7 @@ test('lists the paths by project with stage and chain, hides the finished ones a
   await page.getByRole('button', { name: 'Learn' }).click();
   await page.getByTestId('learn-pathmap').click();
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
+  await page.getByRole('button', { name: 'As list' }).click();
 
   const group = page.getByRole('region', { name: 'Programmieren' });
   const rust = group.locator('[data-path="garden/lernpfad-rust"]');
@@ -78,6 +79,7 @@ test('says when the hub sends no requirements yet and still lists the paths', as
   await page.getByTestId('learn-pathmap').click();
   await expect(page.getByTestId('pathmap-no-requires')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Hide finished' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'As list' }).click();
   await expect(page.getByRole('region', { name: 'Without a project' }).locator('[data-path="garden/lernpfad-rust"]')).toContainText('0 of 4');
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);

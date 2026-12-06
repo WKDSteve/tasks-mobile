@@ -20,6 +20,12 @@ import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetai
 import type { TextKey } from './i18n';
 import type { Shared } from './share';
 
+/**
+ * The settings of the competence map kept on this device (`hide-done`, `list`, each `1` or `0`), one prefix: the start
+ * of the page is at its budget (tools/check-bundle-size.mjs), so this is written short.
+ */
+const MAP_PREF = 'tasks-mobile.pathmap-';
+
 export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meeting' | 'contacts' | 'contact' | 'contactform';
 export type Connection = 'checking' | 'live' | 'offline';
 
@@ -917,14 +923,17 @@ export class App {
   pathMap = $state<PathMapData | null>(null);
   /** The finished paths are hidden on the competence map (kept on this device). */
   pathMapHideDone = $state(false);
+  /** The competence map as the list instead of drawn (boxes and arrows); kept on this device, drawn unless chosen. */
+  pathMapAsList = $state(false);
   private pathMapPrefRead = false;
 
-  /** The competence map (as a list), read now (only with the hub there). */
+  /** The competence map, read now (only with the hub there). */
   async openPathMap(): Promise<void> {
     this.screen = 'pathmap';
     if (!this.pathMapPrefRead) {
       this.pathMapPrefRead = true;
-      this.pathMapHideDone = this.deps.prefs?.get('tasks-mobile.pathmap-hide-done') === '1';
+      this.pathMapHideDone = this.deps.prefs?.get(`${MAP_PREF}hide-done`) === '1';
+      this.pathMapAsList = this.deps.prefs?.get(`${MAP_PREF}list`) === '1';
     }
     if (!this.source || this.connection !== 'live') return;
     try {
@@ -937,7 +946,13 @@ export class App {
   /** Hide or show the finished paths on the competence map: kept on this device. */
   setPathMapHideDone(hide: boolean): void {
     this.pathMapHideDone = hide;
-    this.deps.prefs?.set('tasks-mobile.pathmap-hide-done', hide ? '1' : '0');
+    this.deps.prefs?.set(`${MAP_PREF}hide-done`, `${+hide}`);
+  }
+
+  /** Draw the competence map or show it as the list: kept on this device. */
+  setPathMapAsList(list: boolean): void {
+    this.pathMapAsList = list;
+    this.deps.prefs?.set(`${MAP_PREF}list`, `${+list}`);
   }
 
   /** The list of the learning paths, read now (only with the hub there). */

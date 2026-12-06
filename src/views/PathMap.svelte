@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The competence map on the phone, as the list of the concept (one group per project, the paths without a project
+  // The competence map on the phone: drawn (PathMapDrawn: boxes and arrows) or as the list of the concept (one group per project, the paths without a project
   // after them, a circle of requirements last): per path its stage in symbol and word, its progress, what it needs
   // and what it is required for. Read only: a tap opens the path. Every stage and every "met" is the engine's, cut by
   // the hub for this phone (MOB-02, MOB-05); a requirement this phone may not see is said as "not released", never
@@ -9,6 +9,8 @@
   import type { Lang, Translate } from '../lib/i18n';
   import { mapTranslator } from '../lib/pathMapTexts';
   import { pathMapList, type MapNeed, type MapRow } from '../lib/pathMap';
+  import { layoutPathMap, mapTitles } from '../lib/pathMapLayout';
+  import PathMapDrawn from './PathMapDrawn.svelte';
   import type { PathStage } from '../lib/types';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
@@ -16,6 +18,7 @@
   const mt = $derived(mapTranslator(lang));
 
   const list = $derived(app.pathMap ? pathMapList(app.pathMap, app.view?.projects ?? [], app.pathMapHideDone) : null);
+  const layout = $derived(app.pathMap && !app.pathMapAsList ? layoutPathMap(app.pathMap, mapTitles(app.pathMap, app.view?.projects ?? []), app.pathMapHideDone) : null);
 
   const SYMBOL: Record<PathStage, string> = { done: '✓', doing: '◐', waiting: '🔒', idle: '○', parked: '‖' };
   const done = (row: MapRow) => row.path.progress.learned + row.path.progress.seen + row.path.progress.dropped;
@@ -45,6 +48,10 @@
 {:else if list.empty}
   <p class="muted" data-testid="pathmap-empty">{mt('none')}</p>
 {:else}
+  <div class="mode" role="group" aria-label={mt('mode')}>
+    <button aria-pressed={!app.pathMapAsList} onclick={() => app.setPathMapAsList(false)} data-testid="pathmap-mode-map">{mt('mode_map')}</button>
+    <button aria-pressed={app.pathMapAsList} onclick={() => app.setPathMapAsList(true)} data-testid="pathmap-mode-list">{mt('mode_list')}</button>
+  </div>
   {#if !list.knowsRequires}
     <p class="note" role="note" data-testid="pathmap-no-requires">{mt('no_requires')}</p>
   {:else}
@@ -59,6 +66,9 @@
       <button onclick={() => app.setPathMapHideDone(false)}>{mt('show_done')}</button>
     </p>
   {/if}
+  {#if layout && !list.allDoneHidden}
+    <PathMapDrawn {app} {mt} {layout} />
+  {:else if app.pathMapAsList}
   {#each list.groups as group, gi (group.kind + (group.id ?? '') + gi)}
     <section class="group" class:cycle={group.kind === 'cycle'} aria-labelledby="pathmap-group-{gi}" data-group={group.kind}>
       <h3 id="pathmap-group-{gi}" class="untrusted">
@@ -103,9 +113,22 @@
       </ul>
     </section>
   {/each}
+  {/if}
 {/if}
 
 <style>
+  .mode {
+    display: inline-flex;
+    margin-block: 4px 8px;
+  }
+  .mode button {
+    min-height: 44px;
+    min-width: 72px;
+  }
+  .mode button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
   .note {
     border-left: 4px solid var(--warn);
     padding: 8px 12px;

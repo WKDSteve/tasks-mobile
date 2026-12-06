@@ -186,9 +186,24 @@ step.
 
 ### The competence map
 
-**Learn** › **Competence map** shows which path builds on which (`requires:` in the path's file), as a list: one group
-per project, the paths without a project after them, and the paths of a circle of requirements last, in a dashed red
-group that says to resolve it in the files. Each path shows
+**Learn** › **Competence map** shows which path builds on which (`requires:` in the path's file), drawn or as a list
+(**As map** / **As list**; the choice is kept on this phone, drawn unless chosen).
+
+**As map** draws every path as a box and every requirement as an arrow down to the path that builds on it: a row per
+step of the longest chain, the paths a path builds on in the rows above it. An arrow is solid for a **hard** and dashed
+for a **soft** requirement, grey when it is met and amber while it is open; the arrows of a circle of requirements and
+the frames of its paths are red. A box shows the title, the stage (below) and a `!` for an open soft requirement. A
+requirement of an area this phone may not see is a dashed box with a `?`, without title or id; a required project and
+a requirement that names nothing are dashed boxes too.
+
+- One finger moves the map, two fingers zoom it (a mouse wheel too); **−**, **+** and **Show all** do the same with a
+  tap or a key.
+- A tap on a path's box opens the path; its back button returns to the map where it stood.
+- Without pointing: after the map comes the list **Boxes of the map**, out of sight until a key reaches it (Tab), each
+  path a button with its name and stage; a screen reader reads it as it is.
+
+**As list** shows one group per project, the paths without a project after them, and the paths of a circle of
+requirements last, in a dashed red group that says to resolve it in the files. Each path shows
 
 - its stage, a symbol and a word: `✓ finished`, `◐ running`, `🔒 waiting on <title>` (an open **hard** requirement, also
   one of its project), `○ not started`, `‖ paused`;
@@ -198,7 +213,8 @@ group that says to resolve it in the files. Each path shows
   `not released`, never named;
 - **Required for**: the paths that build on it.
 
-A tap opens the path; its back button returns to the map. **Hide finished** hides the finished paths and is kept on
-this phone. The map only reads: requirements are set in the files on the PC. Every stage and every "met" is the
+In the list a tap opens the path; its back button returns to the map. **Hide finished** hides the finished paths (in
+both, with their arrows) and is kept on this phone. The map only reads: requirements are set in the files on the PC. Every stage and every "met" is the
 engine's; the page computes none of them. A hub that does not send them to a phone yet lists the paths without them
-and says so. The drawn map with boxes and arrows is on the PC (tasks-desktop, **Competence map**).
+and says so (the map then draws the boxes without arrows). The PC (tasks-desktop, **Competence map**) draws the same
+map with frames per project; the phone only reads.
