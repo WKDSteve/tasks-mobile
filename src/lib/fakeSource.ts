@@ -302,6 +302,8 @@ interface FakeMeeting {
   /** Absent: all day. */
   time?: string;
   end?: string;
+  /** The zone the times are written in. */
+  tz?: string;
   location?: string;
   online?: string;
   agenda: string[];
@@ -350,6 +352,8 @@ function initialMeetings(): FakeMeeting[] {
       minutes: [],
     },
     { id: 'garden/gartentag', area: 'garden', title: 'Gartentag', inDays: 3, agenda: [], minutes: [] },
+    // written in the time of Tokyo: the page shows it in the phone's time, the original beside it
+    { id: 'garden/abstimmung-tokio', area: 'garden', title: 'Abstimmung Tokio', inDays: 4, time: '18:00', end: '19:00', tz: 'Asia/Tokyo', agenda: [], minutes: [] },
   ];
 }
 
@@ -776,6 +780,7 @@ export class FakeSource implements DataSource, FakeControls {
       ...(m.time
         ? { time: m.time, starts_at: `${dayFrom(m.inDays)}T${m.time}`, ...(m.end ? { end: m.end, ends_at: `${dayFrom(m.inDays)}T${m.end}` } : {}) }
         : { all_day: true, starts_at: dayFrom(m.inDays), ends_at: dayFrom(m.inDays) }),
+      ...(m.tz ? { tz: m.tz } : {}),
       ...(m.location ? { location: m.location } : {}),
       ...(m.online ? { online: m.online, online_service: 'jitsi' } : {}),
       etag: 'e1',

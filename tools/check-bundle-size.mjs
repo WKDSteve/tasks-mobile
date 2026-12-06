@@ -21,8 +21,11 @@ import { gzipSync } from 'node:zlib';
  * meetings, its state and words, and what of the Svelte runtime the grid needs (shared, so in the start); the grid
  * itself loads later (`import()`).
  * Measured then: 290,023 B raw, 86,778 B gzip.
+ *
+ * Raised 2026-12-06 by 2 kB raw and 1 kB gzip for meetings with a zone in the phone's time (`zones.ts`): the list of
+ * the start shows them already, so the reckoning is part of it. Measured then: 292,122 B raw, 87,603 B gzip.
  */
-export const BUDGET = { rawBytes: 291_000, gzipBytes: 87_000 };
+export const BUDGET = { rawBytes: 293_000, gzipBytes: 88_000 };
 
 const START = new Set(['.html', '.js', '.css']);
 

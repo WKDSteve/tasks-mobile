@@ -6,6 +6,7 @@
   import type { App } from '../lib/app.svelte';
   import type { Translate, TextKey } from '../lib/i18n';
   import type { MeetingBrief } from '../lib/types';
+  import { originalTime } from '../lib/zones';
 
   let { app, t, limit }: { app: App; t: Translate; limit?: number } = $props();
 
@@ -45,7 +46,7 @@
             <button class="row" data-meeting={m.id} onclick={() => void app.openMeeting(m)}>
               <span class="when">{m.time ?? '·'}</span>
               <span class="title untrusted">{#if m.icon}<span aria-hidden="true">{m.icon} </span>{/if}{markHidden(m.title)}</span>
-              <span class="muted">{m.area}{#if m.location} · {markHidden(m.location)}{/if}{#if m.onlineService} · {m.onlineService}{/if}{#if m.status === 'cancelled'} · {t('meeting.cancelled' as TextKey)}{/if}</span>
+              <span class="muted">{#if originalTime(m)}<span data-testid="original-time">({markHidden(originalTime(m))})</span> · {/if}{m.area}{#if m.location} · {markHidden(m.location)}{/if}{#if m.onlineService} · {m.onlineService}{/if}{#if m.status === 'cancelled'} · {t('meeting.cancelled' as TextKey)}{/if}</span>
             </button>
           </li>
         {/each}

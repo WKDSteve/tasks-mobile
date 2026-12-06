@@ -6,6 +6,7 @@
   import { addDays, dayGrid } from '../lib/dayGrid';
   import { dayText, weekdayText } from '../lib/format';
   import { place } from '../lib/place';
+  import { originalTime } from '../lib/zones';
   import type { App } from '../lib/app.svelte';
   import type { Translate } from '../lib/i18n';
   import type { MeetingBrief } from '../lib/types';
@@ -61,7 +62,9 @@
             data-cols={b.cols}
           >
             <button class="block" class:cancelled={b.meeting.status === 'cancelled'} data-meeting={b.meeting.id} onclick={() => void app.openMeeting(b.meeting, 'meetingday')}>
-              <span class="when">{b.from}{#if b.to}–{b.to}{/if}</span>
+              <span class="when">{b.from}{#if b.to}–{b.to}{/if}{#if originalTime(b.meeting)}
+                  <span data-testid="original-time">({markHidden(originalTime(b.meeting))})</span>{/if}</span
+              >
               <span class="title untrusted">{#if b.meeting.icon}<span aria-hidden="true">{b.meeting.icon} </span>{/if}{markHidden(b.meeting.title)}</span>
               <span class="muted">{where(b.meeting)}{#if b.meeting.status === 'cancelled'} · {t('meeting.cancelled')}{/if}</span>
             </button>

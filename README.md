@@ -34,7 +34,9 @@ What is there:
   the minutes: a note, a task, a decision or a question, or a photo from the camera or a voice note. Where the PC lets
   the participants out (a public area, or an internal one it allows), they are ticked present by name. A notice before
   a meeting begins or after it ended opens it. A day of the list opens as a grid by the time of day: the all-day
-  meetings above, overlapping ones side by side, day before and after. Read only while the PC can be reached; what is
+  meetings above, overlapping ones side by side, day before and after. A meeting written in the time of another zone
+  shows in the phone's time with its own beside it ("14:00 (08:00 New York)"); a zone the phone does not know is named
+  as written, its time not moved. Read only while the PC can be reached; what is
   written waits in the queue like any change.
 - **Contacts**: Today opens the contacts of the shown areas by name, with a search. A contact shows who the person is;
   where the PC lets the data out (a public area, or an internal one it allows with the same setting as the people of a

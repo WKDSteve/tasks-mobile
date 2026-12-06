@@ -16,6 +16,7 @@
   import { minuteShown } from '../lib/parse';
   import { clock, startRecording, type Recording } from '../lib/recorder';
   import { CAPTURE_KINDS, type CaptureKind } from '../lib/types';
+  import { originalTime } from '../lib/zones';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -121,7 +122,8 @@
 {#if meeting}
   <h2 class="untrusted" data-testid="meeting-title">{#if meeting.icon}<span aria-hidden="true">{meeting.icon} </span>{/if}{markHidden(meeting.title)}</h2>
   <p class="muted">
-    {dayText(meeting.date)}{#if meeting.time} · {meeting.time}{#if meeting.end}–{meeting.end}{/if}{/if}{#if meeting.location} · {markHidden(meeting.location)}{/if}
+    {dayText(meeting.date)}{#if meeting.time} · {meeting.time}{#if meeting.end}–{meeting.end}{/if}{/if}{#if originalTime(meeting)}
+      <span data-testid="original-time">({markHidden(originalTime(meeting))})</span>{/if}{#if meeting.location} · {markHidden(meeting.location)}{/if}
     {#if meeting.status === 'cancelled'} · {t('meeting.cancelled')}{/if}
   </p>
   {#if meeting.online}

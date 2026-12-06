@@ -42,6 +42,7 @@ import type {
 import { STATUSES } from './types';
 import { isRemindTime } from './remind';
 import { LEVELS, type Right } from './rights';
+import { localized } from './zones';
 
 /** The hub sent something this page cannot read. */
 export class ShapeError extends Error {
@@ -630,7 +631,8 @@ export function meetingBrief(value: unknown, classes: Map<string, DataClass>): M
   if (!shownClass(classes.get(area) ?? 'unclassified')) return null;
   const time = typeof value['time'] === 'string' && /^\d{2}:\d{2}$/.test(value['time']) ? value['time'] : null;
   const online = webLink(value['online']);
-  return {
+  // shown in the phone's time, the original beside it (zones.ts); a zone this browser does not know stays as written
+  return localized({
     id,
     area,
     title,
@@ -641,11 +643,13 @@ export function meetingBrief(value: unknown, classes: Map<string, DataClass>): M
     allDay: value['all_day'] === true || time === null,
     startsAt: stamp(value['starts_at']),
     endsAt: stamp(value['ends_at']),
+    tz: str(value['tz'], 64),
+    zoned: null,
     location: str(value['location'], 200),
     online,
     onlineService: online ? str(value['online_service'], 20) : null,
     icon: isObj(value['icon']) && value['icon']['kind'] === 'emoji' ? str(value['icon']['value'], 16) : null,
-  };
+  });
 }
 
 /** `tasks.meetings` as the hub cut it, in the order of their time; `partial`: the window held more. */

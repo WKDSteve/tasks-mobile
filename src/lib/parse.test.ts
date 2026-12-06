@@ -567,6 +567,26 @@ describe('meetings (the hub cut them; the page checks again)', () => {
     ]);
   });
 
+  it('shows a meeting with a zone in the time of the phone, the original beside it, and keeps a zone it does not know as written', () => {
+    const { meetings } = meetingList(
+      {
+        kind: 'tasks.meetings',
+        items: [
+          entry('garden/far', 'garden', { time: '18:00', starts_at: '2026-11-24T18:00', ends_at: '2026-11-24T19:00', tz: 'Asia/Tokyo' }),
+          entry('garden/mars', 'garden', { time: '09:00', starts_at: '2026-11-24T09:00', tz: 'Mars/Olympus' }),
+        ],
+      },
+      classes,
+    );
+    const far = meetings.find((m) => m.id === 'garden/far')!;
+    // whatever the zone of the machine: the instant stays, the wall time is the phone's
+    expect(new Date(`${far.startsAt}:00`).getTime()).toBe(Date.UTC(2026, 10, 24, 9, 0));
+    const machine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(far.zoned).toEqual(machine === 'Asia/Tokyo' ? null : { startsAt: '2026-11-24T18:00', tz: 'Asia/Tokyo' });
+    const mars = meetings.find((m) => m.id === 'garden/mars')!;
+    expect([mars.time, mars.tz, mars.zoned]).toEqual(['09:00', 'Mars/Olympus', null]);
+  });
+
   it('reads the minutes of a body as the engine writes them, and refuses a meeting of a hidden area', () => {
     expect(minutesOf('Kurz.\n\n## Protokoll\n\n- 10:00 Start\n- 10:05 Aufgabe: Mail\nnoise\n\n## Beschlüsse\n\n- 11:00 not minutes\n')).toEqual([
       { at: '10:00', text: 'Start' },

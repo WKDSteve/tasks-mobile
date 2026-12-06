@@ -297,7 +297,7 @@ describe('App on the synthetic vault', () => {
     const fake = new FakeSource();
     const app = new App(deps(fake));
     await app.start(null);
-    expect(app.meetings?.map((m) => m.id)).toEqual(['kitchen/einkauf-planen', 'kitchen/abwasch-absprechen', 'garden/zaun-besprechen', 'garden/gartentag']);
+    expect(app.meetings?.map((m) => m.id)).toEqual(['kitchen/einkauf-planen', 'kitchen/abwasch-absprechen', 'garden/zaun-besprechen', 'garden/gartentag', 'garden/abstimmung-tokio']);
     await app.openMeeting(app.meetings![0]!);
     expect(app.screen).toBe('meeting');
     expect(app.meetingView?.agenda.map((a) => a.text)).toEqual(['Vorräte', 'Wochenplan']);

@@ -14,6 +14,8 @@ function meeting(id: string, over: Partial<MeetingBrief>): MeetingBrief {
     allDay: false,
     startsAt: null,
     endsAt: null,
+    tz: null,
+    zoned: null,
     location: null,
     online: null,
     onlineService: null,

@@ -289,6 +289,13 @@ export interface MeetingBrief {
    */
   startsAt: string | null;
   endsAt: string | null;
+  /** The IANA zone the times are written in (`tz`, as written; the engine converts nothing); null: the hub's time. */
+  tz: string | null;
+  /**
+   * The beginning as written in its zone, when the page moved the meeting into the phone's time (`zones.ts`): then
+   * `date`, `time`, `end`, `startsAt` and `endsAt` are the phone's. Null: shown as written.
+   */
+  zoned: { startsAt: string; tz: string } | null;
   location: string | null;
   /** The address to join: only when the hub let it out (a public area, or the PC's choice for an internal one). */
   online: string | null;

@@ -133,3 +133,29 @@ test('a day of meetings as a grid by the time of day', async ({ page }) => {
   await page.getByTestId('meeting-back').click();
   await expect(day).toHaveAttribute('data-day', first!);
 });
+
+// A meeting written in the time of Tokyo, on a phone in UTC: the list, the grid of its day and the meeting show 09:00,
+// the original time beside it.
+test.describe('a phone in UTC', () => {
+  test.use({ timezoneId: 'UTC' });
+
+  test('a meeting with a zone shows in the time of the phone, the original time beside it', async ({ page }) => {
+    await open(page, '/', 'start');
+    await page.getByRole('button', { name: 'All meetings' }).click();
+    const row = page.getByTestId('meetings').locator('[data-meeting="garden/abstimmung-tokio"]');
+    await expect(row.locator('.when')).toHaveText('09:00');
+    await expect(row.getByTestId('original-time')).toHaveText('(18:00 Tokyo)');
+
+    await page.getByTestId('meetings').locator('h3:has(+ ul [data-meeting="garden/abstimmung-tokio"]) button').click();
+    const block = page.getByTestId('meeting-day').locator('[data-meeting="garden/abstimmung-tokio"]');
+    await expect(block.locator('.when')).toContainText('09:00–10:00');
+    await expect(block.getByTestId('original-time')).toHaveText('(18:00 Tokyo)');
+    const scan = await new AxeBuilder({ page }).analyze();
+    expect(scan.violations).toEqual([]);
+
+    await block.click();
+    await expect(page.getByTestId('meeting-title')).toContainText('Abstimmung Tokio');
+    await expect(page.locator('main, body').getByText('09:00–10:00').first()).toBeVisible();
+    await expect(page.getByTestId('original-time')).toHaveText('(18:00 Tokyo)');
+  });
+});
