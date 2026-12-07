@@ -1058,7 +1058,12 @@ export class App {
 
   /** A page of the finished tasks (`tasks.finished`) for the task calendar, which checks it; refused without the hub. */
   finished(query: string): Promise<unknown> {
-    return this.source && this.connection === 'live' ? this.source.finished(query) : Promise.reject(new Unreachable());
+    if (!this.source || this.connection !== 'live') return Promise.reject(new Unreachable());
+    // A refused session goes the way of every other read (a new session, or pairing); the calendar still hears of it.
+    return this.source.finished(query).catch((error: unknown) => {
+      if (error instanceof Unpaired) this.failed(error);
+      throw error;
+    });
   }
 
   async openTask(brief: TaskBrief): Promise<void> {

@@ -895,6 +895,32 @@ describe('pairing', () => {
     expect(app.notice).toMatchObject({ key: 'pair.revoked' });
   });
 
+  it('asks for pairing when the task calendar reads the finished tasks of a revoked device, like any other read', async () => {
+    const device = fakeDevice(true);
+    const dead = new Set<string | null>();
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { fake: false, device, source: sourceFor(fake, dead) }));
+    await app.start(null);
+    dead.add(String(device.logins).padStart(64, '0'));
+    device.revoked = true;
+    await expect(app.finished('since=2026-01-01')).rejects.toBeInstanceOf(Unpaired);
+    await vi.waitFor(() => expect(app.screen).toBe('pair'));
+    expect(app.notice).toMatchObject({ key: 'pair.revoked' });
+  });
+
+  it('opens a new session when the finished tasks meet a session the restarted hub forgot', async () => {
+    const device = fakeDevice(true);
+    const dead = new Set<string | null>();
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { fake: false, device, source: sourceFor(fake, dead) }));
+    await app.start(null);
+    dead.add(String(device.logins).padStart(64, '0'));
+    await expect(app.finished('since=2026-01-01')).rejects.toBeInstanceOf(Unpaired);
+    await vi.waitFor(() => expect(device.logins).toBe(2));
+    await vi.waitFor(() => expect(app.connection).toBe('live'));
+    expect(app.screen).toBe('today');
+  });
+
   it('says that the hub has too many logins when pairing gets 429, not that the code was refused', async () => {
     const device = fakeDevice();
     device.pair = async () => {
