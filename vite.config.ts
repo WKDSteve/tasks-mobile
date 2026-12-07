@@ -26,6 +26,11 @@ export default defineConfig(({ mode }) => ({
     // A phone loads the page over a tunnel: the budget is checked by tools/check-bundle-size.mjs, this is
     // only the warning of the bundler.
     chunkSizeWarningLimit: 200,
+    // The start is one script: a group from the entry takes all it reaches statically (`includeDependenciesRecursively`),
+    // so a module the start shares with only some later screens (`zones.ts`, `format.ts`, `dayGrid.ts` with the day of
+    // meetings and the task calendar) is not split off into a part of its own, one more request over the tunnel.
+    // A screen loaded by `import()` keeps its own modules (e2e/bundle.spec.ts checks the one script).
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'index', test: /src[\\/]main\.ts$/ }] } } },
   },
   test: {
     environment: 'node',

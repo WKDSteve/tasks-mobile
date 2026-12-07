@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { measure } from '../tools/check-bundle-size.mjs';
 
 // The build a phone gets (`dist/`, `pnpm build`) has no synthetic vault in it, and inlines nothing the CSP would
 // refuse. Run after `pnpm build` (CI does both builds before the browser tests).
@@ -25,6 +26,16 @@ test('the production build holds no synthetic vault and no inline script', () =>
   expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
   expect(html).not.toMatch(/<style/);
   expect(html).not.toMatch(/data:/);
+});
+
+test('the start loads one script of the page: no module it shares with a later screen is split off into its own request', () => {
+  // A phone loads the start over a tunnel: a shared part (once `zones.ts` with `format.ts` and `dayGrid.ts`) would be a
+  // second request before the page runs. `vite.config.ts` keeps all the start reaches in its chunk.
+  const scripts = measure('dist')
+    .map((f) => f.path.replaceAll('\\', '/'))
+    .filter((p) => p.endsWith('.js') && p !== 'sw.js');
+  expect(scripts).toHaveLength(1);
+  expect(scripts[0]).toMatch(/^assets\/index-[A-Za-z0-9_-]{8}\.js$/);
 });
 
 test('the built files carry the hash of their content in the name, and the size is within the budget', () => {
