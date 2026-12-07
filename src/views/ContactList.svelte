@@ -15,6 +15,12 @@
     return q === '' ? all : all.filter((c) => [c.name, c.org ?? '', c.role ?? '', ...c.tags].some((x) => x.toLowerCase().includes(q)));
   });
   const canCreate = $derived(app.may('create') && app.areas.length > 0);
+
+  // A contact and its form are loaded on their own (App.svelte): fetched now, so they open without the tunnel later.
+  $effect(() => {
+    void import('./ContactView.svelte').catch(() => {});
+    void import('./ContactForm.svelte').catch(() => {});
+  });
 </script>
 
 <p><button onclick={() => (app.screen = 'today')}>← {t('nav.today')}</button></p>

@@ -30,6 +30,10 @@ export interface TaskBrief {
   prio: number | null;
   due: string | null;
   remind: string | null;
+  /** The days it was made, last changed and starts (`YYYY-MM-DD`, for the task calendar); absent: none written. */
+  created?: string;
+  updated?: string;
+  start?: string;
   /** The time of day of the reminder (`remind_at`, `HH:MM`, the zone of the hub); absent: none, or a hub that does not send it. */
   remindAt?: string;
   openQuestions: number;

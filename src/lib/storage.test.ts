@@ -22,6 +22,15 @@ describe('the kept view (MSEC-13)', () => {
     expect(kept?.view.tasks.map((t) => t.id)).toEqual(['garden/a']);
   });
 
+  it('takes back the days made, changed and started of a task, only when they are days', () => {
+    const kept = restoreView({
+      at: '2026-01-01T00:00:00Z',
+      view: { ...view, tasks: [{ ...view.tasks[0], created: '2026-12-01', updated: '2026-12-05', start: 'soon' }] },
+    });
+    expect(kept?.view.tasks[0]).toMatchObject({ created: '2026-12-01', updated: '2026-12-05' });
+    expect(kept?.view.tasks[0]).not.toHaveProperty('start');
+  });
+
   it('takes back counts and picks only as the parser would, and nothing of a hidden area', () => {
     const kept = restoreView({
       at: '2026-01-01T00:00:00Z',

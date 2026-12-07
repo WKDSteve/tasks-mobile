@@ -1,0 +1,98 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, fakeHub, open, test } from './fixtures';
+
+// The task calendar on the phone: every task of the shown areas on the day of a chosen date, one list per day, open
+// ones as buttons that open the task, finished ones with a check mark. The finished tasks come from the hub's
+// `tasks.finished`; a task of an area that stays on the PC never shows, open or finished (MOB-02).
+
+async function openCalendar(page: Page): Promise<void> {
+  await page.getByTestId('open-calendar').click();
+  await expect(page.getByRole('heading', { name: 'Task calendar' })).toBeVisible();
+}
+
+async function choose(page: Page, field: string, span: string): Promise<void> {
+  await page.getByLabel('Date', { exact: true }).selectOption({ label: field });
+  await page.getByLabel('Period', { exact: true }).selectOption({ label: span });
+}
+
+const today = (page: Page) => page.locator('[data-testid="cal-days"] section.day').first();
+
+test('lists the tasks of a day by the chosen date, open and finished, and opens an open one', async ({ page }) => {
+  await open(page);
+  await openCalendar(page);
+
+  // Start, by day: the open tasks that start today, none of an area that stays on the PC.
+  await choose(page, 'start', 'Day');
+  await expect(page.getByTestId('cal-today')).toBeDisabled();
+  const day = today(page);
+  await expect(day.locator('li[data-id="garden/water-the-plants"][data-done="false"]')).toBeVisible();
+  await expect(day.locator('li[data-id="kitchen/fix-the-tap"]')).toHaveCount(0);
+  expect(await page.content()).not.toContain('SECRET-MARKER');
+
+  // The next day has the tap; back to today.
+  await page.getByTestId('cal-next').click();
+  await expect(today(page).locator('li[data-id="kitchen/fix-the-tap"]')).toBeVisible();
+  await page.getByTestId('cal-today').click();
+
+  // Finished, by day: the finished ones of today with their mark, none of a hidden area or an area without class.
+  await choose(page, 'finished', 'Day');
+  const done = today(page).locator('li[data-id="kitchen/clean-the-oven"][data-done="true"]');
+  await expect(done).toBeVisible();
+  await expect(done).toContainText('✓');
+  await expect(done.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('li[data-id="garden/water-the-plants"]')).toHaveCount(0);
+  expect(await page.content()).not.toContain('SECRET-MARKER');
+  expect(await page.content()).not.toContain('UNCLASSIFIED-MARKER');
+  await page.getByTestId('cal-prev').click();
+  await expect(today(page).locator('li[data-id="garden/mow-the-lawn"][data-done="true"]')).toBeVisible();
+  await page.getByTestId('cal-today').click();
+
+  // Due, by month: a finished task carries its due day too (finished_dates); hiding the finished leaves only open ones.
+  await choose(page, 'due', 'Month');
+  await expect(page.locator('li[data-id="garden/mow-the-lawn"][data-done="true"]')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Show finished' }).uncheck();
+  await expect(page.locator('li[data-id="garden/mow-the-lawn"]')).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Show finished' }).check();
+
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const scan = await new AxeBuilder({ page }).analyze();
+    expect(scan.violations, scheme).toEqual([]);
+  }
+
+  // A tap on an open task opens it; back returns to the calendar as it was.
+  await choose(page, 'start', 'Week');
+  await page.locator('li[data-id="garden/water-the-plants"] button').click();
+  await expect(page.getByTestId('task-title')).toContainText('Water the plants');
+  await page.getByRole('button', { name: '← Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Task calendar' })).toBeVisible();
+  await expect(page.getByLabel('Date', { exact: true })).toHaveValue('start');
+  await expect(page.getByLabel('Period', { exact: true })).toHaveValue('week');
+});
+
+test('a hub that does not give the finished tasks to a phone: the open ones, and a sentence why', async ({ page }) => {
+  await open(page);
+  await fakeHub(page, { finishedRoute: false });
+  await openCalendar(page);
+  await choose(page, 'start', 'Day');
+  await expect(page.getByTestId('cal-no-finished')).toBeVisible();
+  await expect(today(page).locator('li[data-id="garden/water-the-plants"][data-done="false"]')).toBeVisible();
+  await choose(page, 'finished', 'Day');
+  await expect(page.getByTestId('cal-no-finished')).toBeVisible();
+  await expect(page.locator('li[data-done="true"]')).toHaveCount(0);
+  await expect(page.getByTestId('cal-empty')).toBeVisible();
+});
+
+test('offline it shows the open tasks of the kept list and says the finished ones need the PC', async ({ page }) => {
+  await open(page);
+  await openCalendar(page);
+  await page.getByRole('button', { name: '← List' }).click();
+  await fakeHub(page, { offline: true });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
+  await openCalendar(page);
+  await choose(page, 'start', 'Day');
+  await expect(page.getByTestId('cal-finished-offline')).toBeVisible();
+  await expect(today(page).locator('li[data-id="garden/water-the-plants"]')).toBeVisible();
+});

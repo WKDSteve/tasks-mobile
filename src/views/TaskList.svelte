@@ -7,6 +7,11 @@
   import type { Translate, TextKey } from '../lib/i18n';
 
   let { app, t }: { app: App; t: Translate } = $props();
+
+  // The task calendar is loaded on its own (App.svelte): fetched now, so it opens offline too (open tasks only).
+  $effect(() => {
+    void import('./TaskCalendar.svelte').catch(() => {});
+  });
   let area = $state('');
   let words = $state('');
 
@@ -28,6 +33,8 @@
   <label for="list-search" class="visually-hidden">{t('list.search')}</label>
   <input id="list-search" type="search" placeholder={t('list.search')} bind:value={words} />
 </div>
+
+<p><button data-testid="open-calendar" onclick={() => (app.screen = 'taskcalendar')}>{t('calendar.title')}</button></p>
 
 {#if tasks.length === 0}
   <p class="muted">{t('list.empty')}</p>

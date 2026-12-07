@@ -27,7 +27,7 @@ import type { Shared } from './share';
  */
 const MAP_PREF = 'tasks-mobile.pathmap-';
 
-export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform';
+export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'taskcalendar';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -493,7 +493,7 @@ export class App {
   }
 
   /** The screen a task was opened from ("Today" or the list): "back" and a finish go there. */
-  returnTo = $state<'today' | 'list'>('list');
+  returnTo = $state<'today' | 'list' | 'taskcalendar'>('list');
 
   /** The meetings of the shown areas from today on (`MEETING_DAYS`), as last read; null: not read (offline, or a hub without them). */
   meetings = $state<MeetingBrief[] | null>(null);
@@ -1056,8 +1056,13 @@ export class App {
     }
   }
 
+  /** A page of the finished tasks (`tasks.finished`) for the task calendar, which checks it; refused without the hub. */
+  finished(query: string): Promise<unknown> {
+    return this.source && this.connection === 'live' ? this.source.finished(query) : Promise.reject(new Unreachable());
+  }
+
   async openTask(brief: TaskBrief): Promise<void> {
-    if (this.screen === 'today' || this.screen === 'list') this.returnTo = this.screen;
+    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar') this.returnTo = this.screen;
     this.opened = brief;
     this.detail = null;
     this.preview = null;

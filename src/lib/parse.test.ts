@@ -123,6 +123,19 @@ describe('shape checks at the edge (MSEC-13)', () => {
     expect(taskBrief({ ...base, repeat: '1w,4w,' })).not.toHaveProperty('repeat');
   });
 
+  it('reads the days made, changed and started of a task (the day of a timestamp); anything else is none', () => {
+    const base = { id: 'garden/a', area: 'garden', title: 'A' };
+    expect(taskBrief({ ...base, created: '2026-12-01', updated: '2026-12-05T08:15:00Z', start: '2026-12-07' })).toMatchObject({
+      created: '2026-12-01',
+      updated: '2026-12-05',
+      start: '2026-12-07',
+    });
+    const none = taskBrief({ ...base, created: 'yesterday', updated: 5, start: '2026-1-7' })!;
+    expect(none).not.toHaveProperty('created');
+    expect(none).not.toHaveProperty('updated');
+    expect(none).not.toHaveProperty('start');
+  });
+
   it('reads the routines a finish started, and leaves out a malformed entry', () => {
     const doc = {
       kind: 'tasks.result',

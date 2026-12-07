@@ -127,6 +127,7 @@ export function taskBrief(value: unknown): TaskBrief | null {
     prio: int(value['prio']),
     due: day(value['due']),
     remind: day(value['remind']),
+    ...taskDates(value),
     ...(isRemindTime(value['remind_at']) ? { remindAt: value['remind_at'] } : {}),
     openQuestions: questions !== null && questions > 0 ? questions : 0,
     ...(repeat !== null ? { repeat } : {}),
@@ -135,6 +136,16 @@ export function taskBrief(value: unknown): TaskBrief | null {
     ...(Array.isArray(value['code']) && value['code'].some((c) => typeof c === 'string' && c !== '') ? { hasCode: true as const } : {}),
     etag: str(value['etag'], 200),
   };
+}
+
+/** The days made, changed and started of a task (`updated` may carry a time: its day); only those that are days. */
+export function taskDates(value: Obj): Pick<TaskBrief, 'created' | 'updated' | 'start'> {
+  const out: Pick<TaskBrief, 'created' | 'updated' | 'start'> = {};
+  for (const key of ['created', 'updated', 'start'] as const) {
+    const d = day(str(value[key])?.slice(0, 10));
+    if (d) out[key] = d;
+  }
+  return out;
 }
 
 /** `repeat`: one interval or a ladder (`1w,4w,12w`), as the engine writes it; anything else is no routine. */

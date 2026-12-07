@@ -45,6 +45,10 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   `/api/tasks/contacts`, `/api/tasks/contact` (the contacts, cut by the class of their area; the addresses, numbers and
   notes only where the hub released them; written with `contact_new` at `create` and `contact_set` at `change`, in a
   released area only, and never deleted);
+  `/api/tasks/finished` (the task calendar: the finished tasks of the period, `since`, `until` and `window` as the PC
+  asks them, 100 a page over `next_offset`, at most 10 pages; the page keeps only tasks of the areas of the snapshot.
+  The hub answers a device `not_for_devices` today: the calendar then shows the open tasks and says why, until the hub
+  releases the route with a cut of its own);
   `POST /api/tasks/ops` (one operation per request), `POST /api/tasks/testing_start` (with `x-device-confirm`, the
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
   `new`; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a

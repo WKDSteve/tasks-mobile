@@ -22,6 +22,12 @@ What is there:
   due or reminder day has come, and the engine's counts per status over the areas shown here (it says when areas are
   missing). Offline it shows the kept copy with its time.
 - **List** of the open tasks of the areas that may be shown on a phone, with a filter by area and words.
+- **Task calendar** (from the list): every task of the shown areas on the day of a date it carries (made, finished,
+  due, start, changed, reminder), over a day, a week or a month, one list per day; open ones (○) open on a tap,
+  finished ones carry ✓. The open tasks come from the snapshot (offline too, from the kept copy), the finished ones
+  from the hub's `tasks.finished` while it can be reached and where it gives them to a phone; otherwise a sentence
+  says why only the open ones stand there. Read only; the placing is the PC's (`ui/src/lib/taskCalendar.ts` of
+  tasks-desktop), the year and a range of one's own stay on the PC.
 - **Capture**: title, area, one sentence of context, and up to three attachments: a **photo** (camera or gallery) or a
   **voice note** (recorded in the app, heard before it is sent; up to 25 MB each). The files are sent to the task once
   the engine made it. Also as a **share target** on Android: share a link or a text from another app to tasks, and the

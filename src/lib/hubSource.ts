@@ -176,6 +176,10 @@ export class HubSource implements DataSource {
     return learnSeries(await this.read(`/api/tasks/learn_history?since=${days(since)}&until=${days(until)}&step=day`));
   }
 
+  finished(query: string): Promise<unknown> {
+    return this.read(`/api/tasks/finished?${query}`);
+  }
+
   async write(clientOpId: string, op: Op): Promise<OpOutcome> {
     let response: Response;
     try {

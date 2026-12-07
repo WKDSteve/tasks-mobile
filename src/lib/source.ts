@@ -88,6 +88,11 @@ export interface DataSource {
   contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }>;
   /** One contact with its notes. */
   contact(id: string): Promise<ContactDetail>;
+  /**
+   * A page of the finished tasks (`/api/tasks/finished?<query>`), unchecked: the task calendar, which alone reads it,
+   * checks it (`HubRefused` from a hub that does not give it to this phone).
+   */
+  finished(query: string): Promise<unknown>;
   /** One operation, one request: its own `client_op_id`, so the hub can tell a repeat. */
   write(clientOpId: string, op: Op): Promise<OpOutcome>;
   donePreview(id: string): Promise<DonePreview>;

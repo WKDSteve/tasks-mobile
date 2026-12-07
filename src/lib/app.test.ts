@@ -78,6 +78,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       meetings: (since, until) => gate(() => fake.meetings(since, until)),
       meeting: (id) => gate(() => fake.meeting(id)),
       contacts: () => gate(() => fake.contacts()),
+      finished: (q) => gate(() => fake.finished(q)),
       contact: (id) => gate(() => fake.contact(id)),
       path: (id) => gate(() => fake.path(id)),
       learnNext: () => gate(() => fake.learnNext()),

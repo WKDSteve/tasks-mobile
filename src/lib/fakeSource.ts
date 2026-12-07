@@ -24,6 +24,11 @@ interface FakeTask {
   /** The reminder: its day and its time of day, as the engine writes them. */
   remind?: string;
   remindAt?: string;
+  /** The days made, changed and started (the task calendar); `doneOn`: the day it was finished here. */
+  created?: string;
+  updated?: string;
+  start?: string;
+  doneOn?: string;
   /** A routine: one interval or a ladder (`1w,4w,12w`), its round, and what it waits for (no `due` yet). */
   repeat?: string;
   repeatStep?: number;
@@ -58,6 +63,8 @@ export interface FakeControls {
   milestoneRoute: boolean;
   /** A hub from before the competence map reached a phone: its cut of `tasks.paths` drops stage and requirements. */
   requiresCut: boolean;
+  /** A hub from before the finished tasks reached a phone: `/api/tasks/finished` answers `not_for_devices`. */
+  finishedRoute: boolean;
   /** The level the PC gave this device (`tasks-hub devices level`); `null`: a hub that does not tell it. */
   deviceLevel: Right | null;
   /** Whether this hub is paired with the testing hub (`tasks-hub testing link`). */
@@ -86,6 +93,9 @@ function initialTasks(): FakeTask[] {
       // A reminder with a time of day, far ahead (not due on any day a test runs).
       remind: '2099-06-01',
       remindAt: '09:30',
+      created: dayFrom(-2),
+      updated: `${dayFrom(0)}T08:15:00Z`,
+      start: dayFrom(0),
       body: 'Twice a week.\n\nSee https://example.org/plants and javascript:alert(1) for details.',
       etag: 1,
     },
@@ -111,6 +121,8 @@ function initialTasks(): FakeTask[] {
       title: 'Fix the tap',
       status: 'doing',
       prio: 3,
+      created: dayFrom(-2),
+      start: dayFrom(1),
       body: 'Washer is worn.',
       etag: 1,
     },
@@ -172,6 +184,8 @@ function initialTasks(): FakeTask[] {
       area: 'vault-secret',
       title: 'SECRET-MARKER must never reach the phone',
       status: 'open',
+      created: dayFrom(-2),
+      start: dayFrom(0),
       body: 'SECRET-MARKER',
       etag: 1,
     },
@@ -357,6 +371,32 @@ function initialMeetings(): FakeMeeting[] {
   ];
 }
 
+/** A finished task of the fake Backlogs, in the shape of `tasks.finished`. */
+interface FinishedFake {
+  id: string;
+  area: string;
+  title: string;
+  done: string;
+  prio?: number;
+  created?: string;
+  start?: string;
+  due?: string;
+  updated?: string;
+  remind?: string;
+}
+
+function initialFinished(): FinishedFake[] {
+  return [
+    { id: 'garden/mow-the-lawn', area: 'garden', title: 'Mow the lawn', done: dayFrom(-1), created: dayFrom(-2), due: dayFrom(0), prio: 2 },
+    { id: 'kitchen/clean-the-oven', area: 'kitchen', title: 'Clean the oven', done: dayFrom(0), created: dayFrom(-9), start: dayFrom(-3) },
+    // A finished task of an area that stays on the PC, and one of an area without a class: never on the phone.
+    { id: 'vault-secret/finished-secret', area: 'vault-secret', title: 'SECRET-MARKER finished', done: dayFrom(0), created: dayFrom(-2) },
+    { id: 'loose/finished-loose', area: 'loose', title: 'UNCLASSIFIED-MARKER finished', done: dayFrom(0), created: dayFrom(-2) },
+    // Long ago: a step back far enough finds it.
+    { id: 'garden/plant-the-hedge', area: 'garden', title: 'Plant the hedge', done: '2025-04-12', created: '2025-03-01' },
+  ];
+}
+
 /** The local day `days` from now, `YYYY-MM-DD`. */
 function dayFrom(days: number): string {
   const d = new Date();
@@ -420,6 +460,9 @@ export class FakeSource implements DataSource, FakeControls {
   statusOnlyHub = false;
   requiresCut = false;
   milestoneRoute = true;
+  finishedRoute = true;
+  /** The finished tasks of the Backlogs, as `tasks.finished` gives them (with `finished_dates`). */
+  private backlog = initialFinished();
   loseNextUploadAnswer = false;
   /** The subscription the fake hub keeps for this device (Web Push), or `null`. */
   pushed: PushSubscriptionBody | null = null;
@@ -482,6 +525,9 @@ export class FakeSource implements DataSource, FakeControls {
       ...(t.due !== undefined ? { due: t.due } : {}),
       ...(t.remind !== undefined ? { remind: t.remind } : {}),
       ...(t.remindAt !== undefined ? { remind_at: t.remindAt } : {}),
+      ...(t.created !== undefined ? { created: t.created } : {}),
+      ...(t.updated !== undefined ? { updated: t.updated } : {}),
+      ...(t.start !== undefined ? { start: t.start } : {}),
       ...(t.repeat !== undefined ? { repeat: t.repeat } : {}),
       ...(t.repeatStep !== undefined ? { repeat_step: t.repeatStep } : {}),
       ...(t.repeatAfter !== undefined ? { repeat_after: t.repeatAfter } : {}),
@@ -508,7 +554,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : [])],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates'],
       },
     });
   }
@@ -839,6 +885,30 @@ export class FakeSource implements DataSource, FakeControls {
     };
   }
 
+  /** `tasks.finished` as the hub would give it to a phone: the window, newest first, page by page. */
+  async finished(query: string): Promise<unknown> {
+    this.reachable();
+    if (!this.finishedRoute) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    const q = new URLSearchParams(query);
+    const since = q.get('since') ?? '';
+    const until = q.get('until') ?? '9999-12-31';
+    const window = (q.get('window') ?? 'done') as keyof FinishedFake;
+    const limit = Number(q.get('limit') ?? 100);
+    const offset = Number(q.get('offset') ?? 0);
+    const here: FinishedFake[] = this.tasks
+      .filter((t) => t.status === 'done')
+      .map((t) => ({ id: t.id, area: t.area, title: t.title, done: t.doneOn ?? dayFrom(0), ...(t.prio !== undefined ? { prio: t.prio } : {}), ...(t.created ? { created: t.created } : {}), ...(t.due ? { due: t.due } : {}) }));
+    const all = [...here, ...this.backlog]
+      .filter((f) => {
+        const day = f[window];
+        return typeof day === 'string' && day.slice(0, 10) >= since && day.slice(0, 10) <= until;
+      })
+      .sort((a, b) => b.done.localeCompare(a.done) || a.id.localeCompare(b.id));
+    const items = all.slice(offset, offset + limit);
+    const next = offset + limit < all.length ? offset + limit : undefined;
+    return { ...HEAD, kind: 'tasks.finished', items: items.map((f) => ({ ...f, slug: f.id.split('/')[1], tags: [], file: `${f.area}/Backlog/TASKS/${f.done}_x.md` })), total: all.length, ...(next !== undefined ? { next_offset: next } : {}) };
+  }
+
   async contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }> {
     this.reachable();
     const doc = { ...HEAD, kind: 'tasks.contacts', items: this.people.map((c) => this.contactEntry(c)), partial: false };
@@ -1091,6 +1161,7 @@ export class FakeSource implements DataSource, FakeControls {
       if (op.confirm !== `done:${t.id}:e${t.etag}`)
         return this.result(false, t.id, { code: 'conflict', message: 'the task changed since the preview' });
       t.status = 'done';
+      t.doneOn = dayFrom(0);
       t.etag += 1;
       // The routines that waited for this finish get their first due date, like the engine's `routines_started`.
       const started = this.tasks.filter((x) => x.repeatAfter === t.id && x.due === undefined);
