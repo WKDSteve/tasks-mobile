@@ -1,4 +1,4 @@
-import { expect, fakeHub, holdMicrophone, open, refuseMicrophone, test } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // A capture with a photo or a voice note: shown before the task is made, kept with it offline, sent to the id the
@@ -63,7 +63,7 @@ test('a voice note is recorded only on the button, can be heard before, and is s
   await page.getByTestId('voice-start').click();
   const stop = page.getByTestId('voice-stop');
   await expect(stop).toHaveAttribute('data-state', 'starting');
-  await expect(stop).toContainText('Stop recording (microphone starting)');
+  await expect(stop).toContainText('Cancel (microphone starting)');
   await page.evaluate(() => (window as unknown as { __micAnswer: () => void }).__micAnswer());
   // Waited for is the recording itself, not a time: the clock shows once the microphone records.
   await expect(stop).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
@@ -192,6 +192,28 @@ test('a recording stopped while the microphone starts still says why the microph
   await expect(page.getByTestId('voice-start')).toBeVisible();
   await refuseMicrophone(page);
   await expect(page.getByTestId('mic-problem')).toContainText('Cannot record: Permission denied');
+});
+
+test('a stop while the microphone starts cancels: the microphone is let go and no note of 0 s is kept', async ({ page }) => {
+  test.slow();
+  await holdMicrophone(page);
+  await recorderGivesDataAtOnce(page);
+  await open(page);
+  await newCapture(page, 'Cancelled while starting');
+  await page.getByTestId('voice-start').click();
+  await expect(page.getByTestId('voice-stop')).toContainText('Cancel (microphone starting)');
+  await page.getByTestId('voice-stop').click();
+  await allowMicrophone(page);
+  // The microphone answered after the cancel: it is let go at once.
+  await expect.poll(() => microphoneReleased(page), { timeout: 60_000 }).toBe(true);
+  // A real recording afterwards is the only note in the form (a kept note of the cancel would be a second one).
+  await page.getByTestId('voice-start').click();
+  await expect(page.getByTestId('voice-stop')).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
+  await page.waitForTimeout(1200);
+  await page.getByTestId('voice-stop').click();
+  await expect(page.getByTestId('attachments').locator('audio')).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('attachments').locator('audio')).toHaveCount(1);
 });
 
 test('a chosen photo stays in the form while Today is looked at, and is sent with the task', async ({ page }) => {

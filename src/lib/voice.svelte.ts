@@ -1,6 +1,7 @@
 // The voice note a view records (the capture form, a meeting). The stop button is there at once, because the
 // microphone can take seconds to answer (a slow phone, a first start); the clock runs once it records, the time limit
 // ends it, and a microphone that did not start is said, also when the recording was stopped while it was starting.
+// A stop before the microphone records cancels: the microphone is let go and nothing is kept (no note of 0 s).
 // A function with local state, not a class: its fields would each need a getter and a setter in the start of the page.
 import { MAX_VOICE_MS } from './attach';
 import { beginRecording, type StartingRecording } from './recorder';
@@ -14,7 +15,7 @@ export interface Voice {
   /** Why the microphone did not start, while no new recording began. */
   readonly problem: string | null;
   start(): void;
-  /** Ends the recording; whether a note was kept (none when the microphone never started). */
+  /** Ends the recording; whether a note was kept (none when it was still starting: that is a cancel). */
   stop(): Promise<boolean>;
   /** Lets a recording go without keeping it (the microphone is released) and forgets why one did not start. */
   drop(): void;
@@ -39,10 +40,11 @@ export function voiceNote(keep: (note: Blob) => boolean | Promise<boolean>): Voi
   }
 
   async function stop(): Promise<boolean> {
+    const recorded = live;
     const rec = end();
     if (!rec) return false;
     const note = await rec.stop();
-    return note !== null && (await keep(note));
+    return recorded && note !== null && (await keep(note));
   }
 
   function start(): void {

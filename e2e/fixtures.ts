@@ -53,19 +53,56 @@ export async function fakeHub(
 
 /**
  * Hold the microphone back: `getUserMedia` answers only when the test says so, and then refuses (as a phone does when
- * the person denies the permission). Call before `open`; refuse with `refuseMicrophone`.
+ * the person denies the permission) or gives the fake microphone of Chrome. Call before `open`; answer with
+ * `refuseMicrophone` or `allowMicrophone`. The streams given out are in `__micStreams` (to see them let go).
  */
 export async function holdMicrophone(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __micRefuse: () => void };
-    const refused = new Promise<never>((_, reject) => {
-      w.__micRefuse = () => reject(new DOMException('Permission denied', 'NotAllowedError'));
+    const md = navigator.mediaDevices;
+    const original = md.getUserMedia.bind(md);
+    const w = window as unknown as { __micRefuse: () => void; __micAllow: () => void; __micStreams: MediaStream[] };
+    w.__micStreams = [];
+    const answered = new Promise<boolean>((resolve) => {
+      w.__micRefuse = () => resolve(false);
+      w.__micAllow = () => resolve(true);
     });
-    navigator.mediaDevices.getUserMedia = () => refused;
+    md.getUserMedia = async (c) => {
+      if (!(await answered)) throw new DOMException('Permission denied', 'NotAllowedError');
+      const stream = await original(c);
+      w.__micStreams.push(stream);
+      return stream;
+    };
+  });
+}
+
+/** The held microphone is allowed now. */
+export async function allowMicrophone(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as { __micAllow: () => void }).__micAllow());
+}
+
+/** Whether the held microphone gave out a stream and all of them were let go again (their tracks ended). */
+export async function microphoneReleased(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const streams = (window as unknown as { __micStreams: MediaStream[] }).__micStreams;
+    return streams.length > 0 && streams.every((s) => s.getTracks().every((t) => t.readyState === 'ended'));
   });
 }
 
 /** The held microphone refuses now. */
 export async function refuseMicrophone(page: Page): Promise<void> {
   await page.evaluate(() => (window as unknown as { __micRefuse: () => void }).__micRefuse());
+}
+
+/**
+ * The recorder hands out data on every stop, also right after its start (as a phone may, with the head of the file):
+ * then a stop just after the microphone answered would make a note of 0 s. Call before `open`.
+ */
+export async function recorderGivesDataAtOnce(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const stop = MediaRecorder.prototype.stop;
+    MediaRecorder.prototype.stop = function (this: MediaRecorder) {
+      this.ondataavailable?.(new BlobEvent('dataavailable', { data: new Blob(['head'], { type: 'audio/webm' }) }));
+      stop.call(this);
+    };
+  });
 }

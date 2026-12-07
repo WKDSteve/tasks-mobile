@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, holdMicrophone, open, refuseMicrophone, test } from './fixtures';
+import { allowMicrophone, expect, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
 
 // The meetings on the phone: Today names the coming ones of the shown areas (a meeting of a private area never reaches
 // the page), one opens with Join where the hub let the address out, and a line of the minutes is written through the
@@ -188,4 +188,25 @@ test('a meeting recording stopped while the microphone starts still says why the
   await expect(page.getByTestId('meeting-voice')).toBeVisible();
   await refuseMicrophone(page);
   await expect(page.getByTestId('mic-problem')).toContainText('Cannot record: Permission denied');
+});
+
+test('a meeting recording stopped while the microphone starts is cancelled: nothing goes into the minutes', async ({ page }) => {
+  test.slow();
+  await holdMicrophone(page);
+  await recorderGivesDataAtOnce(page);
+  await openFence(page);
+  await page.getByTestId('meeting-voice').click();
+  await expect(page.getByTestId('meeting-voice-stop')).toContainText('Cancel (microphone starting)');
+  await page.getByTestId('meeting-voice-stop').click();
+  await allowMicrophone(page);
+  await expect.poll(() => microphoneReleased(page), { timeout: 60_000 }).toBe(true);
+  // A real note afterwards is the only one sent (a kept note of the cancel would be a second one).
+  await page.getByTestId('meeting-voice').click();
+  await expect(page.getByTestId('meeting-voice-stop')).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
+  await page.waitForTimeout(1200);
+  await page.getByTestId('meeting-voice-stop').click();
+  await expect(page.getByTestId('minutes')).toContainText(/Voice note: voice-.*\.webm/);
+  await page.waitForTimeout(500);
+  const sent = await page.evaluate(() => (window as unknown as { __fakeHub: { uploads: FakeUpload[] } }).__fakeHub.uploads);
+  expect(sent.filter((u) => u.kind === 'audio')).toHaveLength(1);
 });
