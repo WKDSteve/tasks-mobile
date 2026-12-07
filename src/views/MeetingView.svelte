@@ -9,12 +9,13 @@
   import { onDestroy, tick } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
-  import { MAX_FILE_BYTES, MAX_VOICE_MS, sizeText } from '../lib/attach';
+  import { MAX_FILE_BYTES, sizeText } from '../lib/attach';
   import type { Translate, TextKey } from '../lib/i18n';
   import { shrinkPhoto } from '../lib/photo';
   import { lineFor, setLine } from '../lib/typed.svelte';
   import { minuteShown } from '../lib/parse';
-  import { beginRecording, clock, type StartingRecording } from '../lib/recorder';
+  import { clock } from '../lib/recorder';
+  import { voiceNote } from '../lib/voice.svelte';
   import { CAPTURE_KINDS, type CaptureKind } from '../lib/types';
   import { originalTime } from '../lib/zones';
 
@@ -35,14 +36,7 @@
   let lineField: HTMLInputElement | undefined = $state();
   const lineMissing = $derived(attempted && line.value.trim() === '');
   let photoInput: HTMLInputElement | undefined = $state();
-  // Raw: compared by identity once the microphone answered (a proxy would never be the same object).
-  let recording = $state.raw<StartingRecording | null>(null);
-  // The microphone records (the stop button shows the clock); before that the recording is still starting.
-  let live = $state(false);
-  let startedAt = $state(0);
-  let elapsed = $state(0);
-  let ticker: ReturnType<typeof setInterval> | null = null;
-  let micProblem = $state<string | null>(null);
+  const voice = voiceNote((note) => app.captureMedia({ blob: note, kind: 'voice' }));
 
   async function add(kind: CaptureKind): Promise<void> {
     if (line.value.trim() === '') {
@@ -62,51 +56,10 @@
     if (file) void shrinkPhoto(file).then((blob) => app.captureMedia({ blob, kind: 'photo' }));
   }
 
-  function startVoice(): void {
-    micProblem = null;
-    // The stop button is there at once; the microphone can take seconds to answer (a slow phone, a first start).
-    const rec = beginRecording({
-      getUserMedia: (c) => navigator.mediaDevices.getUserMedia(c),
-      Recorder: MediaRecorder,
-    });
-    recording = rec;
-    live = false;
-    elapsed = 0;
-    rec.started.then(
-      () => {
-        // Stopped or left while it was starting: that recording is over already.
-        if (recording !== rec) return;
-        live = true;
-        startedAt = Date.now();
-        ticker = setInterval(() => {
-          elapsed = Date.now() - startedAt;
-          if (elapsed >= MAX_VOICE_MS) void stopVoice();
-        // A quarter of a second: the clock shows whole seconds, and this keeps a late tick within a quarter of one.
-        }, 250);
-      },
-      (error: unknown) => {
-        if (recording !== rec) return;
-        recording = null;
-        micProblem = error instanceof Error ? error.message : String(error);
-      },
-    );
-  }
-
-  async function stopVoice(): Promise<void> {
-    const rec = recording;
-    if (!rec) return;
-    recording = null;
-    live = false;
-    if (ticker !== null) clearInterval(ticker);
-    ticker = null;
-    const note = await rec.stop();
-    if (note) await app.captureMedia({ blob: note, kind: 'voice' });
-  }
-
   // A recording runs in the foreground only: the page going to the background ends it, and the note is sent.
   $effect(() => {
     const away = () => {
-      if (document.visibilityState === 'hidden') void stopVoice();
+      if (document.visibilityState === 'hidden') void voice.stop();
     };
     document.addEventListener('visibilitychange', away);
     return () => document.removeEventListener('visibilitychange', away);
@@ -114,9 +67,11 @@
 
   // Left while recording: the note is ended and sent into the minutes of this meeting (said, so it is no surprise).
   onDestroy(() => {
-    if (!recording) return;
-    app.notice = { key: 'meeting.media_kept', tone: 'info' };
-    void stopVoice();
+    if (!voice.recording) return;
+    // Said once the note is in the minutes: a microphone still starting may yet be refused, and then there is none.
+    void voice.stop().then((kept) => {
+      if (kept) app.notice = { key: 'meeting.media_kept', tone: 'info' };
+    });
   });
 
   function shown(text: string): string {
@@ -221,26 +176,26 @@
           onchange={picked}
           data-testid="meeting-photo-input"
         />
-        <button type="button" onclick={() => photoInput?.click()} disabled={app.busy || recording !== null} data-testid="meeting-photo"
+        <button type="button" onclick={() => photoInput?.click()} disabled={app.busy || voice.recording !== null} data-testid="meeting-photo"
           >{t('capture.photo')}</button
         >
-        {#if recording}
+        {#if voice.recording}
           <button
             type="button"
             class="recording num"
-            onclick={() => void stopVoice()}
+            onclick={() => void voice.stop()}
             data-testid="meeting-voice-stop"
-            data-state={live ? 'recording' : 'starting'}
+            data-state={voice.live ? 'recording' : 'starting'}
           >
-            ● {live ? t('capture.voice_stop', { time: clock(elapsed) }) : t('capture.voice_starting')}
+            ● {voice.live ? t('capture.voice_stop', { time: clock(voice.elapsed) }) : t('capture.voice_starting')}
           </button>
         {:else}
-          <button type="button" onclick={startVoice} disabled={app.busy} data-testid="meeting-voice">{t('capture.voice')}</button>
+          <button type="button" onclick={() => voice.start()} disabled={app.busy} data-testid="meeting-voice">{t('capture.voice')}</button>
         {/if}
       </div>
       <p class="muted note">{t('capture.files_limit', { n: 1, size: sizeText(MAX_FILE_BYTES) })}</p>
-      {#if micProblem}
-        <p class="bad" role="alert" data-testid="mic-problem">{t('capture.mic_failed', { message: micProblem })}</p>
+      {#if voice.problem}
+        <p class="bad" role="alert" data-testid="mic-problem">{t('capture.mic_failed', { message: voice.problem })}</p>
       {/if}
       {#if app.fileProblem}
         <p class="bad" role="alert" data-testid="file-problem">

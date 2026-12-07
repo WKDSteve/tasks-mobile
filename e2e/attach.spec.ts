@@ -1,4 +1,4 @@
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, holdMicrophone, open, refuseMicrophone, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // A capture with a photo or a voice note: shown before the task is made, kept with it offline, sent to the id the
@@ -164,6 +164,34 @@ test('a recording running when another view is opened is kept as a voice note, w
   await expect(page.getByTestId('attachments')).toHaveCount(0);
   await expect(page.getByTestId('capture-discard')).toHaveCount(0);
   expect(await uploads(page)).toEqual([]);
+});
+
+test('a form left while the microphone starts, which is then refused, says no voice note was kept', async ({ page }) => {
+  await holdMicrophone(page);
+  await open(page);
+  await newCapture(page, 'Refused after leaving');
+  await page.getByTestId('voice-start').click();
+  await expect(page.getByTestId('voice-stop')).toHaveAttribute('data-state', 'starting');
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await refuseMicrophone(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page.getByLabel('Title')).toHaveValue('Refused after leaving');
+  await expect(page.getByTestId('voice-start')).toBeVisible();
+  // No voice note came, so none is said to wait in the form.
+  await expect(page.getByTestId('attachments')).toHaveCount(0);
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+});
+
+test('a recording stopped while the microphone starts still says why the microphone was refused', async ({ page }) => {
+  await holdMicrophone(page);
+  await open(page);
+  await newCapture(page, 'Stopped while starting');
+  await page.getByTestId('voice-start').click();
+  await expect(page.getByTestId('voice-stop')).toHaveAttribute('data-state', 'starting');
+  await page.getByTestId('voice-stop').click();
+  await expect(page.getByTestId('voice-start')).toBeVisible();
+  await refuseMicrophone(page);
+  await expect(page.getByTestId('mic-problem')).toContainText('Cannot record: Permission denied');
 });
 
 test('a chosen photo stays in the form while Today is looked at, and is sent with the task', async ({ page }) => {

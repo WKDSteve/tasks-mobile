@@ -50,3 +50,22 @@ export async function fakeHub(
     if (c.milestoneRoute !== undefined) hub.milestoneRoute = c.milestoneRoute;
   }, change);
 }
+
+/**
+ * Hold the microphone back: `getUserMedia` answers only when the test says so, and then refuses (as a phone does when
+ * the person denies the permission). Call before `open`; refuse with `refuseMicrophone`.
+ */
+export async function holdMicrophone(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __micRefuse: () => void };
+    const refused = new Promise<never>((_, reject) => {
+      w.__micRefuse = () => reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
+    navigator.mediaDevices.getUserMedia = () => refused;
+  });
+}
+
+/** The held microphone refuses now. */
+export async function refuseMicrophone(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as { __micRefuse: () => void }).__micRefuse());
+}

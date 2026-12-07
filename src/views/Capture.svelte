@@ -9,10 +9,11 @@
   import { onDestroy, tick } from 'svelte';
   import type { App } from '../lib/app.svelte';
   import { shrinkPhoto } from '../lib/photo';
-  import { MAX_FILE_BYTES, MAX_FILES, MAX_VOICE_MS, sizeText, type AttachmentKind } from '../lib/attach';
+  import { MAX_FILE_BYTES, MAX_FILES, sizeText, type AttachmentKind } from '../lib/attach';
   import { formHolds } from '../lib/capture';
   import type { Translate, TextKey } from '../lib/i18n';
-  import { beginRecording, clock, type StartingRecording } from '../lib/recorder';
+  import { clock } from '../lib/recorder';
+  import { voiceNote } from '../lib/voice.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
   // The problems of an earlier try belong to that form: a form opened anew starts without them (once, on mounting).
@@ -21,27 +22,22 @@
 
   const form = $derived(app.form);
   let photoInput: HTMLInputElement | undefined = $state();
-  // Raw: compared by identity once the microphone answered (a proxy would never be the same object).
-  let recording = $state.raw<StartingRecording | null>(null);
-  // The microphone records (the stop button shows the clock); before that the recording is still starting.
-  let live = $state(false);
-  let startedAt = $state(0);
-  let elapsed = $state(0);
-  let ticker: ReturnType<typeof setInterval> | null = null;
-  let micProblem = $state<string | null>(null);
+  const voice = voiceNote((note) => add(note, 'voice'));
 
   $effect(() => {
     // The first area that may be written to, until the user picks one (or when the picked one is gone).
     if (!app.areas.includes(form.area) && app.areas.length > 0) form.area = app.areas[0] ?? '';
   });
 
-  function add(blob: Blob, kind: AttachmentKind): void {
+  /** Puts a file into the form; whether it went in. */
+  function add(blob: Blob, kind: AttachmentKind): boolean {
     // The form of the app, not of this component: a note that ends after the form was left still lands in it.
     const target = app.form;
-    if (app.checkFile({ blob, kind }, target.files.length) !== null) return;
+    if (app.checkFile({ blob, kind }, target.files.length) !== null) return false;
     const id = target.files.reduce((max, f) => Math.max(max, f.id), 0) + 1;
     target.files = [...target.files, { id, blob, kind, url: URL.createObjectURL(blob) }];
     void app.keepForm();
+    return true;
   }
 
   function remove(id: number): void {
@@ -73,54 +69,18 @@
   }
 
   function startVoice(): void {
-    micProblem = null;
     if (form.files.length >= MAX_FILES) {
+      voice.drop();
       app.checkFile({ blob: new Blob(['x'], { type: 'audio/webm' }), kind: 'voice' }, form.files.length);
       return;
     }
-    // The stop button is there at once; the microphone can take seconds to answer (a slow phone, a first start).
-    const rec = beginRecording({
-      getUserMedia: (c) => navigator.mediaDevices.getUserMedia(c),
-      Recorder: MediaRecorder,
-    });
-    recording = rec;
-    live = false;
-    elapsed = 0;
-    rec.started.then(
-      () => {
-        // Stopped, discarded or left while it was starting: that recording is over already.
-        if (recording !== rec) return;
-        live = true;
-        startedAt = Date.now();
-        ticker = setInterval(() => {
-          elapsed = Date.now() - startedAt;
-          if (elapsed >= MAX_VOICE_MS) void stopVoice();
-        // A quarter of a second: the clock shows whole seconds, and this keeps a late tick within a quarter of one.
-        }, 250);
-      },
-      (error: unknown) => {
-        if (recording !== rec) return;
-        recording = null;
-        micProblem = error instanceof Error ? error.message : String(error);
-      },
-    );
-  }
-
-  async function stopVoice(): Promise<void> {
-    const rec = recording;
-    if (!rec) return;
-    recording = null;
-    live = false;
-    if (ticker !== null) clearInterval(ticker);
-    ticker = null;
-    const note = await rec.stop();
-    if (note) add(note, 'voice');
+    voice.start();
   }
 
   // A recording runs in the foreground only.
   $effect(() => {
     const away = () => {
-      if (document.visibilityState === 'hidden') void stopVoice();
+      if (document.visibilityState === 'hidden') void voice.stop();
     };
     document.addEventListener('visibilitychange', away);
     return () => document.removeEventListener('visibilitychange', away);
@@ -132,20 +92,16 @@
       clearTimeout(keepTimer);
       void app.keepForm();
     }
-    if (!recording) return;
-    app.notice = { key: 'capture.voice_kept', tone: 'info' };
-    void stopVoice();
+    if (!voice.recording) return;
+    // Said once the note is in the form: a microphone still starting may yet be refused, and then there is none.
+    void voice.stop().then((kept) => {
+      if (kept) app.notice = { key: 'capture.voice_kept', tone: 'info' };
+    });
   });
 
   function discard(): void {
-    const rec = recording;
-    recording = null;
-    live = false;
-    if (ticker !== null) clearInterval(ticker);
-    ticker = null;
     // A note being recorded is let go with the rest: the microphone is released, the note is not kept.
-    if (rec) void rec.stop();
-    micProblem = null;
+    voice.drop();
     app.problems = [];
     app.discardForm();
   }
@@ -158,7 +114,7 @@
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (recording) await stopVoice();
+    if (voice.recording) await voice.stop();
     const ok = await app.capture(
       { area: form.area, title: form.title, context: form.context },
       form.files.map((f) => ({ blob: f.blob, kind: f.kind })),
@@ -228,10 +184,10 @@
       onchange={picked}
       data-testid="photo-input"
     />
-    <button type="button" onclick={() => photoInput?.click()} disabled={form.files.length >= MAX_FILES || recording !== null}>{t('capture.photo')}</button>
-    {#if recording}
-      <button type="button" class="recording num" onclick={() => void stopVoice()} data-testid="voice-stop" data-state={live ? 'recording' : 'starting'}>
-        ● {live ? t('capture.voice_stop', { time: clock(elapsed) }) : t('capture.voice_starting')}
+    <button type="button" onclick={() => photoInput?.click()} disabled={form.files.length >= MAX_FILES || voice.recording !== null}>{t('capture.photo')}</button>
+    {#if voice.recording}
+      <button type="button" class="recording num" onclick={() => void voice.stop()} data-testid="voice-stop" data-state={voice.live ? 'recording' : 'starting'}>
+        ● {voice.live ? t('capture.voice_stop', { time: clock(voice.elapsed) }) : t('capture.voice_starting')}
       </button>
     {:else}
       <button type="button" onclick={startVoice} disabled={form.files.length >= MAX_FILES} data-testid="voice-start">{t('capture.voice')}</button>
@@ -240,8 +196,8 @@
   <p class="muted note">{t('capture.files_limit', { n: MAX_FILES, size: sizeText(MAX_FILE_BYTES) })}</p>
   {/if}
 
-  {#if micProblem}
-    <p class="bad" role="alert" data-testid="mic-problem">{t('capture.mic_failed', { message: micProblem })}</p>
+  {#if voice.problem}
+    <p class="bad" role="alert" data-testid="mic-problem">{t('capture.mic_failed', { message: voice.problem })}</p>
   {/if}
   {#if app.fileProblem}
     <p class="bad" role="alert" data-testid="file-problem">
@@ -275,7 +231,7 @@
 
   <p class="actions">
     <button class="primary" type="submit" disabled={app.busy || app.areas.length === 0}>{t('capture.save')}</button>
-    {#if formHolds(form) || recording}
+    {#if formHolds(form) || voice.recording}
       <button type="button" onclick={discard} data-testid="capture-discard">{t('capture.discard')}</button>
     {/if}
   </p>

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test } from './fixtures';
+import { expect, holdMicrophone, open, refuseMicrophone, test } from './fixtures';
 
 // The meetings on the phone: Today names the coming ones of the shown areas (a meeting of a private area never reaches
 // the page), one opens with Join where the hub let the address out, and a line of the minutes is written through the
@@ -161,4 +161,31 @@ test.describe('a phone in UTC', () => {
     await expect(page.locator('main, body').getByText('09:00–10:00').first()).toBeVisible();
     await expect(page.getByTestId('original-time')).toHaveText('(18:00 Tokyo)');
   });
+});
+
+// Seen from the meeting: a microphone refused after the meeting was left sends nothing and says nothing was sent; one
+// refused after a stop still says why.
+test('a meeting left while the microphone starts, which is then refused, says no note goes into the minutes', async ({ page }) => {
+  await holdMicrophone(page);
+  await openFence(page);
+  await page.getByTestId('meeting-voice').click();
+  await expect(page.getByTestId('meeting-voice-stop')).toHaveAttribute('data-state', 'starting');
+  await page.getByTestId('meeting-back').click();
+  await refuseMicrophone(page);
+  await page.getByTestId('meetings').locator('[data-meeting="garden/zaun-besprechen"]').click();
+  await expect(page.getByTestId('meeting-voice')).toBeVisible();
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  const sent = await page.evaluate(() => (window as unknown as { __fakeHub: { uploads: FakeUpload[] } }).__fakeHub.uploads);
+  expect(sent).toEqual([]);
+});
+
+test('a meeting recording stopped while the microphone starts still says why the microphone was refused', async ({ page }) => {
+  await holdMicrophone(page);
+  await openFence(page);
+  await page.getByTestId('meeting-voice').click();
+  await expect(page.getByTestId('meeting-voice-stop')).toHaveAttribute('data-state', 'starting');
+  await page.getByTestId('meeting-voice-stop').click();
+  await expect(page.getByTestId('meeting-voice')).toBeVisible();
+  await refuseMicrophone(page);
+  await expect(page.getByTestId('mic-problem')).toContainText('Cannot record: Permission denied');
 });
