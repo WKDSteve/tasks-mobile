@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { HubRefused } from './source';
+import { HubRefused, Unpaired, Unreachable } from './source';
 import {
   addMonths,
   capsOf,
   daysIn,
+  FinishedAsked,
   finishedPage,
   finishedQuery,
   finishedWindow,
@@ -191,5 +192,36 @@ describe('a page of the finished tasks (MSEC-13, MOB-02)', () => {
 
   it('a first page that is not the document is an error, not an empty calendar', async () => {
     await expect(readFinished(async () => ({ kind: 'other' }), {}, shown)).rejects.toThrow();
+  });
+});
+
+describe('FinishedAsked', () => {
+  it('asks a question once, and again after it was forgotten', () => {
+    const asked = new FinishedAsked();
+    expect(asked.ask('a')).toBe(true);
+    expect(asked.ask('a')).toBe(false);
+    expect(asked.current('a')).toBe(true);
+    asked.forget();
+    expect(asked.ask('a')).toBe(true);
+  });
+
+  it('asks the same question again after its read met a session the hub forgot', () => {
+    // The connection need not leave `live` in between: a quick new session does not always show it to the view.
+    const asked = new FinishedAsked();
+    asked.ask('a');
+    expect(asked.failed('a', new Unpaired())).toBe(true);
+    expect(asked.ask('a')).toBe(true);
+  });
+
+  it('keeps a question asked when its read failed for another reason, and drops the answer to an older one', () => {
+    const asked = new FinishedAsked();
+    asked.ask('a');
+    expect(asked.failed('a', new Unreachable())).toBe(true);
+    expect(asked.failed('a', new HubRefused(403, 'not_for_devices', 'no'))).toBe(true);
+    expect(asked.ask('a')).toBe(false);
+    asked.ask('b');
+    expect(asked.current('a')).toBe(false);
+    expect(asked.failed('a', new Unpaired())).toBe(false);
+    expect(asked.ask('b')).toBe(false);
   });
 });

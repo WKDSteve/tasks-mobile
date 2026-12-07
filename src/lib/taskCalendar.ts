@@ -273,3 +273,38 @@ export interface CalendarChoice {
 }
 
 export const choice: CalendarChoice = { field: 'due', span: 'week', anchor: null, finished: true };
+
+/**
+ * Which question of the finished tasks was asked last (a key), so a step within the same window does not read again.
+ * A read that met a session the hub forgot is not kept as asked: the page opens a new session by itself
+ * (`App.finished`), and the next run of the view asks that same question again. That must not hang on the view seeing
+ * the connection leave `live` in between, which a quick new session does not always show.
+ */
+export class FinishedAsked {
+  private key = '';
+
+  /** Whether `key` is to be asked now; it is kept as asked then. */
+  ask(key: string): boolean {
+    if (key === this.key) return false;
+    this.key = key;
+    return true;
+  }
+
+  /** Whether `key` is still the question last asked (an answer to an older one is dropped). */
+  current(key: string): boolean {
+    return key === this.key;
+  }
+
+  /** Nothing is kept as asked (finished ones hidden, no window, offline). */
+  forget(): void {
+    this.key = '';
+  }
+
+  /** The read of `key` failed: false for an older question; a forgotten session is asked again on the next run. */
+  failed(key: string, error: unknown): boolean {
+    if (key !== this.key) return false;
+    // By its name: importing `Unpaired` into this chunk would add an export to the start script, which holds the class.
+    if (error instanceof Error && error.name === 'Unpaired') this.key = '';
+    return true;
+  }
+}

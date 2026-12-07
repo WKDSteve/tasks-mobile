@@ -7,7 +7,7 @@
 // The names are neutral (APP-01): nothing here is a real area or a real task.
 
 import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
-import { AnswerLost, HubRefused, Unreachable, type DataSource } from './source';
+import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
 import { hasBlock, needsResult } from './exercise';
 import { isRemindDay, isRemindTime, type RemindPatch } from './remind';
 import type { PushSubscriptionBody } from './push';
@@ -65,6 +65,8 @@ export interface FakeControls {
   requiresCut: boolean;
   /** A hub from before the finished tasks reached a phone: `/api/tasks/finished` answers `not_for_devices`. */
   finishedRoute: boolean;
+  /** The next read of the finished tasks meets a session the hub forgot (it restarted): it answers `Unpaired` once. */
+  forgetSessionOnFinished: boolean;
   /** The level the PC gave this device (`tasks-hub devices level`); `null`: a hub that does not tell it. */
   deviceLevel: Right | null;
   /** Whether this hub is paired with the testing hub (`tasks-hub testing link`). */
@@ -461,6 +463,7 @@ export class FakeSource implements DataSource, FakeControls {
   requiresCut = false;
   milestoneRoute = true;
   finishedRoute = true;
+  forgetSessionOnFinished = false;
   /** The finished tasks of the Backlogs, as `tasks.finished` gives them (with `finished_dates`). */
   private backlog = initialFinished();
   loseNextUploadAnswer = false;
@@ -889,6 +892,10 @@ export class FakeSource implements DataSource, FakeControls {
   async finished(query: string): Promise<unknown> {
     this.reachable();
     if (!this.finishedRoute) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    if (this.forgetSessionOnFinished) {
+      this.forgetSessionOnFinished = false;
+      throw new Unpaired();
+    }
     const q = new URLSearchParams(query);
     const since = q.get('since') ?? '';
     const until = q.get('until') ?? '9999-12-31';

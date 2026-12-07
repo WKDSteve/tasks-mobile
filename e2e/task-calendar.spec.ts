@@ -84,6 +84,23 @@ test('a hub that does not give the finished tasks to a phone: the open ones, and
   await expect(page.getByTestId('cal-empty')).toBeVisible();
 });
 
+test('a session the hub forgot while reading the finished ones: a new session, and the finished ones read again', async ({ page }) => {
+  await open(page);
+  await openCalendar(page);
+  await choose(page, 'finished', 'Day');
+  await expect(today(page).locator('li[data-id="kitchen/clean-the-oven"][data-done="true"]')).toBeVisible();
+  // The read of the day before meets a session the hub forgot: the page opens a new session by itself, and the
+  // calendar asks that same question again, without a switch of the view. Whether the view sees the connection leave
+  // `live` in between is a matter of timing; the rule that does not depend on it is `FinishedAsked` (unit-tested).
+  await fakeHub(page, { forgetSessionOnFinished: true });
+  await page.getByTestId('cal-prev').click();
+  await expect(today(page).locator('li[data-id="garden/mow-the-lawn"][data-done="true"]')).toBeVisible();
+  await expect(page.getByTestId('cal-finished-failed')).toHaveCount(0);
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  // The hub did forget the session on that read (the switch is used up), so this was the new session's read.
+  expect(await page.evaluate(() => (window as unknown as { __fakeHub: { forgetSessionOnFinished: boolean } }).__fakeHub.forgetSessionOnFinished)).toBe(false);
+});
+
 test('offline it shows the open tasks of the kept list and says the finished ones need the PC', async ({ page }) => {
   await open(page);
   await openCalendar(page);

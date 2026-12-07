@@ -14,6 +14,7 @@
     choice,
     DATE_FIELDS,
     daysIn,
+    FinishedAsked,
     finishedWindow,
     itemsByDay,
     periodOf,
@@ -48,7 +49,7 @@
   let finished = $state<Finished>({ state: 'idle' });
 
   // Read the finished ones again when the question changes (a step within the same window asks the same: read once).
-  let askedKey = '';
+  const asked = new FinishedAsked();
   $effect(() => {
     const live = app.connection === 'live';
     const wanted = showFinished;
@@ -56,29 +57,28 @@
     const areas = shown;
     if (!wanted) {
       finished = { state: 'idle' };
-      askedKey = '';
+      asked.forget();
       return;
     }
     if (question === null) {
       finished = { state: 'no_field' };
-      askedKey = '';
+      asked.forget();
       return;
     }
     if (!live) {
       finished = { state: 'offline' };
-      askedKey = '';
+      asked.forget();
       return;
     }
     const key = JSON.stringify([question, [...areas]]);
-    if (key === askedKey) return;
-    askedKey = key;
+    if (!asked.ask(key)) return;
     finished = { state: 'loading' };
     readFinished((q) => app.finished(q), question, areas).then(
       (read) => {
-        if (askedKey === key) finished = { state: 'read', read };
+        if (asked.current(key)) finished = { state: 'read', read };
       },
       (error: unknown) => {
-        if (askedKey !== key) return;
+        if (!asked.failed(key, error)) return;
         finished = { state: error instanceof HubRefused && (error.code === 'not_for_devices' || error.status === 404) ? 'refused' : 'failed' };
       },
     );
