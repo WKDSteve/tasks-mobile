@@ -154,6 +154,17 @@ describe('a page of the finished tasks (MSEC-13, MOB-02)', () => {
     expect(asked).toHaveLength(2);
   });
 
+  it('takes a task that two pages both carry once (one finished between the reads moved the pages on)', async () => {
+    const read = async (q: string) => {
+      const offset = Number(new URLSearchParams(q).get('offset'));
+      const items = offset === 0 ? [{ id: 'garden/a', area: 'garden', title: 'a' }, { id: 'garden/b', area: 'garden', title: 'b' }] : [{ id: 'garden/b', area: 'garden', title: 'b' }, { id: 'garden/c', area: 'garden', title: 'c' }];
+      return { kind: 'tasks.finished', items, total: 3, ...(offset === 0 ? { next_offset: 2 } : {}) };
+    };
+    const got = await readFinished(read, {}, shown);
+    expect(got.items.map((i) => i.id)).toEqual(['garden/a', 'garden/b', 'garden/c']);
+    expect(got.total).toBe(3);
+  });
+
   it('stops after the last page it may read; the total says there are more', async () => {
     let pages = 0;
     const read = async () => {

@@ -239,6 +239,7 @@ export interface FinishedRead {
  */
 export async function readFinished(read: (query: string) => Promise<unknown>, ask: FinishedAsk, shown: ReadonlySet<string>): Promise<FinishedRead> {
   const items: FinishedEntry[] = [];
+  const seen = new Set<string>();
   let total = 0;
   let offset: number | null = 0;
   for (let page = 0; page < MAX_PAGES && offset !== null; page += 1) {
@@ -250,7 +251,13 @@ export async function readFinished(read: (query: string) => Promise<unknown>, as
       if (page === 0) throw error;
       break;
     }
-    items.push(...doc.items);
+    // A task finished between two reads moves the pages on: the one at the edge comes again. Taken once (the list is
+    // keyed by id).
+    for (const item of doc.items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
     total = Math.max(doc.total, items.length);
     offset = doc.next;
   }
