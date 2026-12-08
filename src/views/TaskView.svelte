@@ -28,6 +28,8 @@
     }
     return out;
   });
+  /** The plans the task plays into (`touches`, read only), by title where the snapshot names the plan, else by id. */
+  const touched = $derived((task?.touches ?? []).map((id) => app.view?.plans?.find((p) => p.id === id)?.title ?? id));
   const round = $derived(task ? roundOf(task) : null);
   const waits = $derived(task ? waitsFor(task) : null);
   let chosen = $state<Status | ''>('');
@@ -78,6 +80,9 @@
   <article>
     <h2 class="untrusted" data-testid="task-title">{markHidden(task.title)}</h2>
     <p class="muted">{task.area}{#if task.status} · {t(`status.${task.status}` as TextKey)}{/if}</p>
+    {#if touched.length > 0}
+      <p class="muted untrusted" data-testid="task-touches">{t('task.touches', { plans: markHidden(touched.join(', ')) })}</p>
+    {/if}
     {#if task.repeat}
       <!-- A routine: the round of a ladder, or the interval; one that waits for a finish names what it waits for. -->
       <p class="muted" data-testid="routine">

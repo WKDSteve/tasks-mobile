@@ -50,6 +50,28 @@ describe('data classes (MOB-02, fail closed)', () => {
     expect(vaultView(snapshot([]), classes).projects).toEqual([]);
   });
 
+  it('keeps the plans a task plays into (touches) and the plans of shown areas only, by title', () => {
+    const doc = {
+      ...(snapshot([
+        { id: 'garden/a', area: 'garden', title: 'A', touches: ['garden/p', 'secret/hidden', 'garden/p', '../x', 7, 'kitchen/q'] },
+        { id: 'garden/b', area: 'garden', title: 'B', touches: ['secret/hidden'] },
+        { id: 'kitchen/c', area: 'kitchen', title: 'C', touches: 'garden/p' },
+      ]) as Record<string, unknown>),
+      plans: [{ id: 'garden/p', title: 'Garten' }, { id: 'secret/hidden', title: 'SECRET' }, { id: 'kitchen/q', title: 'Küche' }, { id: 'garden/x' }, 'x'],
+    };
+    const view = vaultView(doc, classes);
+    expect(view.plans).toEqual([
+      { id: 'garden/p', title: 'Garten' },
+      { id: 'kitchen/q', title: 'Küche' },
+    ]);
+    const touches = Object.fromEntries(view.tasks.map((t) => [t.id, t.touches]));
+    expect(touches).toEqual({ 'garden/a': ['garden/p', 'kitchen/q'], 'garden/b': undefined, 'kitchen/c': undefined });
+    expect(JSON.stringify(view)).not.toContain('secret/hidden');
+    // The detail of a task: the same cut.
+    const detail = taskDetail({ kind: 'tasks.task', task: { id: 'garden/a', area: 'garden', title: 'A', touches: ['secret/hidden', 'garden/p'] }, body: '' }, classes);
+    expect(detail.task.touches).toEqual(['garden/p']);
+  });
+
   it('refuses the detail of a task of a hidden area', () => {
     const doc = { kind: 'tasks.task', task: { id: 'secret/c', area: 'secret', title: 'C' }, body: 'x' };
     expect(() => taskDetail(doc, classes)).toThrow(ShapeError);

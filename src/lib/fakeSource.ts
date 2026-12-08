@@ -33,6 +33,8 @@ interface FakeTask {
   repeat?: string;
   repeatStep?: number;
   repeatAfter?: string;
+  /** The other plans it plays into (`touches`), as the engine writes them. */
+  touches?: string[];
   body: string;
   etag: number;
   questions?: { key: string; title: string; options: { text: string; recommended?: boolean }[]; chosen?: number }[];
@@ -93,6 +95,8 @@ function initialTasks(): FakeTask[] {
       id: 'garden/water-the-plants',
       area: 'garden',
       title: 'Water the plants',
+      // It plays into a plan of its area and into one of an area that stays on the PC (the page drops that one).
+      touches: ['garden/plan-irrigation', 'vault-secret/plan-hidden'],
       status: 'open',
       prio: 2,
       due: '2026-01-10',
@@ -540,6 +544,7 @@ export class FakeSource implements DataSource, FakeControls {
       ...(t.repeat !== undefined ? { repeat: t.repeat } : {}),
       ...(t.repeatStep !== undefined ? { repeat_step: t.repeatStep } : {}),
       ...(t.repeatAfter !== undefined ? { repeat_after: t.repeatAfter } : {}),
+      ...(t.touches !== undefined ? { touches: t.touches } : {}),
       ...(open > 0 ? { open_questions: open } : {}),
       ...(this.code[t.id] ? { code: this.code[t.id]!.map((p) => p['place']) } : {}),
       etag: `e${t.etag}`,
@@ -642,6 +647,10 @@ export class FakeSource implements DataSource, FakeControls {
       projects: [
         { id: 'garden/projekt-programmieren', title: 'Programmieren', areas: ['garden'], phase_order: [], valid: true },
         { id: 'vault-secret/projekt', title: 'SECRET-MARKER', areas: ['vault-secret'], phase_order: [], valid: true },
+      ],
+      plans: [
+        { id: 'garden/plan-irrigation', title: 'Irrigation', areas: ['garden'], phase_order: [], valid: true },
+        { id: 'vault-secret/plan-hidden', title: 'SECRET-MARKER plan', areas: ['vault-secret'], phase_order: [], valid: true },
       ],
     };
     return vaultView(doc, this.classes(), this.nextDoc(open));

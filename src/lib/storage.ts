@@ -5,7 +5,7 @@
 
 import { indexedDbStore, type CacheStore } from 'appkit-ui/cache';
 import { restoreDraft, type KeptDraft } from './capture';
-import { isAreaName, isTaskId, MAX_NEXT, statusCounts, taskDates } from './parse';
+import { isAreaName, isTaskId, MAX_NEXT, statusCounts, taskDates, touchesOf } from './parse';
 import type { QueueStore } from './queue';
 import type { AreaInfo, NextPick, Status, TaskBrief, VaultView } from './types';
 import { STATUSES } from './types';
@@ -56,7 +56,18 @@ export function restoreView(raw: unknown): KeptView | null {
     if (isAreaName(name) && (dataClass === 'public' || dataClass === 'internal')) areas.push({ name, dataClass });
   }
   const shown = new Set(areas.map((a) => a.name));
-  const tasks = view['tasks'].map(brief).filter((t): t is TaskBrief => t !== null && shown.has(t.area));
+  const tasks = view['tasks'].flatMap((raw) => {
+    const t = brief(raw);
+    if (t === null || !shown.has(t.area)) return [];
+    // The plans it plays into: checked as the parser checks them, only of areas that may stay on the phone.
+    const touches = touchesOf((raw as Record<string, unknown>)['touches'], (a) => shown.has(a));
+    return [touches.length > 0 ? { ...t, touches } : t];
+  });
+  const plans = (Array.isArray(view['plans']) ? view['plans'] : []).flatMap((p) => {
+    if (typeof p !== 'object' || p === null) return [];
+    const { id, title } = p as Record<string, unknown>;
+    return isTaskId(id) && shown.has(id.split('/')[0]!) && typeof title === 'string' ? [{ id, title: title.slice(0, 500) }] : [];
+  });
   const hidden = Number.isInteger(view['hiddenAreas']) ? Math.max(0, view['hiddenAreas'] as number) : 0;
   // A copy kept before the counts and the picks were kept has neither: then the view shows none, never a guess.
   const counts = statusCounts(view['counts']);
@@ -64,7 +75,7 @@ export function restoreView(raw: unknown): KeptView | null {
     const pick = restorePick(p);
     return pick && shown.has(pick.area) ? [pick] : [];
   }).slice(0, MAX_NEXT);
-  const kept: KeptView = { at: r['at'], view: { rev: view['rev'].slice(0, 200), tasks, areas, hiddenAreas: hidden, counts, next } };
+  const kept: KeptView = { at: r['at'], view: { rev: view['rev'].slice(0, 200), tasks, areas, hiddenAreas: hidden, counts, next, plans } };
   if (r['from'] === 'file') kept.from = 'file';
   return kept;
 }

@@ -22,6 +22,20 @@ describe('the kept view (MSEC-13)', () => {
     expect(kept?.view.tasks.map((t) => t.id)).toEqual(['garden/a']);
   });
 
+  it('takes back the plans a task plays into and the plans, only of areas that may stay on the phone', () => {
+    const kept = restoreView({
+      at: '2026-01-01T00:00:00Z',
+      view: {
+        ...view,
+        tasks: [{ ...view.tasks[0], touches: ['garden/p', 'secret/hidden', 'garden/../x'] }],
+        plans: [{ id: 'garden/p', title: 'Garten' }, { id: 'secret/hidden', title: 'SECRET' }, { id: 'garden/q', title: 3 }],
+      },
+    });
+    expect(kept?.view.tasks[0]?.touches).toEqual(['garden/p']);
+    expect(kept?.view.plans).toEqual([{ id: 'garden/p', title: 'Garten' }]);
+    expect(JSON.stringify(kept)).not.toContain('secret/hidden');
+  });
+
   it('takes back the days made, changed and started of a task, only when they are days', () => {
     const kept = restoreView({
       at: '2026-01-01T00:00:00Z',

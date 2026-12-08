@@ -45,6 +45,11 @@ export interface TaskBrief {
   repeatAfter?: string;
   /** The task names places in code (`code:`): its section "Betrifft" asks the hub for them. */
   hasCode?: true;
+  /**
+   * The other plans it plays into (`touches`, capability `touches`; never a membership), by id: only plans of shown
+   * areas, as the hub cut them and the page checks again (MOB-02). Absent: none, or a hub that does not send them.
+   */
+  touches?: string[];
   /** The version the engine read: every change sends it back (`if_match`), so a newer file is never overwritten. */
   etag: string | null;
 }
@@ -76,6 +81,8 @@ export interface VaultView {
   next: NextPick[];
   /** The projects of shown areas (id and title), for the groups of the competence map; absent in an older copy. */
   projects?: { id: string; title: string }[];
+  /** The plans of shown areas (id and title), for the names of the plans a task plays into; absent in an older copy. */
+  plans?: { id: string; title: string }[];
 }
 
 export interface QuestionOption {

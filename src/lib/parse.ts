@@ -106,6 +106,30 @@ export function isAreaName(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(value) && value !== '.' && value !== '..';
 }
 
+/** The most plans a task is taken to play into (the engine allows as many entries as any list). */
+export const MAX_TOUCHES = 50;
+
+/**
+ * The plans a task plays into (`touches`): ids of plans of areas `shown` lets through, each once, in their order; none
+ * when there is none of them (MOB-02: a plan of a hidden area is never named on the phone).
+ */
+export function touchesOf(value: unknown, shown: (area: string) => boolean): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const id of value) {
+    if (!isTaskId(id) || out.includes(id) || !shown(id.split('/')[0]!)) continue;
+    out.push(id);
+    if (out.length === MAX_TOUCHES) break;
+  }
+  return out;
+}
+
+/** The task with only the plans it plays into that `shown` lets through (the field gone when none stays). */
+function withTouches(task: TaskBrief, raw: unknown, shown: (area: string) => boolean): TaskBrief {
+  const touches = touchesOf(raw, shown);
+  return touches.length > 0 ? { ...task, touches } : task;
+}
+
 export function taskBrief(value: unknown): TaskBrief | null {
   if (!isObj(value)) return null;
   const id = value['id'];
@@ -192,7 +216,7 @@ export function vaultView(doc: unknown, classes: Map<string, DataClass>, nextDoc
   const tasks: TaskBrief[] = [];
   for (const entry of doc['tasks']) {
     const brief = taskBrief(entry);
-    if (brief && shown.has(brief.area)) tasks.push(brief);
+    if (brief && shown.has(brief.area)) tasks.push(withTouches(brief, isObj(entry) ? entry['touches'] : undefined, (a) => shown.has(a)));
   }
   // The engine counts per area; the page only adds up the areas it shows, so a hidden area adds nothing (MOB-02).
   const counts: StatusCounts = {};
@@ -209,7 +233,15 @@ export function vaultView(doc: unknown, classes: Map<string, DataClass>, nextDoc
         return title === null ? [] : [{ id: p['id'], title }];
       })
     : [];
-  return { rev, tasks, areas, hiddenAreas, counts, next, projects };
+  // The plans (titles for the plans a task plays into): of shown areas only, as the hub cut them.
+  const plans = Array.isArray(doc['plans'])
+    ? doc['plans'].slice(0, MAX_PATHS).flatMap((p) => {
+        if (!isObj(p) || !isTaskId(p['id']) || !shown.has(p['id'].split('/')[0]!)) return [];
+        const title = str(p['title']);
+        return title === null ? [] : [{ id: p['id'], title }];
+      })
+    : [];
+  return { rev, tasks, areas, hiddenAreas, counts, next, projects, plans };
 }
 
 /** The kind of the file `tasks-hub phone export` writes: the vault as a paired phone is given it, read only. */
@@ -341,7 +373,7 @@ export function taskDetail(doc: unknown, classes: Map<string, DataClass>): TaskD
     ? doc['questions'].map(question).filter((q): q is Question => q !== null)
     : [];
   return {
-    task,
+    task: withTouches(task, isObj(doc['task']) ? doc['task']['touches'] : undefined, (a) => shownClass(classes.get(a) ?? 'unclassified')),
     body: rawBody.slice(0, MAX_BODY),
     bodyTruncated: doc['body_truncated'] === true || rawBody.length > MAX_BODY,
     questions,
