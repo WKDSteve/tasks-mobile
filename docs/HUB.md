@@ -49,7 +49,9 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   asks them, 100 a page over `next_offset`, at most 10 pages; the page keeps only tasks of the areas of the snapshot.
   Released for devices since tasks-desktop@52aa2b1: the hub gives only the finished tasks of released areas, field by
   field, and counts `total` and `next_offset` after its cut; a hub before that answers `not_for_devices`, and the
-  calendar then shows the open tasks and says why);
+  calendar then shows the open tasks and says why. `partial: true` (the hub stopped its walk over the engine's pages)
+  is said as "older ones are missing"; `503 busy` (the finished tasks moved while the hub read them) is asked once more
+  after a second, and a second busy is shown like any failed read);
   `POST /api/tasks/ops` (one operation per request), `POST /api/tasks/testing_start` (with `x-device-confirm`, the
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
   `new`; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a

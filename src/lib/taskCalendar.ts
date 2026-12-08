@@ -9,6 +9,7 @@
 import { addDays } from './dayGrid';
 import { isAreaName, isTaskId } from './parse';
 import type { TaskBrief } from './types';
+import { HubRefused } from './source';
 
 export type DateField = 'created' | 'done' | 'due' | 'start' | 'updated' | 'remind';
 export const DATE_FIELDS: readonly DateField[] = ['created', 'done', 'due', 'start', 'updated', 'remind'];
@@ -205,7 +206,7 @@ export const MAX_PAGES = 10;
  * One page of `tasks.finished`, checked (MSEC-13): only tasks of the shown areas (`shown`, the areas of the snapshot,
  * all `public` or `internal`), only fields that hold what they should. Null when it is not that document.
  */
-export function finishedPage(doc: unknown, shown: ReadonlySet<string>): { items: FinishedEntry[]; total: number; next: number | null } | null {
+export function finishedPage(doc: unknown, shown: ReadonlySet<string>): { items: FinishedEntry[]; total: number; next: number | null; partial: boolean } | null {
   if (typeof doc !== 'object' || doc === null) return null;
   const d = doc as Record<string, unknown>;
   if (d['kind'] !== 'tasks.finished' || !Array.isArray(d['items'])) return null;
@@ -224,28 +225,58 @@ export function finishedPage(doc: unknown, shown: ReadonlySet<string>): { items:
   }
   const total = Number.isInteger(d['total']) && (d['total'] as number) >= 0 ? (d['total'] as number) : items.length;
   const next = Number.isInteger(d['next_offset']) && (d['next_offset'] as number) > 0 ? (d['next_offset'] as number) : null;
-  return { items, total, next };
+  // The hub stopped its walk over the engine's pages early: older finished tasks are missing even from `total`.
+  return { items, total, next, partial: d['partial'] === true };
 }
 
-/** What the calendar read of the finished tasks: every entry, and how many the engine counted in all. */
+/**
+ * What the calendar read of the finished tasks: every entry, how many the engine counted in all, and whether the hub
+ * said it read only the newest (`partial`).
+ */
 export interface FinishedRead {
   items: FinishedEntry[];
   total: number;
+  partial: boolean;
+}
+
+/**
+ * How long the calendar waits before it asks a busy hub again (`503 busy`, `Retry-After: 1`: the finished tasks moved
+ * between the engine's pages three times in a row). Asked again once; a second busy is an error like any other.
+ */
+export const BUSY_WAIT_MS = 1000;
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** One read, asked once more after `BUSY_WAIT_MS` when the hub answers `503 busy`. */
+async function readOnceMore(read: (query: string) => Promise<unknown>, query: string, wait: (ms: number) => Promise<void>): Promise<unknown> {
+  try {
+    return await read(query);
+  } catch (error) {
+    if (!(error instanceof HubRefused && error.status === 503 && error.code === 'busy')) throw error;
+    await wait(BUSY_WAIT_MS);
+    return read(query);
+  }
 }
 
 /**
  * Read the finished tasks of `ask` page by page (at most `MAX_PAGES`). A refusal or a broken document of the first page
  * is thrown; one of a later page ends the reading with what was read (the view says it read only the newest).
  */
-export async function readFinished(read: (query: string) => Promise<unknown>, ask: FinishedAsk, shown: ReadonlySet<string>): Promise<FinishedRead> {
+export async function readFinished(
+  read: (query: string) => Promise<unknown>,
+  ask: FinishedAsk,
+  shown: ReadonlySet<string>,
+  wait: (ms: number) => Promise<void> = pause,
+): Promise<FinishedRead> {
   const items: FinishedEntry[] = [];
   const seen = new Set<string>();
   let total = 0;
+  let partial = false;
   let offset: number | null = 0;
   for (let page = 0; page < MAX_PAGES && offset !== null; page += 1) {
     let doc: ReturnType<typeof finishedPage>;
     try {
-      doc = finishedPage(await read(finishedQuery(ask, offset)), shown);
+      doc = finishedPage(await readOnceMore(read, finishedQuery(ask, offset), wait), shown);
       if (doc === null) throw new Error('not tasks.finished');
     } catch (error) {
       if (page === 0) throw error;
@@ -259,9 +290,10 @@ export async function readFinished(read: (query: string) => Promise<unknown>, as
       items.push(item);
     }
     total = Math.max(doc.total, items.length);
+    partial ||= doc.partial;
     offset = doc.next;
   }
-  return { items, total };
+  return { items, total, partial };
 }
 
 /** What the person chose in the calendar, kept while the page is open (the module lives as long as the page). */

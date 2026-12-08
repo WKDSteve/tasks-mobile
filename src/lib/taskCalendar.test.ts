@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HubRefused, Unpaired, Unreachable } from './source';
 import {
   addMonths,
+  BUSY_WAIT_MS,
   capsOf,
   daysIn,
   FinishedAsked,
@@ -188,6 +189,47 @@ describe('a page of the finished tasks (MSEC-13, MOB-02)', () => {
     const got = await readFinished(read, {}, shown);
     expect(got.items).toHaveLength(1);
     expect(got.total).toBe(3);
+  });
+
+  it('says when the hub stopped its walk early (partial): older finished tasks are missing', async () => {
+    const page = (partial: boolean) => async () => ({ kind: 'tasks.finished', items: [{ id: 'garden/a', area: 'garden', title: 'a' }], total: 1, ...(partial ? { partial: true } : {}) });
+    expect((await readFinished(page(true), {}, shown)).partial).toBe(true);
+    expect((await readFinished(page(false), {}, shown)).partial).toBe(false);
+    // Only a real true counts.
+    expect(finishedPage({ kind: 'tasks.finished', items: [], partial: 'yes' }, shown)?.partial).toBe(false);
+  });
+
+  it('asks a busy hub (503 busy) once more after the wait, and a second busy reaches the view', async () => {
+    const waited: number[] = [];
+    const wait = async (ms: number) => {
+      waited.push(ms);
+    };
+    let calls = 0;
+    const once = async () => {
+      calls += 1;
+      if (calls === 1) throw new HubRefused(503, 'busy', 'the finished tasks moved while they were read');
+      return { kind: 'tasks.finished', items: [{ id: 'garden/a', area: 'garden', title: 'a' }], total: 1 };
+    };
+    const got = await readFinished(once, {}, shown, wait);
+    expect(got.items.map((i) => i.id)).toEqual(['garden/a']);
+    expect(calls).toBe(2);
+    expect(waited).toEqual([BUSY_WAIT_MS]);
+    // Busy twice: the error of the first page reaches the view (`cal-finished-failed`).
+    calls = 0;
+    const always = async () => {
+      calls += 1;
+      throw new HubRefused(503, 'busy', 'busy');
+    };
+    await expect(readFinished(always, {}, shown, wait)).rejects.toBeInstanceOf(HubRefused);
+    expect(calls).toBe(2);
+    // Any other refusal is not asked again.
+    calls = 0;
+    const refused = async () => {
+      calls += 1;
+      throw new HubRefused(503, 'engine_unavailable', 'down');
+    };
+    await expect(readFinished(refused, {}, shown, wait)).rejects.toBeInstanceOf(HubRefused);
+    expect(calls).toBe(1);
   });
 
   it('a first page that is not the document is an error, not an empty calendar', async () => {

@@ -134,6 +134,8 @@
   <p class="note" role="note" data-testid="cal-finished-failed">{ct('finished_failed')}</p>
 {:else if finished.state === 'no_field'}
   <p class="note" role="note" data-testid="cal-finished-no-field">{ct('finished_no_field')}</p>
+{:else if finished.state === 'read' && finished.read.partial}
+  <p class="note" role="note" data-testid="cal-finished-cut">{ct('finished_cut')}</p>
 {:else if finished.state === 'read' && finished.read.total > finished.read.items.length}
   <p class="note" role="note" data-testid="cal-finished-partial">{ct('finished_partial', { total: finished.read.total, n: finished.read.items.length })}</p>
 {/if}

@@ -67,6 +67,10 @@ export interface FakeControls {
   finishedRoute: boolean;
   /** The next read of the finished tasks meets a session the hub forgot (it restarted): it answers `Unpaired` once. */
   forgetSessionOnFinished: boolean;
+  /** The finished tasks say the hub stopped its walk early (`partial: true`, more than 120 engine pages). */
+  finishedPartial: boolean;
+  /** How many of the next reads of the finished tasks answer `503 busy` (the finished tasks moved between pages). */
+  busyOnFinished: number;
   /** The level the PC gave this device (`tasks-hub devices level`); `null`: a hub that does not tell it. */
   deviceLevel: Right | null;
   /** Whether this hub is paired with the testing hub (`tasks-hub testing link`). */
@@ -464,6 +468,8 @@ export class FakeSource implements DataSource, FakeControls {
   milestoneRoute = true;
   finishedRoute = true;
   forgetSessionOnFinished = false;
+  finishedPartial = false;
+  busyOnFinished = 0;
   /** The finished tasks of the Backlogs, as `tasks.finished` gives them (with `finished_dates`). */
   private backlog = initialFinished();
   loseNextUploadAnswer = false;
@@ -896,6 +902,10 @@ export class FakeSource implements DataSource, FakeControls {
       this.forgetSessionOnFinished = false;
       throw new Unpaired();
     }
+    if (this.busyOnFinished > 0) {
+      this.busyOnFinished -= 1;
+      throw new HubRefused(503, 'busy', 'the finished tasks moved while they were read');
+    }
     const q = new URLSearchParams(query);
     const since = q.get('since') ?? '';
     const until = q.get('until') ?? '9999-12-31';
@@ -913,7 +923,7 @@ export class FakeSource implements DataSource, FakeControls {
       .sort((a, b) => b.done.localeCompare(a.done) || a.id.localeCompare(b.id));
     const items = all.slice(offset, offset + limit);
     const next = offset + limit < all.length ? offset + limit : undefined;
-    return { ...HEAD, kind: 'tasks.finished', items: items.map((f) => ({ ...f, slug: f.id.split('/')[1], tags: [], file: `${f.area}/Backlog/TASKS/${f.done}_x.md` })), total: all.length, ...(next !== undefined ? { next_offset: next } : {}) };
+    return { ...HEAD, kind: 'tasks.finished', items: items.map((f) => ({ ...f, slug: f.id.split('/')[1], tags: [], file: `${f.area}/Backlog/TASKS/${f.done}_x.md` })), total: all.length, ...(next !== undefined ? { next_offset: next } : {}), ...(this.finishedPartial ? { partial: true } : {}) };
   }
 
   async contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }> {

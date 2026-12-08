@@ -234,6 +234,7 @@ task, back returns to the calendar as it was), then the finished ones (✓, read
 are counted under the list. **Show finished** hides or shows the finished ones.
 
 The finished tasks are read from the PC each time, so offline only the open ones of the kept list stand there, and a
-sentence says so; a PC whose hub does not give the finished tasks to a phone yet says that instead. The calendar is a
+sentence says so; a PC whose hub does not give the finished tasks to a phone yet says that instead. When the hub read
+only the newest finished tasks (a very large vault), a sentence says that older ones are missing. The calendar is a
 part of the page loaded on its own: the list fetches it in the background, so once the list was open with the PC
 reachable, the calendar opens offline too.

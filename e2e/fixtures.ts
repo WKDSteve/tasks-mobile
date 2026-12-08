@@ -29,12 +29,12 @@ export async function open(page: Page, path = '/', screen: 'list' | 'start' = 'l
 /** Control the synthetic hub of the page (only in the fake build). */
 export async function fakeHub(
   page: Page,
-  change: { offline?: boolean; loseNextAnswer?: boolean; loseNextUploadAnswer?: boolean; touch?: string; holdTasks?: boolean; releaseTasks?: boolean; deviceLevel?: string | null; runEnd?: Record<string, unknown>; statusOnlyHub?: boolean; requiresCut?: boolean; milestoneRoute?: boolean; finishedRoute?: boolean; forgetSessionOnFinished?: boolean },
+  change: { offline?: boolean; loseNextAnswer?: boolean; loseNextUploadAnswer?: boolean; touch?: string; holdTasks?: boolean; releaseTasks?: boolean; deviceLevel?: string | null; runEnd?: Record<string, unknown>; statusOnlyHub?: boolean; requiresCut?: boolean; milestoneRoute?: boolean; finishedRoute?: boolean; forgetSessionOnFinished?: boolean; finishedPartial?: boolean; busyOnFinished?: number },
 ): Promise<void> {
   await page.evaluate((c) => {
     const hub = (
       window as unknown as {
-        __fakeHub: { offline: boolean; loseNextAnswer: boolean; loseNextUploadAnswer: boolean; holdTasks: boolean; deviceLevel: string | null; runEnd: Record<string, unknown>; statusOnlyHub: boolean; requiresCut: boolean; milestoneRoute: boolean; finishedRoute: boolean; forgetSessionOnFinished: boolean; touch(id: string): void; releaseTasks(): void };
+        __fakeHub: { offline: boolean; loseNextAnswer: boolean; loseNextUploadAnswer: boolean; holdTasks: boolean; deviceLevel: string | null; runEnd: Record<string, unknown>; statusOnlyHub: boolean; requiresCut: boolean; milestoneRoute: boolean; finishedRoute: boolean; forgetSessionOnFinished: boolean; finishedPartial: boolean; busyOnFinished: number; touch(id: string): void; releaseTasks(): void };
       }
     ).__fakeHub;
     if (c.offline !== undefined) hub.offline = c.offline;
@@ -50,6 +50,8 @@ export async function fakeHub(
     if (c.milestoneRoute !== undefined) hub.milestoneRoute = c.milestoneRoute;
     if (c.finishedRoute !== undefined) hub.finishedRoute = c.finishedRoute;
     if (c.forgetSessionOnFinished !== undefined) hub.forgetSessionOnFinished = c.forgetSessionOnFinished;
+    if (c.finishedPartial !== undefined) hub.finishedPartial = c.finishedPartial;
+    if (c.busyOnFinished !== undefined) hub.busyOnFinished = c.busyOnFinished;
   }, change);
 }
 

@@ -113,3 +113,32 @@ test('offline it shows the open tasks of the kept list and says the finished one
   await expect(page.getByTestId('cal-finished-offline')).toBeVisible();
   await expect(today(page).locator('li[data-id="garden/water-the-plants"]')).toBeVisible();
 });
+
+test('says that older finished tasks are missing when the hub read only the newest (partial)', async ({ page }) => {
+  await open(page);
+  await openCalendar(page);
+  await fakeHub(page, { finishedPartial: true });
+  await choose(page, 'finished', 'Day');
+  await expect(today(page).locator('li[data-id="kitchen/clean-the-oven"][data-done="true"]')).toBeVisible();
+  await expect(page.getByTestId('cal-finished-cut')).toBeVisible();
+  await expect(page.getByTestId('cal-finished-failed')).toHaveCount(0);
+});
+
+test('asks a busy hub once more after a moment, and says the finished ones failed when it stays busy', async ({ page }) => {
+  await open(page);
+  await openCalendar(page);
+  // The day is chosen first, with the hub not busy: a question the choice passed over is not asked again later.
+  await choose(page, 'finished', 'Day');
+  await expect(today(page).locator('li[data-id="kitchen/clean-the-oven"][data-done="true"]')).toBeVisible();
+  // Busy once for the day before: the second question is answered, nothing is said.
+  await fakeHub(page, { busyOnFinished: 1 });
+  await page.getByTestId('cal-prev').click();
+  await expect(today(page).locator('li[data-id="garden/mow-the-lawn"][data-done="true"]')).toBeVisible();
+  await expect(page.getByTestId('cal-finished-failed')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __fakeHub: { busyOnFinished: number } }).__fakeHub.busyOnFinished)).toBe(0);
+  // Busy twice for the day before that: the calendar says it as any failed read.
+  await fakeHub(page, { busyOnFinished: 2 });
+  await page.getByTestId('cal-prev').click();
+  await expect(page.getByTestId('cal-finished-failed')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __fakeHub: { busyOnFinished: number } }).__fakeHub.busyOnFinished)).toBe(0);
+});

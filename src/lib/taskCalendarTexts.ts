@@ -35,6 +35,7 @@ const de = {
   'finished_failed': 'Die erledigten Tasks ließen sich nicht lesen: hier stehen nur die offenen.',
   'finished_no_field': 'Erledigte Tasks tragen dieses Datum bei diesem Hub nicht: hier stehen nur die offenen.',
   'finished_partial': 'Es gibt {total} erledigte, gelesen sind die neuesten {n}.',
+  'finished_cut': 'Der Hub hat nur die neuesten erledigten Tasks gelesen: ältere fehlen hier.',
   'done_open_none': 'Offene Tasks sind nicht erledigt: unter „erledigt“ stehen nur erledigte.',
 };
 
@@ -71,6 +72,7 @@ const en: Record<CalendarTextKey, string> = {
   'finished_failed': 'The finished tasks could not be read: only the open ones are here.',
   'finished_no_field': 'Finished tasks do not carry this date with this hub: only the open ones are here.',
   'finished_partial': 'There are {total} finished, the newest {n} were read.',
+  'finished_cut': 'The hub read only the newest finished tasks: older ones are missing here.',
   'done_open_none': 'Open tasks are not finished: under “finished” only finished ones stand.',
 };
 
