@@ -4,3 +4,6 @@ dist-fake/
 test-results/
 playwright-report/
 *.log
+
+# Agent worktrees (marksman reads only .gitignore)
+.claude/worktrees/
