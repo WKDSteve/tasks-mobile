@@ -329,6 +329,28 @@ describe('the places in code of a task', () => {
     expect(() => codePlaces({ kind: 'tasks.task', id: 'a/b', places: [] }, 'a/b')).toThrow(ShapeError);
   });
 
+  it('leaves out a dot segment, also written with %2e, that would lead out of the repository; keeps dots in names', () => {
+    const at = (github: string, github_file: string) => codePlaces({ kind: 'tasks.code_places', id: 'a/b', places: [place({ github, github_file })] }, 'a/b')[0]!;
+    // The URL parser of the browser reads %2e as a dot: these would end on another repository or on the start page.
+    for (const file of [
+      'https://github.com/o/r/blob/HEAD/%2e%2e/%2e%2e/%2e%2e/%2e%2e/x/y',
+      'https://github.com/o/r/blob/HEAD/.%2E/.%2E/.%2E/.%2E/x/y',
+      'https://github.com/o/r/blob/HEAD/%2e./%2e./%2e./%2e./x/y',
+      'https://github.com/o/r/blob/HEAD/a/%2E%2E',
+      'https://github.com/o/r/blob/HEAD/./a.lua',
+    ]) {
+      expect(at('https://github.com/o/r', file).githubFile, file).toBeUndefined();
+    }
+    for (const repo of ['https://github.com/o/..', 'https://github.com/o/.']) {
+      const p = at(repo, `${repo}/blob/HEAD/a.lua`);
+      expect(p.github, repo).toBeUndefined();
+      expect(p.githubFile, repo).toBeUndefined();
+    }
+    const fine = at('https://github.com/o/.github', 'https://github.com/o/a..b/blob/HEAD/docs/a..b/x%20y.lua');
+    expect(fine.github).toBe('https://github.com/o/.github');
+    expect(fine.githubFile).toBe('https://github.com/o/a..b/blob/HEAD/docs/a..b/x%20y.lua');
+  });
+
   it('leaves out an address that is not GitHub, a place without its repo or with an unknown state, and keeps at most 50', () => {
     const bad = [
       place({ github: 'javascript:alert(1)', github_file: 'https://evil.example/a.lua' }),

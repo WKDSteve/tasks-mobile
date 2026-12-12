@@ -846,10 +846,18 @@ export function deviceLevel(doc: unknown): Right {
 const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const GITHUB_FILE = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}(?:\/blob\/HEAD\/[A-Za-z0-9._~%/-]+)?$/;
 
-/** An address on GitHub as the hub gave it, or null: only a repository of github.com, and a file below it. */
+/**
+ * An address on GitHub as the hub gave it, or null: only a repository of github.com, and a file below it. The browser
+ * reads a dot segment also when written with %2e (`%2e%2e`, `.%2E`): an address that it would change on the way (as
+ * the kit does, appkit@192c06a) is not taken, so a link never leaves the repository it names.
+ */
 function githubUrl(value: unknown, file: boolean): string | null {
   if (typeof value !== 'string' || !(file ? GITHUB_FILE : GITHUB_REPO).test(value)) return null;
-  return value.includes('/../') || value.endsWith('/..') ? null : value;
+  try {
+    return new URL(value).href === value ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 const DOCMAP_STATES: readonly CodePlace['docmap'][] = ['found', 'stale', 'no_map'];
