@@ -38,6 +38,8 @@ function brief(value: unknown): TaskBrief | null {
     ...taskDates(v),
     ...(isRemindTime(v['remindAt']) ? { remindAt: v['remindAt'] } : {}),
     openQuestions: Number.isInteger(v['openQuestions']) && (v['openQuestions'] as number) > 0 ? (v['openQuestions'] as number) : 0,
+    // An acceptance list stays one offline: the switch of the list hides it in the kept copy too.
+    ...(v['acceptanceList'] === true ? { acceptanceList: true as const } : {}),
     etag: typeof v['etag'] === 'string' ? v['etag'].slice(0, 200) : null,
   };
 }

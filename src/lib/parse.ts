@@ -130,6 +130,9 @@ function withTouches(task: TaskBrief, raw: unknown, shown: (area: string) => boo
   return touches.length > 0 ? { ...task, touches } : task;
 }
 
+/** The tag of an acceptance list (a hand run still to do): the list of the phone can hide those tasks. */
+export const ACCEPTANCE_TAG = 'needs-live-test';
+
 export function taskBrief(value: unknown): TaskBrief | null {
   if (!isObj(value)) return null;
   const id = value['id'];
@@ -158,6 +161,7 @@ export function taskBrief(value: unknown): TaskBrief | null {
     ...(step !== null && step >= 1 ? { repeatStep: step } : {}),
     ...(after !== null ? { repeatAfter: after } : {}),
     ...(Array.isArray(value['code']) && value['code'].some((c) => typeof c === 'string' && c !== '') ? { hasCode: true as const } : {}),
+    ...(Array.isArray(value['tags']) && value['tags'].includes(ACCEPTANCE_TAG) ? { acceptanceList: true as const } : {}),
     etag: str(value['etag'], 200),
   };
 }

@@ -1825,6 +1825,21 @@ describe('App, the page Lernen', () => {
     expect(app.learnShown?.days.length).toBeGreaterThan(0);
   });
 
+  it('keeps the switch "hide acceptance lists" of the list on this device; the tasks say which are acceptance lists', async () => {
+    const fake = new FakeSource();
+    const p = prefs();
+    const first = new App(deps(fake, { now: realNow, prefs: p }));
+    await first.start(null);
+    expect(first.hideAcceptanceLists).toBe(false);
+    expect(first.view!.tasks.filter((t) => t.acceptanceList).map((t) => t.id)).toEqual(['kitchen/descale-the-kettle']);
+    first.setHideAcceptanceLists(true);
+    expect(p.kept.get('tasks-mobile.list-hide-acceptance')).toBe('1');
+    expect(new App(deps(fake, { now: realNow, prefs: p })).hideAcceptanceLists).toBe(true);
+    first.setHideAcceptanceLists(false);
+    expect(p.kept.get('tasks-mobile.list-hide-acceptance')).toBe('0');
+    expect(new App(deps(fake, { now: realNow, prefs: p })).hideAcceptanceLists).toBe(false);
+  });
+
   it('reads the competence map with the finished paths, keeps "hide finished" and opens a path with the way back', async () => {
     const fake = new FakeSource();
     const p = prefs();

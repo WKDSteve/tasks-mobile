@@ -352,6 +352,14 @@ describe('the places in code of a task', () => {
     expect(taskBrief({ ...entry, code: [1] })?.hasCode).toBeUndefined();
     expect(taskBrief(entry)?.hasCode).toBeUndefined();
   });
+
+  it('a task entry says whether it is an acceptance list (tag needs-live-test), by the exact tag only', () => {
+    const entry = { id: 'a/b', area: 'a', title: 'B', status: 'open' };
+    expect(taskBrief({ ...entry, tags: ['ux', 'needs-live-test'] })?.acceptanceList).toBe(true);
+    expect(taskBrief({ ...entry, tags: ['needs-live-test-ausblenden', 'Needs-Live-Test'] })).not.toHaveProperty('acceptanceList');
+    expect(taskBrief({ ...entry, tags: 'needs-live-test' })).not.toHaveProperty('acceptanceList');
+    expect(taskBrief(entry)).not.toHaveProperty('acceptanceList');
+  });
 });
 
 describe('the test sheets of a task', () => {

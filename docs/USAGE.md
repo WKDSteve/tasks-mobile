@@ -89,6 +89,10 @@ Android ends the app in the background: it is back on the next start, until you 
 The microphone is asked for only when you press **Voice note**, and a recording stops when the app goes to the
 background or after five minutes.
 
+**Hide acceptance lists** (in **List**, there while a task carries the tag `needs-live-test`) hides those tasks; the
+list then says how many it hid, and **Show** brings them back. The choice is kept on this phone, offline too; off unless
+chosen. Only the tag counts, as the hub sent it: the page computes no rule of the tasks.
+
 ## 5. Notifications
 
 Under **Waiting**, **Turn notifications on** asks Chrome for the permission (only then, never at the start) and tells

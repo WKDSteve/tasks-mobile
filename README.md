@@ -21,7 +21,8 @@ What is there:
 - **Today**, where the app starts: what the engine would take next, the tasks that wait for an answer, the tasks whose
   due or reminder day has come, and the engine's counts per status over the areas shown here (it says when areas are
   missing). Offline it shows the kept copy with its time.
-- **List** of the open tasks of the areas that may be shown on a phone, with a filter by area and words.
+- **List** of the open tasks of the areas that may be shown on a phone, with a filter by area and words, and the
+  switch **Hide acceptance lists** (tasks tagged `needs-live-test`; off unless chosen, kept on the phone).
 - **Task calendar** (from the list): every task of the shown areas on the day of a date it carries (made, finished,
   due, start, changed, reminder), over a day, a week or a month, one list per day; open ones (○) open on a tap,
   finished ones carry ✓. The open tasks come from the snapshot (offline too, from the kept copy), the finished ones

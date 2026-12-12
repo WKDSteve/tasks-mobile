@@ -50,6 +50,11 @@ export interface TaskBrief {
    * areas, as the hub cut them and the page checks again (MOB-02). Absent: none, or a hub that does not send them.
    */
   touches?: string[];
+  /**
+   * The task is an acceptance list (it carries the tag `needs-live-test`): the list can hide it. Read from the tags
+   * the hub sends, no rule of the engine; absent: not tagged, or a hub that sends no tags.
+   */
+  acceptanceList?: true;
   /** The version the engine read: every change sends it back (`if_match`), so a newer file is never overwritten. */
   etag: string | null;
 }

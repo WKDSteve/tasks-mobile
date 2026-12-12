@@ -26,6 +26,8 @@ import type { Shared } from './share';
  * of the page is at its budget (tools/check-bundle-size.mjs), so this is written short.
  */
 const MAP_PREF = 'tasks-mobile.pathmap-';
+/** The switch of the list "hide acceptance lists", kept on this device (offline too). */
+const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 
 export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'taskcalendar';
 export type Connection = 'checking' | 'live' | 'offline';
@@ -185,6 +187,16 @@ export class App {
       },
       deps.fileStore,
     );
+    this.hideAcceptanceLists = deps.prefs?.get(HIDE_ACCEPTANCE_PREF) === '1';
+  }
+
+  /** The list hides the acceptance lists (tag `needs-live-test`); kept on this device, shown unless chosen. */
+  hideAcceptanceLists = $state(false);
+
+  /** Hide or show the acceptance lists in the list: kept on this device. */
+  setHideAcceptanceLists(hide: boolean): void {
+    this.hideAcceptanceLists = hide;
+    this.deps.prefs?.set(HIDE_ACCEPTANCE_PREF, `${+hide}`);
   }
 
   /**

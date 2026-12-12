@@ -35,6 +35,8 @@ interface FakeTask {
   repeatAfter?: string;
   /** The other plans it plays into (`touches`), as the engine writes them. */
   touches?: string[];
+  /** The tags, as the engine writes them (`needs-live-test`: an acceptance list). */
+  tags?: string[];
   body: string;
   etag: number;
   questions?: { key: string; title: string; options: { text: string; recommended?: boolean }[]; chosen?: number }[];
@@ -114,6 +116,8 @@ function initialTasks(): FakeTask[] {
       area: 'garden',
       title: 'Choose a fence',
       status: 'decision',
+      // A tag that only starts like the one of an acceptance list: never hidden by the switch.
+      tags: ['needs-live-test-ausblenden'],
       prio: 1,
       body: 'Two offers came in.',
       etag: 1,
@@ -145,6 +149,8 @@ function initialTasks(): FakeTask[] {
       due: '2026-03-01',
       repeat: '1w,4w,12w',
       repeatStep: 2,
+      // An acceptance list: the switch of the list hides it.
+      tags: ['routine', 'needs-live-test'],
       body: '',
       etag: 1,
     },
@@ -545,6 +551,7 @@ export class FakeSource implements DataSource, FakeControls {
       ...(t.repeatStep !== undefined ? { repeat_step: t.repeatStep } : {}),
       ...(t.repeatAfter !== undefined ? { repeat_after: t.repeatAfter } : {}),
       ...(t.touches !== undefined ? { touches: t.touches } : {}),
+      ...(t.tags !== undefined ? { tags: t.tags } : {}),
       ...(open > 0 ? { open_questions: open } : {}),
       ...(this.code[t.id] ? { code: this.code[t.id]!.map((p) => p['place']) } : {}),
       etag: `e${t.etag}`,

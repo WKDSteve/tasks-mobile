@@ -15,11 +15,17 @@
   let area = $state('');
   let words = $state('');
 
-  const tasks = $derived.by(() => {
+  // Area and words first; then the acceptance lists (tag `needs-live-test`) if the switch hides them: how many it hid
+  // is said, so nothing goes from the list unnoticed.
+  const matching = $derived.by(() => {
     const all = app.view?.tasks ?? [];
     const query = words.trim().toLowerCase();
     return all.filter((task) => (area === '' || task.area === area) && (query === '' || task.title.toLowerCase().includes(query)));
   });
+  const tasks = $derived(app.hideAcceptanceLists ? matching.filter((task) => !task.acceptanceList) : matching);
+  const hidden = $derived(matching.length - tasks.length);
+  // The switch is there while a task is an acceptance list, or while it is on (so it can be turned off again).
+  const hasAcceptance = $derived(app.hideAcceptanceLists || (app.view?.tasks ?? []).some((task) => task.acceptanceList));
 </script>
 
 <div class="filters">
@@ -33,6 +39,19 @@
   <label for="list-search" class="visually-hidden">{t('list.search')}</label>
   <input id="list-search" type="search" placeholder={t('list.search')} bind:value={words} />
 </div>
+
+{#if hasAcceptance}
+  <label class="switch">
+    <input type="checkbox" checked={app.hideAcceptanceLists} onchange={(e) => app.setHideAcceptanceLists(e.currentTarget.checked)} data-testid="list-hide-acceptance" />
+    {t('list.hideAcceptance')}
+  </label>
+{/if}
+{#if hidden > 0}
+  <p class="muted" data-testid="list-acceptance-hidden">
+    {t('list.acceptanceHidden', { n: hidden })}
+    <button onclick={() => app.setHideAcceptanceLists(false)}>{t('list.showAcceptance')}</button>
+  </p>
+{/if}
 
 <p><button data-testid="open-calendar" onclick={() => (app.screen = 'taskcalendar')}>{t('calendar.title')}</button></p>
 
@@ -59,6 +78,20 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     margin-bottom: 10px;
+  }
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+  /* The whole box is the target of a finger (MUI-02: at least 48 px), as every control of the list. */
+  .switch input {
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--accent);
   }
   ul {
     list-style: none;

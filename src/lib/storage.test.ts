@@ -36,6 +36,17 @@ describe('the kept view (MSEC-13)', () => {
     expect(JSON.stringify(kept)).not.toContain('secret/hidden');
   });
 
+  it('takes back that a task is an acceptance list, so the list hides it offline too', () => {
+    const kept = restoreView({
+      at: '2026-01-01T00:00:00Z',
+      view: { ...view, tasks: [{ ...view.tasks[0], acceptanceList: true }, { ...view.tasks[0], id: 'garden/c', acceptanceList: 'yes' }] },
+    });
+    expect(kept?.view.tasks.map((t) => [t.id, t.acceptanceList])).toEqual([
+      ['garden/a', true],
+      ['garden/c', undefined],
+    ]);
+  });
+
   it('takes back the days made, changed and started of a task, only when they are days', () => {
     const kept = restoreView({
       at: '2026-01-01T00:00:00Z',
