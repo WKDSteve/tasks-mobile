@@ -264,6 +264,11 @@ export interface LearnStep {
   safety: boolean;
   /** A web address only. */
   link: string | null;
+  /**
+   * An exercise learned with its result (the engine's `needs_result`, capability `learn_next_needs_result`): no plain
+   * tick, the page leads to its sheet in the path.
+   */
+  needsResult: boolean;
 }
 
 /** A day of the series of the learning figures: what changed that day (the engine's differences, may be below 0). */

@@ -2,7 +2,8 @@
   // The page Lernen (concept "Reiter Lernpläne", Handy): the tile My learning with a period (today to year, kept on
   // this device) and its figures against as many days of the period before, in words with a mark (never colour
   // alone), and the next step of each running path to tick on the way: learned at once, seen with a reason, a point
-  // under {safety} only after a yes. Every figure is the engine's (`learn_history` by day, `learn_next`, cut by the hub
+  // under {safety} only after a yes; an exercise the engine learns only with its result (`needs_result`) has no plain
+  // tick but leads to its sheet in the path. Every figure is the engine's (`learn_history` by day, `learn_next`, cut by the hub
   // for this phone: MOB-02, MOB-05); a tick is one `node_set` through the queue (MOB-07). One column; the paths are
   // one tap away. Texts of the paths are untrusted: text only, hidden characters made visible.
   import { markHidden } from 'appkit-ui/text';
@@ -188,9 +189,17 @@
               </form>
             {:else}
               <div class="actions">
-                <button class="primary" disabled={app.busy} aria-label={t('learn.step.learned_of', { label })} onclick={() => void learned(step)}
-                  >✓ {t('learn.step.learned')}</button
-                >
+                {#if step.needsResult}
+                  {#if app.paths?.some((p) => p.id === step.path)}
+                    <button class="primary" aria-label={t('learn.step.exercise_of', { label })} onclick={() => void app.openStepExercise(step)} data-testid="learn-step-exercise"
+                      >{t('learn.step.exercise')} →</button
+                    >
+                  {/if}
+                {:else}
+                  <button class="primary" disabled={app.busy} aria-label={t('learn.step.learned_of', { label })} onclick={() => void learned(step)}
+                    >✓ {t('learn.step.learned')}</button
+                  >
+                {/if}
                 <button disabled={app.busy} aria-label={t('learn.step.seen_of', { label })} onclick={() => seen(step)}>{t('learn.step.seen')}</button>
               </div>
             {/if}

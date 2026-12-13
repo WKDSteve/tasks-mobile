@@ -53,7 +53,8 @@ What is there:
 - **Learn**: first the tile **My learning** with a period (Today, Week, Month, Quarter, Year; kept on this phone) and
   its figures from the series of the learning figures (points learned, XP, learning time, learning days, the streak),
   each against as many days of the period before in words with ▲/▼, and the next step of each running path, ticked on
-  the way: learned at once, seen with a reason, a point under `{safety}` after a yes. **All learning paths** lists the
+  the way: learned at once, seen with a reason, a point under `{safety}` after a yes, an exercise that needs its result
+  through its sheet in the path. **All learning paths** lists the
   paths of the released areas with their progress; one path as a tree of its points, each opened as a link (web
   addresses only) and ticked as learned, or as looked at or not needed with a reason. Shown only when the engine has
   the learning paths; read only while the PC can be reached; a tick waits in the queue like any change. A hub without

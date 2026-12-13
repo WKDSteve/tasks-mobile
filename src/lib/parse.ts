@@ -997,6 +997,7 @@ function learnStep(value: unknown, classes: Map<string, DataClass>): LearnStep |
     xp: amount(point['xp']),
     safety: point['safety'] === true,
     link: webLink(point['link']),
+    needsResult: point['needs_result'] === true,
   };
 }
 

@@ -186,7 +186,8 @@ the sheet is closed (Back) and opened again. The field is there only when the en
 PC says to tick the point off there. A point already learned shows its result in the sheet.
 
 The next step on **Learn** carries no note: an exercise point that asks for a proof is learned in its path, not from the
-step.
+step. Where the engine on the PC says so (`needs_result`), such a step has no **Learned** but **Enter the result**,
+which opens its path with the sheet of the exercise; an older PC shows **Learned**, and the tick is refused there.
 
 ### The competence map
 

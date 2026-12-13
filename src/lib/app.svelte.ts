@@ -15,6 +15,7 @@ import { contactOp, type ContactForm, type ContactProblem } from './contactForm'
 import { localDay } from './today';
 import { addDays } from './dayGrid';
 import { RESULT_MAX } from './exercise';
+import { pointReason, pointResult } from './typed.svelte';
 import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
 import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, PathBrief, PathDetail, PathMapData, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
@@ -926,6 +927,8 @@ export class App {
    */
   async tickStep(step: LearnStep, state: 'learned' | 'seen', reason?: string, confirmed = false): Promise<void> {
     if (step.key === null || this.learnTicked.has(step.path)) return;
+    // The engine learns this point only with its result: that is written in the sheet of the path (openStepExercise).
+    if (step.needsResult && state === 'learned') return;
     if (step.safety && !confirmed) return;
     const etag = this.paths?.find((p) => p.id === step.path)?.etag ?? null;
     const why = reason?.trim();
@@ -1012,6 +1015,24 @@ export class App {
     } catch (error) {
       this.failed(error);
     }
+  }
+
+  /**
+   * Lead from the page Lernen to the sheet of a step learned with its result (`needsResult`, the engine's word): its
+   * path opens with the exercise of the point as a sheet, where the result is written (the text typed for that point
+   * before is kept). Nothing when the path is not among the paths of the phone.
+   */
+  async openStepExercise(step: LearnStep): Promise<void> {
+    const brief = this.paths?.find((p) => p.id === step.path);
+    if (!brief || step.key === null) return;
+    if (pointResult.path !== step.path || pointResult.key !== step.key) {
+      pointResult.path = step.path;
+      pointResult.key = step.key;
+      pointResult.text = '';
+    }
+    pointReason.state = null;
+    pointResult.open = true;
+    await this.openPath(brief);
   }
 
   async openPath(brief: PathBrief, from: 'paths' | 'pathmap' = 'paths'): Promise<void> {

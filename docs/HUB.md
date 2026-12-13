@@ -38,7 +38,8 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   whose cut leaves them out gets the list without stages and a sentence why; a point is ticked with `node_set`, an exercise point
   learned with its `result` in the same `node_set` where `hello` names the capability `node_result`),
   `/api/tasks/learn_next`, `/api/tasks/learn_history` (the page Lernen: the next steps and the series by day, asked of
-  the engine for the released areas alone and cut by the hub),
+  the engine for the released areas alone and cut by the hub; a next point with `needs_result`, capability
+  `learn_next_needs_result`, leads to its sheet in the path instead of a tick),
   `/api/tasks/meetings`, `/api/tasks/meeting` (the meetings, cut by the class of their area; a line of the minutes is
   written with `meeting_capture`, a participant ticked by name with `meeting_attend` where the hub gave the
   participants);

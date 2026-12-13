@@ -575,7 +575,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates'],
       },
     });
   }
@@ -1001,6 +1001,8 @@ export class FakeSource implements DataSource, FakeControls {
               xp: 10,
               ...(next.link ? { link: next.link } : {}),
               ...(next.safety ? { safety: true } : {}),
+              // the engine's word for an exercise learned with its result (`learn_next_needs_result`)
+              ...(needsResult(next.note) ? { needs_result: true } : {}),
             },
           ],
         },

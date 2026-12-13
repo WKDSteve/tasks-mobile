@@ -706,10 +706,19 @@ describe('the page Lernen: the next steps and the series', () => {
     );
     expect(partial).toBe(true);
     expect(steps).toEqual([
-      { path: 'garden/rust', area: 'garden', title: 'Rust', icon: null, key: 'book', label: 'Book', stage: 'Stage 1', hMin: 1, hMax: 2, xp: 10, safety: true, link: null },
-      { path: 'kitchen/nokey', area: 'kitchen', title: 'No key', icon: null, key: null, label: 'B', stage: '', hMin: null, hMax: null, xp: null, safety: false, link: 'https://x.org' },
+      { path: 'garden/rust', area: 'garden', title: 'Rust', icon: null, key: 'book', label: 'Book', stage: 'Stage 1', hMin: 1, hMax: 2, xp: 10, safety: true, link: null, needsResult: false },
+      { path: 'kitchen/nokey', area: 'kitchen', title: 'No key', icon: null, key: null, label: 'B', stage: '', hMin: null, hMax: null, xp: null, safety: false, link: 'https://x.org', needsResult: false },
     ]);
     expect(() => learnSteps({ kind: 'tasks.paths', items: [] }, classes)).toThrow(ShapeError);
+  });
+
+  it('takes the word of the engine that a point is learned with its result (needs_result), only when it is true', () => {
+    const step = (point: Record<string, unknown>) =>
+      learnSteps({ kind: 'tasks.learn_next', items: [{ path: 'garden/rust', area: 'garden', title: 'Rust', points: [{ index: 1, key: 'ex', label: 'Ex', ...point }] }] }, classes).steps[0]!;
+    expect(step({ needs_result: true }).needsResult).toBe(true);
+    expect(step({}).needsResult).toBe(false);
+    expect(step({ needs_result: 'true' }).needsResult).toBe(false);
+    expect(step({ needs_result: 1 }).needsResult).toBe(false);
   });
 
   it('reads the series by day: differences may be below 0, a day that is no day is left out', () => {

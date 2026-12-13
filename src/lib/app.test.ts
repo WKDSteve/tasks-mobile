@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { App, pairingCodeOf, type AppDeps, type DeviceAccess, type DeviceLogin } from './app.svelte';
 import { FakeSource } from './fakeSource';
+import { pointResult } from './typed.svelte';
 import { memoryFileStore } from './attach';
 import { restoreDraft, type KeptDraft } from './capture';
 import { memoryStore } from './storage';
@@ -1947,6 +1948,32 @@ describe('App, the page Lernen', () => {
     expect(fake.writes[2]?.op).toEqual({ op: 'node_set', id: 'garden/lernpfad-rust', point: 'async', state: 'seen', reason: 'nur gelesen', ack: true, if_match: 'e3' });
     // The exercise point is next.
     expect(app.learnSteps?.map((s) => s.key)).toEqual(['borrow']);
+  });
+
+  it('a step the engine learns only with its result is not ticked but leads to its sheet in the path', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { now: realNow }));
+    await app.start(null);
+    await app.openLearn();
+    await app.tickStep(app.learnSteps![0]!, 'learned');
+    await app.tickStep(app.learnSteps![0]!, 'learned');
+    await app.tickStep(app.learnSteps![0]!, 'seen', 'nur gelesen', true);
+    const exercise = app.learnSteps![0]!;
+    expect([exercise.key, exercise.needsResult]).toEqual(['borrow', true]);
+    // No plain tick: the engine would refuse it (`learned needs a result`).
+    await app.tickStep(exercise, 'learned');
+    expect(fake.writes).toHaveLength(3);
+    // The path opens with the sheet of the point, where the result is written.
+    await app.openStepExercise(exercise);
+    expect(app.screen).toBe('path');
+    expect(app.pathView?.path.id).toBe('garden/lernpfad-rust');
+    expect([pointResult.path, pointResult.key, pointResult.open]).toEqual(['garden/lernpfad-rust', 'borrow', true]);
+    const point = app.pathView!.points.find((p) => p.key === 'borrow')!;
+    await app.tickPoint(point, 'learned', undefined, 'https://example.org/commit/1');
+    expect(fake.writes[3]?.op).toMatchObject({ op: 'node_set', point: 'borrow', state: 'learned', result: 'https://example.org/commit/1' });
+    // Nothing of the path is left to learn.
+    await app.openLearn();
+    expect(app.learnSteps).toEqual([]);
   });
 
   it('a late answer of a period left since does not cover the one now chosen', async () => {
