@@ -1976,6 +1976,19 @@ describe('App, the page Lernen', () => {
     expect(app.learnSteps).toEqual([]);
   });
 
+  it('a step whose path is not on the phone says where the result is entered instead of doing nothing', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { now: realNow }));
+    await app.start(null);
+    await app.openLearn();
+    const exercise = { ...app.learnSteps![0]!, key: 'borrow', needsResult: true };
+    app.paths = [];
+    await app.openStepExercise(exercise);
+    expect(app.screen).not.toBe('path');
+    expect(app.notice).toEqual({ key: 'learn.step.exercise_gone', tone: 'info' });
+    expect(fake.writes).toHaveLength(0);
+  });
+
   it('a late answer of a period left since does not cover the one now chosen', async () => {
     const fake = new FakeSource();
     const app = new App(deps(fake, { now: realNow }));

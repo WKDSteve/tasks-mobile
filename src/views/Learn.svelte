@@ -190,11 +190,9 @@
             {:else}
               <div class="actions">
                 {#if step.needsResult}
-                  {#if app.paths?.some((p) => p.id === step.path)}
-                    <button class="primary" aria-label={t('learn.step.exercise_of', { label })} onclick={() => void app.openStepExercise(step)} data-testid="learn-step-exercise"
-                      >{t('learn.step.exercise')} →</button
-                    >
-                  {/if}
+                  <button class="primary" aria-label={t('learn.step.exercise_of', { label })} onclick={() => void app.openStepExercise(step)} data-testid="learn-step-exercise"
+                    >{t('learn.step.exercise')} →</button
+                  >
                 {:else}
                   <button class="primary" disabled={app.busy} aria-label={t('learn.step.learned_of', { label })} onclick={() => void learned(step)}
                     >✓ {t('learn.step.learned')}</button

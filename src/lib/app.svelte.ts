@@ -1020,11 +1020,15 @@ export class App {
   /**
    * Lead from the page Lernen to the sheet of a step learned with its result (`needsResult`, the engine's word): its
    * path opens with the exercise of the point as a sheet, where the result is written (the text typed for that point
-   * before is kept). Nothing when the path is not among the paths of the phone.
+   * before is kept). A path that is not among the paths of the phone (not read yet, or no longer given) cannot be
+   * opened: a notice says where the result is entered instead of a tap that does nothing.
    */
   async openStepExercise(step: LearnStep): Promise<void> {
     const brief = this.paths?.find((p) => p.id === step.path);
-    if (!brief || step.key === null) return;
+    if (!brief || step.key === null) {
+      this.notice = { key: 'learn.step.exercise_gone', tone: 'info' };
+      return;
+    }
     if (pointResult.path !== step.path || pointResult.key !== step.key) {
       pointResult.path = step.path;
       pointResult.key = step.key;
