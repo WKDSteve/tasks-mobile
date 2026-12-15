@@ -79,6 +79,8 @@ export interface FakeControls {
   deviceLevel: Right | null;
   /** Whether this hub is paired with the testing hub (`tasks-hub testing link`). */
   testingLinked: boolean;
+  /** The tasks hub and the testing hub speak no common version: its routes of testing answer `502` with this code. */
+  testingProblem: 'testing_app_too_old' | 'testing_hub_too_old' | null;
   /** The runs started, by task, each with the confirmation it carried. */
   readonly testingStarts: { id: string; confirm: string }[];
 }
@@ -435,6 +437,7 @@ export class FakeSource implements DataSource, FakeControls {
   offline = false;
   deviceLevel: Right | null = 'change';
   testingLinked = true;
+  testingProblem: FakeControls['testingProblem'] = null;
   readonly testingStarts: { id: string; confirm: string }[] = [];
   /** The places in code a task names, as the hub resolves them (`/api/tasks/code`). */
   private readonly code: Record<string, Record<string, unknown>[]> = {
@@ -588,11 +591,13 @@ export class FakeSource implements DataSource, FakeControls {
 
   private testing(): void {
     this.reachable();
+    if (this.testingProblem) throw new HubRefused(502, this.testingProblem, 'the testing hub speaks no common version');
     if (!this.testingLinked) throw new HubRefused(409, 'testing_not_linked', 'this hub is not paired with the testing hub');
   }
 
   async testingSheets(id: string): Promise<string[] | null> {
     this.reachable();
+    if (this.testingProblem) throw new HubRefused(502, this.testingProblem, 'the testing hub speaks no common version');
     // As the hub: no testing is no error, only `linked: false`.
     const doc = { kind: 'tasks.testing_sheets', schema: 1, id, linked: this.testingLinked, sheets: this.testingLinked ? (this.sheets[id] ?? []) : [] };
     return testingSheets(doc, id);

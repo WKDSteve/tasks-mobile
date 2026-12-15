@@ -33,6 +33,36 @@ test('below trigger the sheets are shown, with why they cannot be started here',
   await expect(page.getByRole('button', { name: 'Run on the PC', exact: true })).toHaveCount(0);
 });
 
+// The tasks hub and the testing hub speak no common version (`502`): the task says which side needs an update, not the
+// code; so does a refused start.
+for (const [code, words] of [
+  ['testing_app_too_old', 'the testing hub no longer takes this tasks-desktop: update tasks-desktop on the PC'],
+  ['testing_hub_too_old', 'the testing hub is too old: update testing-hub on the PC'],
+] as const) {
+  test(`${code} says which side needs an update`, async ({ page }) => {
+    await open(page);
+    await fakeHub(page, { testingProblem: code });
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+    await page.locator('[data-id="garden/water-the-plants"]').click();
+    await expect(page.getByTestId('sheets')).toContainText(`This PC cannot start test sheets (${words}).`);
+    await expect(page.getByTestId('sheets')).not.toContainText(code);
+  });
+
+  test(`a start refused with ${code} says which side needs an update`, async ({ page }) => {
+    await open(page);
+    await fakeHub(page, { deviceLevel: 'trigger' });
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+    await page.locator('[data-id="garden/water-the-plants"]').click();
+    await expect(page.getByTestId('sheets')).toContainText('watering.sheet.lua');
+    await fakeHub(page, { testingProblem: code });
+    await page.getByRole('button', { name: 'Run on the PC', exact: true }).click();
+    await page.getByTestId('run-confirm').getByRole('button', { name: 'Run', exact: true }).click();
+    await expect(page.getByTestId('notice')).toHaveText(`The PC refused the run (${words}).`);
+  });
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`a run that wrote no task says so, with the word of the block (${scheme})`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: scheme });

@@ -5,7 +5,7 @@
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import { modal } from '../lib/modal';
-  import type { Translate, TextKey } from '../lib/i18n';
+  import { reason, type Translate, type TextKey } from '../lib/i18n';
   import { SETTABLE, type Status } from '../lib/types';
   import { everyOf, roundOf, waitsFor } from '../lib/routine';
   import { remindPatch } from '../lib/remind';
@@ -187,7 +187,7 @@
         {#if app.sheetsProblem === 'testing_not_linked'}
           <p class="muted">{t('testing.unlinked')}</p>
         {:else if app.sheetsProblem !== null}
-          <p class="muted">{t('testing.unavailable', { code: app.sheetsProblem })}</p>
+          <p class="muted">{t('testing.unavailable', { code: reason(t, '', app.sheetsProblem) })}</p>
         {:else if app.sheets && app.sheets.length === 0}
           <p class="muted">{t('testing.none')}</p>
         {:else if app.sheets}

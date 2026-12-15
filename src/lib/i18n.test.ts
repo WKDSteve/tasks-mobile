@@ -36,4 +36,14 @@ describe('the reason of a refusal', () => {
     // a code is not a way into the dictionary: only the code.* words are used
     expect(reason(t, '', 'refused')).toBe('refused');
   });
+
+  it('says which side needs an update when the tasks hub and the testing hub speak no common version', () => {
+    expect(reason(t, '', 'testing_app_too_old')).toBe('the testing hub no longer takes this tasks-desktop: update tasks-desktop on the PC');
+    expect(reason(t, '', 'testing_hub_too_old')).toBe('the testing hub is too old: update testing-hub on the PC');
+    const de = translator('de');
+    expect(reason(de, '', 'testing_app_too_old')).toBe('der testing-Hub nimmt dieses tasks-desktop nicht mehr: tasks-desktop am PC aktualisieren');
+    expect(reason(de, '', 'testing_hub_too_old')).toBe('der testing-Hub ist zu alt: testing-hub am PC aktualisieren');
+    // a refused run names the words of its code, not the code
+    expect(t('testing.refused', { code: 'level_too_low', message: 'x' })).toBe('The PC refused the run (x).');
+  });
 });
