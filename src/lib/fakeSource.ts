@@ -1173,6 +1173,9 @@ export class FakeSource implements DataSource, FakeControls {
       let note = pt.note;
       if (op.result !== undefined) {
         if (!this.nodeResult) return this.result(false, p.id, { code: 'invalid_argument', message: 'node_set: unknown field result' });
+        // Like the engine: a result is one line (a line of its own would stand in the block of the point).
+        if (/[\r\n\v\f\u0085\u2028\u2029]/.test(op.result))
+          return this.result(false, p.id, { code: 'invalid_argument', message: 'node_set: result must be one line' });
         if (!hasBlock(note)) return this.result(false, p.id, { code: 'invalid_argument', message: 'the point has no exercise block (a note with **Aufgabe:**)' });
         note = withResult(note!, op.result);
       }

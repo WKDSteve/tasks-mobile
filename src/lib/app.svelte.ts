@@ -14,7 +14,7 @@ import { isFresh } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
 import { addDays } from './dayGrid';
-import { RESULT_MAX } from './exercise';
+import { oneLine, RESULT_MAX } from './exercise';
 import { pointReason, pointResult } from './typed.svelte';
 import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
@@ -1071,7 +1071,8 @@ export class App {
     const path = this.pathView?.path;
     if (!path) return false;
     const why = reason?.trim();
-    const proof = result?.trim();
+    // One line: the engine refuses a result with a line break (a line of its own would stand in the block of the point).
+    const proof = result === undefined ? undefined : oneLine(result);
     const op: Op = {
       op: 'node_set',
       id: path.id,

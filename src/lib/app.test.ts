@@ -211,6 +211,19 @@ describe('App on the synthetic vault', () => {
     expect(now.note).toContain('**Ergebnis:** https://example.org/commit/1');
   });
 
+  it('sends a result of several lines as one line, joined with `; `: the engine refuses a line break', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openPaths();
+    await app.openPath(app.paths![0]!);
+    const borrow = app.pathView!.points.find((p) => p.key === 'borrow')!;
+    const lf = String.fromCharCode(10);
+    expect(await app.tickPoint(borrow, 'learned', undefined, `cargo test grün${lf}${lf}**Nachweis:** Link`)).toBe(true);
+    expect(fake.writes[0]?.op).toMatchObject({ point: 'borrow', state: 'learned', result: 'cargo test grün; **Nachweis:** Link' });
+    expect(app.pathView!.points.find((p) => p.key === 'borrow')!.state).toBe('learned');
+  });
+
   it('a hub whose engine does not write results gets no result: the field is not offered and nothing is sent with it', async () => {
     const fake = new FakeSource();
     fake.nodeResult = false;

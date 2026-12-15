@@ -85,3 +85,13 @@ export function spans(text: string): Span[] {
 
 /** The longest result the page sends (the engine checks the text; this keeps a queued write small). */
 export const RESULT_MAX = 2000;
+
+/** The result as one line, as the engine takes it: each line trimmed, the empty ones dropped, the rest joined with `; `.
+ * A line of its own in the result (such as one that starts `**Nachweis:**`) would else stand in the block of the point. */
+export function oneLine(text: string): string {
+  return text
+    .split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .join('; ');
+}

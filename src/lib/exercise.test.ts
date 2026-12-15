@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasBlock, needsResult, parseExercise, spans } from './exercise';
+import { hasBlock, needsResult, oneLine, parseExercise, spans } from './exercise';
 
 const BLOCK = [
   '**Aufgabe:** Schreibe eine Funktion,',
@@ -55,5 +55,16 @@ describe('the exercise block of a learning point', () => {
     expect(spans('a `b and **c')).toEqual([{ kind: 'text', text: 'a `b and **c' }]);
     expect(spans('`**x**`')).toEqual([{ kind: 'code', text: '**x**' }]);
     expect(spans('')).toEqual([]);
+  });
+});
+
+describe('the result as one line, as the engine takes it', () => {
+  it('joins the lines with `; `, each trimmed, the empty ones dropped', () => {
+    const lf = String.fromCharCode(10);
+    const cr = String.fromCharCode(13);
+    const ls = String.fromCharCode(0x2028);
+    expect(oneLine(`  cargo test grün ${cr}${lf}${lf}  **Nachweis:** Link${cr}x${ls}y  `)).toBe('cargo test grün; **Nachweis:** Link; x; y');
+    expect(oneLine('one line')).toBe('one line');
+    expect(oneLine(`  ${lf} ${lf}`)).toBe('');
   });
 });
