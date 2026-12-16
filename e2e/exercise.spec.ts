@@ -87,6 +87,21 @@ test('an exercise point opens its task as a sheet and is learned with its result
   await expect(page.getByTestId('exercise').getByRole('button', { name: 'Close' })).toBeFocused();
 });
 
+test('whether "Learned" needs a result is the engine\'s word: without path_needs_result the tick is sent and refused', async ({ page }) => {
+  // An engine before the capability says nothing: the page keeps no copy of the rule, sends the tick, and shows the
+  // engine's refusal; the point stays open.
+  await open(page);
+  await fakeHub(page, { pathNeedsResult: false });
+  await openPath(page);
+  const borrow = page.locator('li[data-point="borrow"]');
+  await borrow.getByRole('button', { name: 'Learned' }).click();
+  await expect.poll(() => writes(page)).toEqual([{ op: 'node_set', id: 'garden/lernpfad-rust', point: 'borrow', state: 'learned', if_match: 'e1' }]);
+  await expect(page.getByTestId('exercise')).toHaveCount(0);
+  await expect(borrow).toHaveAttribute('data-state', 'open');
+  await page.getByRole('button', { name: /Waiting/ }).click();
+  await expect(page.getByTestId('queue').locator('li[data-state="refused"]')).toContainText('learned needs a result');
+});
+
 test('offline, the result of an exercise waits in the queue with its tick and is sent later (MOB-08)', async ({ page }) => {
   await open(page);
   await openPath(page);

@@ -237,6 +237,12 @@ export interface PathPoint {
   /** The task the point was made into. */
   promoted: string | null;
   xp: number | null;
+  /**
+   * An exercise learned with its result (the engine's `needs_result`, capability `path_needs_result`): no plain tick,
+   * "Learned" opens its sheet. Without the capability it is false: the tick is sent, and an engine that wants a result
+   * refuses it with its reason, which the page shows (the page keeps no copy of the rule, MOB-05).
+   */
+  needsResult: boolean;
 }
 
 export interface PathDetail {

@@ -499,6 +499,8 @@ export class FakeSource implements DataSource, FakeControls {
   learnRoutes = true;
   /** Whether the engine of this fake hub writes the result of an exercise point (capability `node_result`). */
   nodeResult = true;
+  /** Whether the engine of this fake hub says in the tree of a path which point needs a result (capability `path_needs_result`). */
+  pathNeedsResult = true;
   private gatherings = initialMeetings();
   private people = initialContacts();
   private rev = 1;
@@ -578,7 +580,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates'],
       },
     });
   }
@@ -1071,6 +1073,8 @@ export class FakeSource implements DataSource, FakeControls {
         ...(pt.link ? { link: pt.link } : {}),
         ...(pt.note ? { note: pt.note } : {}),
         ...(pt.reason ? { reason: pt.reason } : {}),
+        // the engine's word for a leaf learned with its result (`path_needs_result`, `exercise.needs_result` there)
+        ...(this.pathNeedsResult && children === 0 && needsResult(pt.note) ? { needs_result: true } : {}),
       };
     });
     return pathDetail({ ...HEAD, kind: 'tasks.path', path: this.pathEntry(p), body: 'Vom Einstieg bis Async.', nodes }, this.classes());

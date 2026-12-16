@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick as settled } from 'svelte';
   import { pointReason, pointResult } from '../lib/typed.svelte';
-  import { hasBlock, needsResult, parseExercise } from '../lib/exercise';
+  import { hasBlock, parseExercise } from '../lib/exercise';
   import PointExercise from './PointExercise.svelte';
   // One learning path: its points as a tree, each with its state and, for a point with points below it, the state of
   // its leaves (the engine's, MOB-05). A leaf is ticked here: learned at once; seen or dropped with a reason (the engine
@@ -9,7 +9,8 @@
   // through the queue; the tree shows it once the hub answered (MOB-07). Label, note and reason are text only, hidden
   // characters made visible (MSEC-05); a link is opened only as a web address, in a new tab without a referrer. The note
   // of an exercise point (its block: task, done when, proof) is not shown raw: a tap opens it as a sheet
-  // (PointExercise), and learning a point whose block asks for a proof goes through that sheet and its result.
+  // (PointExercise), and learning a point the engine says needs a result (`needs_result`, capability
+  // `path_needs_result`) goes through that sheet and its result.
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import type { Translate, TextKey } from '../lib/i18n';
@@ -103,7 +104,7 @@
                 <button disabled={app.busy} onclick={() => void tick(p, 'open')}>{t('point.reopen')}</button>
               {:else}
                 <!-- A point whose block asks for a proof is learned with its result: through the sheet. -->
-                <button class="primary" disabled={app.busy} onclick={() => (needsResult(p.note) ? openExercise(p) : void tick(p, 'learned'))}>{t('point.learned')}</button>
+                <button class="primary" disabled={app.busy} onclick={() => (p.needsResult ? openExercise(p) : void tick(p, 'learned'))}>{t('point.learned')}</button>
                 <button disabled={app.busy} onclick={() => ask(p, 'seen')}>{t('point.seen')}</button>
                 <button disabled={app.busy} onclick={() => ask(p, 'dropped')}>{t('point.dropped')}</button>
               {/if}

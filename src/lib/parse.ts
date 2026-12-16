@@ -561,6 +561,7 @@ function pathPoint(value: unknown): PathPoint | null {
     link: webLink(value['link']),
     promoted: isTaskId(promoted) ? promoted : null,
     xp: int(value['xp']),
+    needsResult: value['needs_result'] === true,
   };
 }
 

@@ -549,6 +549,16 @@ describe('learning paths (the hub cut them; the page checks again)', () => {
     expect(d.points[0]?.derived).toBe('learned');
     expect(() => pathDetail({ ...doc, path: entry('secret/x', 'secret') }, classes)).toThrow(ShapeError);
   });
+
+  it("takes the engine's needs_result of a point, only as true (capability path_needs_result)", () => {
+    const node = (extra: Record<string, unknown>) => ({ index: 1, key: 'u', depth: 0, state: 'open', label: 'U', ...extra });
+    const of = (extra: Record<string, unknown>) => pathDetail({ kind: 'tasks.path', path: entry('kitchen/lua', 'kitchen'), body: '', nodes: [node(extra)] }, classes).points[0]?.needsResult;
+    expect(of({ needs_result: true })).toBe(true);
+    // the note alone decides nothing: the rule is the engine's
+    expect(of({ note: '**Aufgabe:** A\n**Nachweis:** B' })).toBe(false);
+    expect(of({ needs_result: 'true' })).toBe(false);
+    expect(of({})).toBe(false);
+  });
 });
 
 describe('the people and the files of a meeting', () => {
