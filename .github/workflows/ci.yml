@@ -46,6 +46,8 @@ jobs:
         run: python tools/check-control-chars.py
       - name: The service worker is valid JavaScript (it is outside the bundler)
         run: node --check public/sw.js
+      - name: The CSS stays within the browser target of .mwgrc (Biome useBaseline)
+        run: pnpm lint:css
       - name: Types
         run: pnpm check
       - name: Unit tests
