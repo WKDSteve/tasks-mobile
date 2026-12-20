@@ -3,6 +3,7 @@
 // ends it, and a microphone that did not start is said, also when the recording was stopped while it was starting.
 // A stop before the microphone records cancels: the microphone is let go and nothing is kept (no note of 0 s).
 // A function with local state, not a class: its fields would each need a getter and a setter in the start of the page.
+
 import { MAX_VOICE_MS } from './attach';
 import { beginRecording, type StartingRecording } from './recorder';
 
