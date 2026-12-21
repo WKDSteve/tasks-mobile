@@ -3,6 +3,7 @@
 // (MOB-05): what a meeting is and when it is comes from the hub (`starts_at`, `ends_at`, `all_day`); this only lays
 // them out.
 
+import { wallMinutes } from 'appkit-ui/zones';
 import type { MeetingBrief } from './types';
 
 /** The least a block takes in the grid, in minutes: a meeting without an end, or a short one, stays tappable. */
@@ -35,13 +36,6 @@ export interface DayGrid {
   /** The first and the last hour of the grid (the last one is where it ends: 18 is 18:00). */
   first: number;
   last: number;
-}
-
-/** Minutes since the epoch of a wall time `YYYY-MM-DDTHH:MM` or a day (its midnight), no zone; NaN for anything else. */
-export function wallMinutes(at: string): number {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(at);
-  if (!m) return Number.NaN;
-  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0)) / 60000;
 }
 
 /** The day `n` days after `day` (`YYYY-MM-DD`; `n` may be negative). */
