@@ -30,7 +30,7 @@ const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 
-export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'taskcalendar';
+export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'taskcalendar' | 'reports';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -506,7 +506,7 @@ export class App {
   }
 
   /** The screen a task was opened from ("Today" or the list): "back" and a finish go there. */
-  returnTo = $state<'today' | 'list' | 'taskcalendar'>('list');
+  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'reports'>('list');
 
   /** The meetings of the shown areas from today on (`MEETING_DAYS`), as last read; null: not read (offline, or a hub without them). */
   meetings = $state<MeetingBrief[] | null>(null);
@@ -1096,16 +1096,25 @@ export class App {
 
   /** A page of the finished tasks (`tasks.finished`) for the task calendar, which checks it; refused without the hub. */
   finished(query: string): Promise<unknown> {
+    return this.unchecked((source) => source.finished(query));
+  }
+
+  /** The reports, or the one with `id` (`tasks.reports`, `tasks.report`), for their view, which checks them. */
+  reports(id?: string): Promise<unknown> {
+    return this.unchecked((source) => source.reports(id));
+  }
+
+  private unchecked(read: (source: DataSource) => Promise<unknown>): Promise<unknown> {
     if (!this.source || this.connection !== 'live') return Promise.reject(new Unreachable());
-    // A refused session goes the way of every other read (a new session, or pairing); the calendar still hears of it.
-    return this.source.finished(query).catch((error: unknown) => {
+    // A refused session goes the way of every other read (a new session, or pairing); the view still hears of it.
+    return read(this.source).catch((error: unknown) => {
       if (error instanceof Unpaired) this.failed(error);
       throw error;
     });
   }
 
   async openTask(brief: TaskBrief): Promise<void> {
-    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar') this.returnTo = this.screen;
+    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'reports') this.returnTo = this.screen;
     this.opened = brief;
     this.detail = null;
     this.preview = null;

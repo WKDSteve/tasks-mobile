@@ -403,6 +403,49 @@ interface FinishedFake {
   remind?: string;
 }
 
+interface FakeReport {
+  id: string;
+  kind: 'report' | 'reference';
+  title: string;
+  date: string;
+  text: string;
+  refs: Record<string, unknown>[];
+}
+
+function fakeReports(): FakeReport[] {
+  const beds = [
+    '# The beds in autumn',
+    '',
+    'Next is `garden/water-the-plants`; `garden/mow-the-lawn` is done, `vault-secret/a-task` stays on the PC.',
+    '',
+    '## Figures',
+    '',
+    '| Bed | Litres |',
+    '| --- | --- |',
+    '| north | 12 |',
+    '',
+    'See [the soils](../nachschlagewerke/soils.md) and <img src=x onerror=alert(1)>.',
+  ];
+  return [
+    {
+      id: 'garden/2026-11-02_beds',
+      kind: 'report',
+      title: 'The beds in autumn',
+      date: '2026-11-02',
+      text: beds.join('\n'),
+      refs: [
+        { raw: 'garden/water-the-plants', kind: 'task', target: 'garden/water-the-plants', done: false },
+        { raw: 'garden/mow-the-lawn', kind: 'task', target: 'garden/mow-the-lawn', done: true },
+        { raw: 'vault-secret/a-task', kind: 'task', target: 'vault-secret/a-task', done: false },
+        { raw: '../nachschlagewerke/soils.md', kind: 'report', target: 'garden/ref/soils' },
+      ],
+    },
+    { id: 'garden/ref/soils', kind: 'reference', title: 'Soils', date: '2026-10-01', text: 'Loam in the north.', refs: [] },
+    { id: 'kitchen/2026-12-01_oven', kind: 'report', title: 'The oven', date: '2026-12-01', text: 'Clean.', refs: [] },
+    { id: 'vault-secret/2026-12-02_plan', kind: 'report', title: 'SECRET-MARKER report', date: '2026-12-02', text: 'SECRET-MARKER', refs: [] },
+  ];
+}
+
 function initialFinished(): FinishedFake[] {
   return [
     { id: 'garden/mow-the-lawn', area: 'garden', title: 'Mow the lawn', done: dayFrom(-1), created: dayFrom(-2), due: dayFrom(0), prio: 2 },
@@ -480,6 +523,8 @@ export class FakeSource implements DataSource, FakeControls {
   requiresCut = false;
   milestoneRoute = true;
   finishedRoute = true;
+  /** Whether this fake hub gives a phone the reports; false: an older hub, which refuses them. */
+  reportRoute = true;
   forgetSessionOnFinished = false;
   finishedPartial = false;
   busyOnFinished = 0;
@@ -580,7 +625,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports'],
       },
     });
   }
@@ -947,6 +992,20 @@ export class FakeSource implements DataSource, FakeControls {
     const items = all.slice(offset, offset + limit);
     const next = offset + limit < all.length ? offset + limit : undefined;
     return { ...HEAD, kind: 'tasks.finished', items: items.map((f) => ({ ...f, slug: f.id.split('/')[1], tags: [], file: `${f.area}/Backlog/TASKS/${f.done}_x.md` })), total: all.length, ...(next !== undefined ? { next_offset: next } : {}), ...(this.finishedPartial ? { partial: true } : {}) };
+  }
+
+  /**
+   * `tasks.reports` and `tasks.report`. The entry of the area that stays on the PC and the reference to its task would
+   * be cut by the hub; they are here so the page is seen to drop them too.
+   */
+  async reports(id?: string): Promise<unknown> {
+    this.reachable();
+    if (!this.reportRoute) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    const entry = (r: FakeReport): Record<string, unknown> => ({ id: r.id, area: r.id.split('/')[0], kind: r.kind, title: r.title, date: r.date });
+    if (id === undefined) return { ...HEAD, kind: 'tasks.reports', items: fakeReports().map(entry) };
+    const report = fakeReports().find((r) => r.id === id);
+    if (!report) throw new HubRefused(404, 'not_found', `no such report: ${id}`);
+    return { ...HEAD, kind: 'tasks.report', report: entry(report), text: report.text, refs: report.refs };
   }
 
   async contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }> {

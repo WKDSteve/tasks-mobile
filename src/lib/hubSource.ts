@@ -180,6 +180,10 @@ export class HubSource implements DataSource {
     return this.read(`/api/tasks/finished?${query}`);
   }
 
+  reports(id?: string): Promise<unknown> {
+    return this.read(id === undefined ? '/api/tasks/reports' : `/api/tasks/report?id=${encodeURIComponent(id)}`);
+  }
+
   async write(clientOpId: string, op: Op): Promise<OpOutcome> {
     let response: Response;
     try {

@@ -11,10 +11,8 @@
   import TaskView from './views/TaskView.svelte';
   import Learn from './views/Learn.svelte';
   import PathList from './views/PathList.svelte';
-  import PathView from './views/PathView.svelte';
   import MeetingList from './views/MeetingList.svelte';
   import MeetingView from './views/MeetingView.svelte';
-  import ContactList from './views/ContactList.svelte';
 
   let { app, shared, storageMissing }: { app: App; shared: Shared | null; storageMissing: boolean } = $props();
 
@@ -82,7 +80,10 @@
         >{t('screen.load_failed')}</p
       >{/await}
   {:else if app.screen === 'path'}
-    <PathView {app} {t} />
+    <!-- A path is read live, like the contacts: loaded when first opened. -->
+    {#await import('./views/PathView.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'meetings'}
     <MeetingList {app} {t} />
   {:else if app.screen === 'meetingday'}
@@ -96,8 +97,15 @@
       >{/await}
   {:else if app.screen === 'meeting'}
     <MeetingView {app} {t} />
+  {:else if app.screen === 'reports'}
+    {#await import('./views/Reports.svelte') then view}<view.default {app} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'contacts'}
-    <ContactList {app} {t} />
+    <!-- The contacts need the hub (they are read live): loaded when first opened, not with the start. -->
+    {#await import('./views/ContactList.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'contact' || app.screen === 'contactform'}
     <!-- A contact and its form need the hub (they are read live): loaded when first opened, not with the start. -->
     {#await app.screen === 'contact' ? import('./views/ContactView.svelte') : import('./views/ContactForm.svelte') then view}<view.default {app} {t} />{:catch}<p

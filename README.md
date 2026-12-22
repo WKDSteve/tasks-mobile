@@ -50,6 +50,10 @@ What is there:
   meeting) its numbers are `tel:` links and its addresses `mailto:` links, with its notes and meetings. The form makes a
   new contact and changes one (never deletes): only where the data is released, only the fields of the form. A contact
   of a private or unclassified area is not there. No address and no number is put into a notice or a problem.
+- **Reports**: Today opens the reports and reference works of the shown areas, newest first, with a search and filters by
+  area and kind. The reader shows the text with its tables; an open task it names opens in the page, another report in
+  the reader, everything else is text. Shown only when the engine has the reports; read only while the PC can be
+  reached, and their files stay on the PC.
 - **Learn**: first the tile **My learning** with a period (Today, Week, Month, Quarter, Year; kept on this phone) and
   its figures from the series of the learning figures (points learned, XP, learning time, learning days, the streak),
   each against as many days of the period before in words with ▲/▼, and the next step of each running path, ticked on

@@ -50,6 +50,9 @@ function source(answers: ((op: QueueOp) => OpOutcome | Error)[]): DataSource & {
     finished: async () => {
       throw new Error('not read here');
     },
+    reports: async () => {
+      throw new Error('not read here');
+    },
     contacts: async () => {
       throw new Error('unused');
     },

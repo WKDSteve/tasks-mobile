@@ -80,6 +80,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       meeting: (id) => gate(() => fake.meeting(id)),
       contacts: () => gate(() => fake.contacts()),
       finished: (q) => gate(() => fake.finished(q)),
+      reports: (id) => gate(() => fake.reports(id)),
       contact: (id) => gate(() => fake.contact(id)),
       path: (id) => gate(() => fake.path(id)),
       learnNext: () => gate(() => fake.learnNext()),
@@ -933,6 +934,31 @@ describe('pairing', () => {
     await vi.waitFor(() => expect(device.logins).toBe(2));
     await vi.waitFor(() => expect(app.connection).toBe('live'));
     expect(app.screen).toBe('today');
+  });
+
+  it('opens a new session when the reports meet a forgotten one, and asks nothing without the hub', async () => {
+    const device = fakeDevice(true);
+    const dead = new Set<string | null>();
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { fake: false, device, source: sourceFor(fake, dead) }));
+    await app.start(null);
+    dead.add(String(device.logins).padStart(64, '0'));
+    await expect(app.reports()).rejects.toBeInstanceOf(Unpaired);
+    await vi.waitFor(() => expect(device.logins).toBe(2));
+    await vi.waitFor(() => expect(app.connection).toBe('live'));
+    await expect(app.reports('garden/ref/soils')).resolves.toMatchObject({ kind: 'tasks.report' });
+    fake.offline = true;
+    await app.refresh();
+    await expect(app.reports()).rejects.toBeInstanceOf(Unreachable);
+  });
+
+  it('goes back to the reports from a task opened there', async () => {
+    const app = new App(deps(new FakeSource()));
+    await app.start(null);
+    app.screen = 'reports';
+    await app.openTask(app.view!.tasks[0]!);
+    expect(app.screen).toBe('task');
+    expect(app.returnTo).toBe('reports');
   });
 
   it('says that the hub has too many logins when pairing gets 429, not that the code was refused', async () => {
