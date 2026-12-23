@@ -525,6 +525,8 @@ export class FakeSource implements DataSource, FakeControls {
   finishedRoute = true;
   /** Whether this fake hub gives a phone the reports; false: an older hub, which refuses them. */
   reportRoute = true;
+  /** Whether the reports fail with an error of the hub that is neither a refusal nor a missing report (a busy hub). */
+  reportFails = false;
   forgetSessionOnFinished = false;
   finishedPartial = false;
   busyOnFinished = 0;
@@ -1001,6 +1003,7 @@ export class FakeSource implements DataSource, FakeControls {
   async reports(id?: string): Promise<unknown> {
     this.reachable();
     if (!this.reportRoute) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    if (this.reportFails) throw new HubRefused(503, 'busy', 'the hub is busy');
     const entry = (r: FakeReport): Record<string, unknown> => ({ id: r.id, area: r.id.split('/')[0], kind: r.kind, title: r.title, date: r.date });
     if (id === undefined) return { ...HEAD, kind: 'tasks.reports', items: fakeReports().map(entry) };
     const report = fakeReports().find((r) => r.id === id);

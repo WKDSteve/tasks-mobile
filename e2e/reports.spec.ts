@@ -55,3 +55,35 @@ test('says when the hub gives the phone no reports', async ({ page }) => {
   await page.getByTestId('open-reports').click();
   await expect(page.getByTestId('reports-refused')).toBeVisible();
 });
+
+test('a read that fails when the phone reads again leaves what was read, and a refusal takes it away', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('open-reports').click();
+  const list = page.getByTestId('reports').locator('[data-report]');
+  await expect(list).toHaveCount(3);
+  await page.getByTestId('reports-search').fill('beds');
+  await list.first().click();
+  await expect(page.getByTestId('report-title')).toHaveText('The beds in autumn');
+
+  // The hub is busy when the connection comes back: the report that was read stays, and so does the list behind it.
+  await fakeHub(page, { reportFails: true, offline: true });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
+  await fakeHub(page, { offline: false });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await expect(page.getByTestId('reports-failed')).toHaveCount(0);
+  await expect(page.getByTestId('report-title')).toHaveText('The beds in autumn');
+  await page.getByTestId('reports-list').click();
+  await expect(list).toHaveCount(1);
+  await expect(page.getByTestId('reports-failed')).toHaveCount(0);
+
+  // What the hub no longer releases is not kept: a refusal replaces the list.
+  await fakeHub(page, { reportFails: false, reportRoute: false, offline: true });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
+  await fakeHub(page, { offline: false });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('reports-refused')).toBeVisible();
+  await expect(list).toHaveCount(0);
+});

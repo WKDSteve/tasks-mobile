@@ -44,6 +44,15 @@
     return error.code === 'not_for_devices' || error.status === 404 ? 'refused' : 'failed';
   }
 
+  /**
+   * A read that failed (a busy hub, an answer the page cannot read) leaves what was read before standing, as the
+   * comment below says; `refused` and `gone` replace it, or the phone would show what is no longer released.
+   * `same`: what stands is the answer to this very question (not the report that was open before).
+   */
+  function keepRead<T>(now: Read<T>, next: Read<T>, same: boolean): Read<T> {
+    return next.state === 'failed' && now.state === 'read' && same ? now : next;
+  }
+
   /** Ask the hub and hand the answer to `set`, unless the effect was run again meanwhile (the returned cleanup). */
   function read<T>(id: string | undefined, parse: (answer: unknown) => T | null, set: (r: Read<T>) => void): () => void {
     let current = true;
@@ -68,7 +77,7 @@
     const areas = shown;
     if (untrack(() => list.state) !== 'read') list = { state: live ? 'loading' : 'offline' };
     if (!live) return;
-    return read(undefined, (d) => reportList(d, areas), (r) => (list = r));
+    return read(undefined, (d) => reportList(d, areas), (r) => (list = keepRead(list, r, true)));
   });
 
   $effect(() => {
@@ -79,7 +88,7 @@
     const here = untrack(() => doc.state === 'read' && doc.value.report.id === id);
     if (!here) doc = { state: live ? 'loading' : 'offline' };
     if (!live) return;
-    return read(id, (d) => reportDetail(d, areas), (r) => (doc = r));
+    return read(id, (d) => reportDetail(d, areas), (r) => (doc = keepRead(doc, r, doc.state === 'read' && doc.value.report.id === id)));
   });
 
   const items = $derived(list.state === 'read' ? list.value.items : []);
