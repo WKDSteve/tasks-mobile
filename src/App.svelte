@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { App } from './lib/app.svelte';
   import { chooseLang, reason, translator } from './lib/i18n';
+  import { preloadViews } from './lib/preload';
   import type { Shared } from './lib/share';
   import StatusBar from './views/StatusBar.svelte';
   import Pair from './views/Pair.svelte';
@@ -15,6 +16,20 @@
   import MeetingView from './views/MeetingView.svelte';
 
   let { app, shared, storageMissing }: { app: App; shared: Shared | null; storageMissing: boolean } = $props();
+
+  // The views loaded on their own that have data on the phone: fetched once the page is at rest after the first live
+  // start, so the service worker has them and they open offline also when they were never opened online.
+  let preloaded = false;
+  $effect(() => {
+    if (app.connection !== 'live' || preloaded) return;
+    preloaded = true;
+    preloadViews([
+      () => import('./views/ContactList.svelte'),
+      () => import('./views/ContactView.svelte'),
+      () => import('./views/ContactForm.svelte'),
+      () => import('./views/PathView.svelte'),
+    ]);
+  });
 
   const lang = chooseLang(typeof navigator === 'undefined' ? [] : navigator.languages);
   const t = translator(lang);

@@ -58,3 +58,14 @@ test('a contact is made and changed through the form; a bad address is a problem
   const notice = page.getByTestId('notice');
   if ((await notice.count()) > 0) expect(await notice.innerText()).not.toMatch(/example|998877/);
 });
+
+test('the views with data on the phone are fetched after the start, without being opened', async ({ page }) => {
+  const fetched: string[] = [];
+  page.on('request', (request) => fetched.push(request.url()));
+  await open(page, '/', 'start');
+  // Never opened here: the service worker has them from this fetch, so they open offline later too.
+  for (const view of ['ContactList', 'ContactView', 'ContactForm', 'PathView']) {
+    await expect.poll(() => fetched.some((url) => url.includes(view)), { message: view }).toBe(true);
+  }
+});
+
