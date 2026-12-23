@@ -1,7 +1,7 @@
 // The state of the page and what the user can do. Everything outside the page (the hub, the phone's storage, the
 // clock, the ids) comes in through `AppDeps`, so the tests run it without a browser (MTST-03).
 
-import { assetName, checkAttachment, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
+import { assetName, checkAttachment, ownName, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
 import { checkDraft, emptyForm, formHolds, restoreDraft, type CaptureForm, type Draft, type DraftProblem, type KeptDraft } from './capture';
 import { ExportClassError, MAX_EXPORT_BYTES, phoneExport, ShapeError } from './parse';
 import { PUSH_KINDS, type PushAccess, type PushState } from './push';
@@ -691,9 +691,7 @@ export class App {
       const refs = await this.keepFiles([file]);
       const kept = refs?.[0];
       if (!kept) return false;
-      // A meeting takes many photos and notes, two of them in one minute too: the name carries a part of the key of
-      // its file, so a second one is not taken for the first sent again (`exact=1` would say `exists`).
-      const ref = { ...kept, name: kept.name.replace(/(\.[A-Za-z0-9]+)?$/, (ext) => `-${kept.key.replace(/[^A-Za-z0-9]/g, '').slice(-6)}${ext}`) };
+      const ref = { ...kept, name: ownName(kept.name, kept.key) };
       try {
         await this.queue.addMeetingFile(meeting.id, meeting.area, meeting.title, ref, this.clockNow());
       } catch {
@@ -886,7 +884,7 @@ export class App {
     }
     this.busy = true;
     try {
-      const name = assetName('photo', file.blob.type, this.deps.now(), 1);
+      const name = ownName(assetName('photo', file.blob.type, this.deps.now(), 1), this.deps.newId());
       const outcome = await this.source.upload(entry.id, file.blob, name, 'image');
       if (!outcome.ok && outcome.code !== 'exists') {
         this.notice = outcome.code === 'not_found' ? { key: 'lists.gone', tone: 'error' } : { key: 'error.refused', params: { message: outcome.message, code: outcome.code }, tone: 'error' };

@@ -2177,6 +2177,19 @@ describe('the page Lists on the fake hub', () => {
     await expect(fake.upload('_list-aha/geheim', new Blob(['x']), 'a.jpg', 'image')).rejects.toBeInstanceOf(HubRefused);
   });
 
+  it('sends two photos of one minute as two files: the second is not taken for the first sent again', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openLists();
+    await app.openList(app.lists!.find((l) => l.id === '_list-einkauf')!);
+    for (const text of ['one', 'second']) {
+      expect(await app.entryPhoto(app.listView!.entries[0]!, { blob: new Blob([text], { type: 'image/jpeg' }), kind: 'photo' })).toBe(true);
+    }
+    expect(fake.uploads.map((u) => u.size)).toEqual([3, 6]);
+    expect(new Set(fake.uploads.map((u) => u.name)).size).toBe(2);
+  });
+
   it('adds an entry, ticks it and gives it a photo; each is sent at once and read back, none waits in the queue', async () => {
     const fake = new FakeSource();
     const app = new App(deps(fake, { fileStore: memoryFileStore() }));

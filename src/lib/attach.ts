@@ -84,6 +84,14 @@ export function assetName(kind: AttachmentKind, type: string, at: Date, n: numbe
 }
 
 /**
+ * `name` with a part of the file's `key`: what takes many files (a meeting, an entry of a list) may get two of them in
+ * one minute, and without it the second would be taken for the first sent again (`exact=1` says `exists`).
+ */
+export function ownName(name: string, key: string): string {
+  return name.replace(/(\.[A-Za-z0-9]+)?$/, (ext) => `-${key.replace(/[^A-Za-z0-9]/g, '').slice(-6)}${ext}`);
+}
+
+/**
  * Where a photo or a voice note of a meeting lies in the meeting's folder: the folder of its kind (the hub uploads it
  * with `kind=image` or `kind=audio` and `exact=1`, so the name stays as the phone made it).
  */
