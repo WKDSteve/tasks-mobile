@@ -33,8 +33,14 @@ import { gzipSync } from 'node:zlib';
  * the writes to a list and their notices stay in the start (the views and their texts are lazy, `Lists.svelte`,
  * `listsTexts.ts`); provisional, a decision of the session orch-w16-tdesk for the hub's list feature, to be confirmed.
  * Measured before: 291,828 B raw, 88,399 B gzip; after: 291,947 B raw, 88,436 B gzip.
+ *
+ * Raised 2026-12-24 by 3.5 kB raw and 1.2 kB gzip for writing to a list without the PC: the queue checks, restores and
+ * sends an entry, a tick and a photo of an entry at the start already, tells a taken id and a list that is gone, keeps
+ * what does not read back, holds the limit of the waiting files, and reads the kept titles of the lists. The view, its
+ * writes, what is left of a refused write and their texts load later. Provisional (session orch-w16-tdesk), to be
+ * confirmed by Stefan. Measured before: 291,947 B raw, 88,436 B gzip; after: 296,223 B raw, 89,856 B gzip.
  */
-export const BUDGET = { rawBytes: 293_000, gzipBytes: 88_700 };
+export const BUDGET = { rawBytes: 296_500, gzipBytes: 89_900 };
 
 const START = new Set(['.html', '.js', '.css']);
 
