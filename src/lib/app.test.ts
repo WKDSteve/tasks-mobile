@@ -10,7 +10,7 @@ import { HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './s
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
 import { loginAt } from './device';
-import { meetingList } from './parse';
+import { listDetail, listList, meetingList } from './parse';
 
 const GOOD_CODE = 'b'.repeat(32);
 
@@ -2246,5 +2246,46 @@ describe('the page Lists on the fake hub', () => {
     await app.addEntry('Salz');
     expect(app.notice?.key).toBe('lists.gone');
     expect(app.screen).toBe('checklists');
+  });
+});
+
+describe('the lists: what the hub gives, and the answers that come late', () => {
+  it('reads the form the hub cuts: no class on a head, so a list without one is shown', () => {
+    const cut = { kind: 'tasks.checklists', items: [{ id: '_list-a', title: 'A', created: '2026-12-01', total: 1, open: 1, etag: 'l1' }] };
+    expect(listList(cut).lists.map((l) => l.id)).toEqual(['_list-a']);
+    const one = { kind: 'tasks.checklist', list: cut.items[0], items: [] };
+    expect(listDetail(one).list.id).toBe('_list-a');
+  });
+
+  it('the fake hub gives what the hub gives: the engine says the class, the hub does not pass it on', async () => {
+    const fake = new FakeSource();
+    const { lists } = await fake.lists();
+    expect(lists.map((l) => l.id)).toEqual(['_list-einkauf', '_list-ideen']);
+    for (const l of lists) expect(Object.keys(l)).not.toContain('class');
+  });
+
+  it('a late answer of a list left meanwhile does not replace the open one, and a write goes to the open one', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openLists();
+    const [einkauf, ideen] = [app.lists!.find((l) => l.id === '_list-einkauf')!, app.lists!.find((l) => l.id === '_list-ideen')!];
+    const real = fake.list.bind(fake);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    // The first list answers late; the second at once.
+    fake.list = async (id: string) => {
+      if (id === einkauf.id) await gate;
+      return real(id);
+    };
+    const slow = app.openList(einkauf);
+    await app.openLists();
+    await app.openList(ideen);
+    expect(app.listView?.list.id).toBe('_list-ideen');
+    release();
+    await slow;
+    expect(app.listView?.list.id).toBe('_list-ideen');
+    await app.addEntry('Neu');
+    expect(fake.writes.at(-1)?.op).toMatchObject({ op: 'entry_add', list: '_list-ideen' });
   });
 });

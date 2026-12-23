@@ -1036,16 +1036,32 @@ export class FakeSource implements DataSource, FakeControls {
     return contactList(doc, this.classes());
   }
 
-  /** The hub's rule for a phone: no class is `internal`, only the words `public` and `internal` are shown, anything else is not. */
+  /**
+   * What the engine gives of a list head: `class` always, `internal` where `list.md` has none, otherwise the value as
+   * written.
+   */
+  private engineHead(l: FakeList): Record<string, unknown> {
+    return { id: l.id, title: l.title, class: l.class === undefined ? 'internal' : l.class, created: '2026-12-01', total: l.entries.length, open: l.entries.filter((e) => !e.done).length, etag: `l${this.rev}` };
+  }
+
+  /** The hub's rule for a phone: only the words `public` and `internal` are released, anything else (or no key) is not. */
   private listReleased(list: FakeList | undefined): list is FakeList {
-    return list !== undefined && (list.class === undefined || list.class === 'public' || list.class === 'internal');
+    if (list === undefined) return false;
+    const head = this.engineHead(list);
+    return head['class'] === 'public' || head['class'] === 'internal';
+  }
+
+  /** The head as the hub cuts it for a phone: the class is not given on. */
+  private hubHead(l: FakeList): Record<string, unknown> {
+    const { class: _class, ...cut } = this.engineHead(l);
+    return cut;
   }
 
   async lists(): Promise<{ lists: ListBrief[] }> {
     this.reachable();
     const items = this.checklists
       .filter((l) => this.listReleased(l))
-      .map((l) => ({ id: l.id, title: l.title, created: '2026-12-01', total: l.entries.length, open: l.entries.filter((e) => !e.done).length, etag: `l${this.rev}` }));
+      .map((l) => this.hubHead(l));
     return listList({ ...HEAD, kind: 'tasks.checklists', items });
   }
 
@@ -1056,7 +1072,7 @@ export class FakeSource implements DataSource, FakeControls {
     return listDetail({
       ...HEAD,
       kind: 'tasks.checklist',
-      list: { id: l.id, title: l.title, created: '2026-12-01', total: l.entries.length, open: l.entries.filter((e) => !e.done).length, etag: `l${this.rev}` },
+      list: this.hubHead(l),
       state: 'all',
       total: l.entries.length,
       matching: l.entries.length,

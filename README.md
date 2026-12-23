@@ -50,8 +50,9 @@ What is there:
   meeting) its numbers are `tel:` links and its addresses `mailto:` links, with its notes and meetings. The form makes a
   new contact and changes one (never deletes): only where the data is released, only the fields of the form. A contact
   of a private or unclassified area is not there. No address and no number is put into a notice or a problem.
-- **Lists**: Today opens the lists (checklists) the PC gives the phone. The class of each list (`public`, `internal`, none
-  = `internal`) is the PC's to judge; a `private` list, or one whose class is no known word, is not there, and the PC
+- **Lists**: Today opens the lists (checklists) the PC gives the phone. The class of each list (`public`, `internal`, `private`;
+  the engine says `internal` for a list without one) is the PC's to judge; the hub gives the phone the lists of the first two
+  words only and does not pass the class on. A `private` list, or one whose class is no known word, is not there, and the PC
   answers for it as for a list that does not exist. A new line, a tick and a photo for an entry are sent at once
   (`entry_add` at `create`, `entry_set` at `change`, the photo as `kind=image`); they never wait in the queue, so they
   need the PC reachable. The phone never writes the class of a list.

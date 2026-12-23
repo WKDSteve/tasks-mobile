@@ -771,10 +771,13 @@ export class App {
   listsRefused = $state(false);
   /** The list opened with its entries; null: none. */
   listView = $state<ListDetail | null>(null);
+  /** The id of the list the page has open: an answer for another list (a slow one of a list left meanwhile) is dropped. */
+  private openedList: string | null = null;
 
   async openLists(): Promise<void> {
     this.screen = 'checklists';
     this.listView = null;
+    this.openedList = null;
     await this.readLists();
   }
 
@@ -794,14 +797,18 @@ export class App {
   async openList(brief: ListBrief): Promise<void> {
     this.screen = 'checklist';
     this.listView = null;
+    this.openedList = brief.id;
     await this.readList(brief.id);
   }
 
   private async readList(id: string): Promise<void> {
     if (!this.source || this.connection !== 'live') return;
     try {
-      this.listView = await this.source.list(id);
+      const read = await this.source.list(id);
+      // Only what still belongs to the open list: the answer of a list left meanwhile must not replace another one.
+      if (this.openedList === id) this.listView = read;
     } catch (error) {
+      if (this.openedList !== id) return;
       // A list that is gone, or that the phone may not see (the hub says the same for both), is simply not there.
       if (error instanceof HubRefused && error.status === 404) {
         this.listView = null;
