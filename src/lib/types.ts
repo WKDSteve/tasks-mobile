@@ -361,6 +361,39 @@ export interface ContactDetail {
   history: { id: string; title: string; present: boolean }[];
 }
 
+/**
+ * A list (checklist) as the phone shows it (the hub's cut, `tasks.checklists`): only lists of the class `public` or
+ * `internal` reach the phone (the hub decides; a list that says anything else is not shown, MOB-02).
+ */
+export interface ListBrief {
+  id: string;
+  title: string;
+  /** How many entries the list holds, and how many of them are open. */
+  total: number;
+  open: number;
+  etag: string | null;
+}
+
+/** An entry of a list: a short note, ticked or not. */
+export interface ListEntry {
+  id: string;
+  title: string;
+  text: string;
+  done: boolean;
+  tags: string[];
+  /** How deep it stands under other entries (0 at the top). */
+  depth: number;
+  /** The version the page read; a change of the entry names it (`if_match`). */
+  etag: string | null;
+}
+
+export interface ListDetail {
+  list: ListBrief;
+  entries: ListEntry[];
+  /** The page held more entries than shown. */
+  partial: boolean;
+}
+
 /** The fields of the contact form: what a phone writes (`device_op_fields` of the hub says the same). */
 export interface ContactFields {
   org?: string | null;
@@ -418,7 +451,10 @@ export type Op =
   | { op: 'meeting_capture'; id: string; entry: { kind: MediaCaptureKind; asset: string; at?: string } }
   | { op: 'meeting_attend'; id: string; name: string; present: boolean }
   | { op: 'contact_new'; area: string; name: string; fields?: ContactFields }
-  | { op: 'contact_set'; id: string; patch: ContactFields & { name?: string }; if_match?: string };
+  | { op: 'contact_set'; id: string; patch: ContactFields & { name?: string }; if_match?: string }
+  // An entry of a list: a new one, or ticked or opened again. The class of a list is never written by a phone.
+  | { op: 'entry_add'; list: string; title: string; body?: string }
+  | { op: 'entry_set'; id: string; done: boolean; if_match?: string };
 
 export type OpErrorCode =
   | 'invalid_argument'

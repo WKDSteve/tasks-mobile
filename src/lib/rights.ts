@@ -16,6 +16,7 @@ export function rightFor(op: Op): Right {
     case 'new':
     case 'answer':
     case 'contact_new':
+    case 'entry_add':
       return 'create';
     case 'set':
     case 'done':
@@ -23,6 +24,7 @@ export function rightFor(op: Op): Right {
     case 'meeting_capture':
     case 'meeting_attend':
     case 'contact_set':
+    case 'entry_set':
       return 'change';
   }
 }

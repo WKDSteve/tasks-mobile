@@ -6,13 +6,13 @@
 //
 // The names are neutral (APP-01): nothing here is a real area or a real task.
 
-import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
+import { areaClasses, codePlaces, contactDetail, contactList, isEntryId, listDetail, listList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
 import { hasBlock, needsResult } from './exercise';
 import { isRemindDay, isRemindTime, type RemindPatch } from './remind';
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, ContactFields, DataClass, DonePreview, ListBrief, ListDetail, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 interface FakeTask {
   id: string;
@@ -475,6 +475,23 @@ function slugOf(title: string): string {
   );
 }
 
+interface FakeList {
+  id: string;
+  title: string;
+  /** What `list.md` says: nothing, a known word or anything else (a hub reads anything but the known words as `private`). */
+  class?: unknown;
+  entries: { slug: string; title: string; text?: string; done?: string; version: number }[];
+}
+
+function initialLists(): FakeList[] {
+  return [
+    { id: '_list-einkauf', title: 'Einkauf', entries: [{ slug: 'milch', title: 'Milch', version: 1 }, { slug: 'brot', title: 'Brot', done: '2026-12-20', version: 1 }] },
+    { id: '_list-ideen', title: 'Ideen', class: 'public', entries: [{ slug: 'app', title: 'Eine kleine App', text: 'Nur eine Idee.', version: 1 }] },
+    { id: '_list-aha', title: 'Aha', class: 'private', entries: [{ slug: 'geheim', title: 'Nur fuer mich', version: 1 }] },
+    { id: '_list-kaputt', title: 'Kaputte Klasse', class: 'Internal ', entries: [{ slug: 'x', title: 'Auch nicht', version: 1 }] },
+  ];
+}
+
 export class FakeSource implements DataSource, FakeControls {
   readonly kind = 'fake' as const;
   offline = false;
@@ -550,6 +567,8 @@ export class FakeSource implements DataSource, FakeControls {
   pathNeedsResult = true;
   private gatherings = initialMeetings();
   private people = initialContacts();
+  /** The lists of this fake vault with the class each says in its `list.md` (not always a word the hub knows). */
+  private checklists = initialLists();
   private rev = 1;
   private seen = new Map<string, OpOutcome>();
 
@@ -1017,6 +1036,34 @@ export class FakeSource implements DataSource, FakeControls {
     return contactList(doc, this.classes());
   }
 
+  /** The hub's rule for a phone: no class is `internal`, only the words `public` and `internal` are shown, anything else is not. */
+  private listReleased(list: FakeList | undefined): list is FakeList {
+    return list !== undefined && (list.class === undefined || list.class === 'public' || list.class === 'internal');
+  }
+
+  async lists(): Promise<{ lists: ListBrief[] }> {
+    this.reachable();
+    const items = this.checklists
+      .filter((l) => this.listReleased(l))
+      .map((l) => ({ id: l.id, title: l.title, created: '2026-12-01', total: l.entries.length, open: l.entries.filter((e) => !e.done).length, etag: `l${this.rev}` }));
+    return listList({ ...HEAD, kind: 'tasks.checklists', items });
+  }
+
+  async list(id: string): Promise<ListDetail> {
+    this.reachable();
+    const l = this.checklists.find((x) => x.id === id);
+    if (!this.listReleased(l)) throw new HubRefused(404, 'not_found', 'no such list');
+    return listDetail({
+      ...HEAD,
+      kind: 'tasks.checklist',
+      list: { id: l.id, title: l.title, created: '2026-12-01', total: l.entries.length, open: l.entries.filter((e) => !e.done).length, etag: `l${this.rev}` },
+      state: 'all',
+      total: l.entries.length,
+      matching: l.entries.length,
+      items: l.entries.map((e) => ({ id: `${l.id}/${e.slug}`, slug: e.slug, title: e.title, created: '2026-12-01', tags: [], text: e.text ?? '', depth: 0, etag: `e${e.version}`, ...(e.done ? { done: e.done } : {}) })),
+    });
+  }
+
   async contact(id: string): Promise<ContactDetail> {
     this.reachable();
     const c = this.people.find((x) => x.id === id);
@@ -1181,6 +1228,24 @@ export class FakeSource implements DataSource, FakeControls {
   }
 
   private apply(op: Op): unknown {
+    if (op.op === 'entry_add' || op.op === 'entry_set') {
+      const listId = op.op === 'entry_add' ? op.list : op.id.split('/')[0];
+      const l = this.checklists.find((x) => x.id === listId);
+      // A list the phone may not see is not there for it, like the hub's answer.
+      if (!this.listReleased(l)) return this.result(false, null, { code: 'not_found', message: '' });
+      if (op.op === 'entry_add') {
+        const slug = `n${l.entries.length + 1}-${op.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)}`;
+        l.entries.unshift({ slug, title: op.title, text: op.body, version: 1 });
+        return this.result(true, `${l.id}/${slug}`);
+      }
+      const e = l.entries.find((x) => `${l.id}/${x.slug}` === op.id);
+      if (!e) return this.result(false, null, { code: 'not_found', message: 'no such entry' });
+      if (op.if_match !== undefined && op.if_match !== `e${e.version}`) return this.result(false, op.id, { code: 'conflict', message: 'the entry changed' });
+      if (op.done) e.done = '2026-12-23';
+      else delete e.done;
+      e.version += 1;
+      return this.result(true, op.id);
+    }
     if (op.op === 'meeting_capture') {
       const m = this.gatherings.find((x) => x.id === op.id);
       if (!m) return this.result(false, null, { code: 'not_found', message: 'no such meeting' });
@@ -1323,6 +1388,16 @@ export class FakeSource implements DataSource, FakeControls {
     if (this.refuseNextUpload) {
       this.refuseNextUpload = false;
       throw new HubRefused(409, 'vault_changed', 'another vault was chosen while the file was on its way: nothing was attached');
+    }
+    // An entry of a list: a photo only, and only of a list the phone may see (the hub's `DeviceTarget::Entry`).
+    if (isEntryId(id)) {
+      const l = this.checklists.find((x) => id.startsWith(`${x.id}/`));
+      const e = l?.entries.find((x) => `${l.id}/${x.slug}` === id);
+      if (!this.listReleased(l) || !e || kind !== 'image') throw new HubRefused(404, 'not_found', 'no such task');
+      if (this.uploads.some((u) => u.id === id && u.name === name)) return opOutcome(this.result(false, id, { code: 'exists', message: 'attach: the task has an asset of this name already' }));
+      this.uploads.push({ id, name, type: file.type, size: file.size, kind });
+      e.version += 1;
+      return opOutcome(this.result(true, id));
     }
     // Like the hub: a phone attaches to a meeting only an image or an audio file (tasks-desktop, upload.rs).
     const meeting = this.gatherings.find((x) => x.id === id);

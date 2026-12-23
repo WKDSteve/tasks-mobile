@@ -2,11 +2,11 @@
 // the kit's `HubClient`; this file maps the routes and turns every failure into one of the errors of `source.ts`.
 
 import { HubClient } from 'appkit-ui/client';
-import { areaClasses, codePlaces, contactDetail, contactList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, OP_ERROR_CODES, opOutcome, pathDetail, pathList, pathMapData, taskDetail, testingRun, testingSheets, vaultView } from './parse';
+import { areaClasses, codePlaces, contactDetail, contactList, listDetail, listList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, OP_ERROR_CODES, opOutcome, pathDetail, pathList, pathMapData, taskDetail, testingRun, testingSheets, vaultView } from './parse';
 import { pushKey, type PushSubscriptionBody } from './push';
 import type { Right } from './rights';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DataClass, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpErrorCode, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DataClass, ListBrief, ListDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpErrorCode, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 /** How long a read may take before the page calls the hub unreachable (MSEC-08). */
 export const READ_TIMEOUT_MS = 15_000;
@@ -20,6 +20,8 @@ export const NEXT_ASKED = 10;
 export const CONTACT_PAGE_SIZE = 100;
 /** The pages of contacts read at most (as the list of the desktop page, `CONTACT_PAGES`); `partial` says if more is left. */
 export const CONTACT_PAGES = 10;
+/** The entries of one list asked of the hub (it sends one page; `partial` says if more is left). */
+export const LIST_ENTRIES_ASKED = 200;
 
 function idParam(id: string): string {
   return encodeURIComponent(id).replace(/%2F/gi, '/');
@@ -159,6 +161,14 @@ export class HubSource implements DataSource {
   async contact(id: string): Promise<ContactDetail> {
     if (this.classes.size === 0) this.classes = areaClasses(await this.read('/api/tasks/areas'));
     return contactDetail(await this.read(`/api/tasks/contact?id=${idParam(id)}`), this.classes);
+  }
+
+  async lists(): Promise<{ lists: ListBrief[] }> {
+    return listList(await this.read('/api/tasks/checklists'));
+  }
+
+  async list(id: string): Promise<ListDetail> {
+    return listDetail(await this.read(`/api/tasks/checklist?id=${idParam(id)}&state=all&limit=${LIST_ENTRIES_ASKED}`));
   }
 
   async path(id: string): Promise<PathDetail> {

@@ -40,6 +40,10 @@
         return t('queue.op.contact_new', { label });
       case 'contact_set':
         return t('queue.op.contact_set', { label });
+      // A write to a list is never queued (it is sent at once, `lists.ts`); the case stays for the exhaustive switch.
+      case 'entry_add':
+      case 'entry_set':
+        return label;
       case 'meeting_attend':
         return t(item.op.present ? 'queue.op.attend' : 'queue.op.absent', { label, name: markHidden(item.op.name) });
     }

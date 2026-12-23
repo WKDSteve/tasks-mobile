@@ -4,7 +4,7 @@
 
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
-import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
+import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, ListBrief, ListDetail, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
 
 /** The hub could not be reached at all (no tunnel, no network): the page is offline, the write waits. */
 export class Unreachable extends Error {
@@ -88,6 +88,10 @@ export interface DataSource {
   contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }>;
   /** One contact with its notes. */
   contact(id: string): Promise<ContactDetail>;
+  /** The lists of a class the phone may see (the hub cuts by the class of each list, `HubRefused` from a hub that gives none). */
+  lists(): Promise<{ lists: ListBrief[] }>;
+  /** One list with its entries; a list the phone may not see is "not found", the same as one that is not there. */
+  list(id: string): Promise<ListDetail>;
   /**
    * A page of the finished tasks (`/api/tasks/finished?<query>`), unchecked: the task calendar, which alone reads it,
    * checks it (`HubRefused` from a hub that does not give it to this phone).

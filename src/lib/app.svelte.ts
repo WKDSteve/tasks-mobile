@@ -18,7 +18,7 @@ import { oneLine, RESULT_MAX } from './exercise';
 import { pointReason, pointResult } from './typed.svelte';
 import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
-import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, PathBrief, PathDetail, PathMapData, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
+import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, ListBrief, ListDetail, ListEntry, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, PathBrief, PathDetail, PathMapData, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
 import type { TextKey } from './i18n';
 import type { Shared } from './share';
 
@@ -30,7 +30,7 @@ const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 
-export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'taskcalendar' | 'reports';
+export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -759,6 +759,141 @@ export class App {
         this.contacts = null;
         this.contactsRefused = true;
       } else this.failed(error);
+    }
+  }
+
+  /**
+   * The lists the hub gives this phone (the class of each list is the hub's to judge, MOB-02), as last read; null: not
+   * read, or the hub gives none (`listsRefused`). Lists are read and written while the PC can be reached: nothing of them
+   * waits in the queue (a write is sent at once and said when it was not).
+   */
+  lists = $state<ListBrief[] | null>(null);
+  listsRefused = $state(false);
+  /** The list opened with its entries; null: none. */
+  listView = $state<ListDetail | null>(null);
+
+  async openLists(): Promise<void> {
+    this.screen = 'checklists';
+    this.listView = null;
+    await this.readLists();
+  }
+
+  private async readLists(): Promise<void> {
+    if (!this.source || this.connection !== 'live') return;
+    try {
+      this.lists = (await this.source.lists()).lists;
+      this.listsRefused = false;
+    } catch (error) {
+      if (error instanceof HubRefused && (error.code === 'not_for_devices' || error.status === 404)) {
+        this.lists = null;
+        this.listsRefused = true;
+      } else this.failed(error);
+    }
+  }
+
+  async openList(brief: ListBrief): Promise<void> {
+    this.screen = 'checklist';
+    this.listView = null;
+    await this.readList(brief.id);
+  }
+
+  private async readList(id: string): Promise<void> {
+    if (!this.source || this.connection !== 'live') return;
+    try {
+      this.listView = await this.source.list(id);
+    } catch (error) {
+      // A list that is gone, or that the phone may not see (the hub says the same for both), is simply not there.
+      if (error instanceof HubRefused && error.status === 404) {
+        this.listView = null;
+        this.notice = { key: 'lists.gone', tone: 'error' };
+        await this.openLists();
+      } else this.failed(error);
+    }
+  }
+
+  /** One write to the opened list, sent at once; true when the hub took it. The list is read again after it either way. */
+  private async writeList(op: Op): Promise<boolean> {
+    const list = this.listView?.list;
+    if (!this.source || !list) return false;
+    if (this.fromFile) {
+      this.notice = { key: 'file.read_only', tone: 'info' };
+      return false;
+    }
+    if (!allows(this.rights, op)) {
+      this.notice = { key: 'task.not_allowed', tone: 'error' };
+      return false;
+    }
+    if (this.connection !== 'live') {
+      this.notice = { key: 'lists.needs_pc', tone: 'error' };
+      return false;
+    }
+    this.busy = true;
+    try {
+      const outcome = await this.source.write(this.deps.newId(), op);
+      if (!outcome.ok) {
+        this.notice = outcome.code === 'conflict' ? { key: 'lists.changed', tone: 'error' } : outcome.code === 'not_found' ? { key: 'lists.gone', tone: 'error' } : { key: 'error.refused', params: { message: outcome.message, code: outcome.code }, tone: 'error' };
+      }
+      await this.readList(list.id);
+      return outcome.ok;
+    } catch (error) {
+      // The answer was lost: the write may have happened. It is not sent again by itself; the list shows what is there.
+      if (error instanceof AnswerLost) {
+        this.notice = { key: 'lists.unsure', tone: 'error' };
+        await this.readList(list.id);
+      } else this.failed(error);
+      return false;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** A new entry of the opened list: its title, one line. */
+  async addEntry(title: string): Promise<boolean> {
+    const list = this.listView?.list;
+    const line = title.replace(/\s+/g, ' ').trim();
+    if (!list || line === '' || line.length > 400) return false;
+    return this.writeList({ op: 'entry_add', list: list.id, title: line });
+  }
+
+  /** An entry ticked, or opened again; it names the version the page read. */
+  async tickEntry(entry: ListEntry, done: boolean): Promise<boolean> {
+    return this.writeList({ op: 'entry_set', id: entry.id, done, ...(entry.etag !== null ? { if_match: entry.etag } : {}) });
+  }
+
+  /** A photo for an entry of the opened list (`change`: it changes the entry); sent at once, `kind=image`. */
+  async entryPhoto(entry: ListEntry, file: NewAttachment): Promise<boolean> {
+    const list = this.listView?.list;
+    if (!this.source || !list) return false;
+    if (this.fromFile) {
+      this.notice = { key: 'file.read_only', tone: 'info' };
+      return false;
+    }
+    if (!this.may('change')) {
+      this.notice = { key: 'task.not_allowed', tone: 'error' };
+      return false;
+    }
+    if (file.kind !== 'photo' || this.checkFile(file, 0) !== null) return false;
+    if (this.connection !== 'live') {
+      this.notice = { key: 'lists.needs_pc', tone: 'error' };
+      return false;
+    }
+    this.busy = true;
+    try {
+      const name = assetName('photo', file.blob.type, this.deps.now(), 1);
+      const outcome = await this.source.upload(entry.id, file.blob, name, 'image');
+      if (!outcome.ok && outcome.code !== 'exists') {
+        this.notice = outcome.code === 'not_found' ? { key: 'lists.gone', tone: 'error' } : { key: 'error.refused', params: { message: outcome.message, code: outcome.code }, tone: 'error' };
+      }
+      await this.readList(list.id);
+      return outcome.ok || outcome.code === 'exists';
+    } catch (error) {
+      if (error instanceof AnswerLost) {
+        this.notice = { key: 'lists.unsure', tone: 'error' };
+        await this.readList(list.id);
+      } else this.failed(error);
+      return false;
+    } finally {
+      this.busy = false;
     }
   }
 

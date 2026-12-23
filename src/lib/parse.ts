@@ -12,6 +12,9 @@ import type {
   OpErrorCode,
   OpOutcome,
   ContactBrief,
+  ListBrief,
+  ListDetail,
+  ListEntry,
   ContactDetail,
   MeetingBrief,
   MeetingDetail,
@@ -1035,3 +1038,85 @@ export function learnSeries(doc: unknown): LearnSeries {
     });
   return { first: day(doc['first']), streak, days, partial: doc['partial'] === true };
 }
+
+// ── lists (checklists) ───────────────────────────────────────────────────────────────────────────────
+
+/** The most lists and entries taken from one answer (the hub sends one page). */
+export const MAX_LISTS = 200;
+export const MAX_ENTRIES = 500;
+
+const LIST_ID = /^_list-[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** A list id as the engine makes them: `_list-` and a slug. */
+export function isListId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 130 && LIST_ID.test(value);
+}
+
+/** An entry id: the id of its list, a slash and its slug. */
+export function isEntryId(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 260) return false;
+  const [list, slug, ...rest] = value.split('/');
+  return rest.length === 0 && isListId(list) && slug !== undefined && /^[A-Za-z0-9._-]{1,128}$/.test(slug) && !slug.startsWith('.');
+}
+
+/**
+ * Whether the class a list names lets the phone show it: none, `public` or `internal` (the hub sends none, MOB-02). A
+ * list that names anything else is not shown, whoever sent it (fail closed).
+ */
+function listShown(value: Obj): boolean {
+  const c = value['class'];
+  return c === undefined || c === 'public' || c === 'internal';
+}
+
+function listCount(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1_000_000 ? value : 0;
+}
+
+/** A list of the list of lists; null when it is none or not for this phone. */
+export function listBrief(value: unknown): ListBrief | null {
+  if (!isObj(value) || !isListId(value['id']) || !listShown(value)) return null;
+  const title = str(value['title']);
+  if (title === null) return null;
+  return { id: value['id'], title, total: listCount(value['total']), open: listCount(value['open']), etag: str(value['etag'], 200) };
+}
+
+/** `tasks.checklists` as the hub cut it, by title. */
+export function listList(doc: unknown): { lists: ListBrief[] } {
+  if (!isObj(doc) || doc['kind'] !== 'tasks.checklists' || !Array.isArray(doc['items'])) throw new ShapeError('lists');
+  const lists = doc['items']
+    .slice(0, MAX_LISTS)
+    .map(listBrief)
+    .filter((l): l is ListBrief => l !== null)
+    .sort((a, b) => a.title.localeCompare(b.title));
+  return { lists };
+}
+
+function listEntry(value: unknown, list: string): ListEntry | null {
+  if (!isObj(value) || !isEntryId(value['id']) || !value['id'].startsWith(`${list}/`)) return null;
+  const title = str(value['title']);
+  if (title === null) return null;
+  const tags = Array.isArray(value['tags']) ? value['tags'].map((t) => str(t, 40)).filter((t): t is string => t !== null).slice(0, 20) : [];
+  return {
+    id: value['id'],
+    title,
+    text: str(value['text'], MAX_BODY) ?? '',
+    done: typeof value['done'] === 'string' && value['done'] !== '',
+    tags,
+    depth: Math.min(listCount(value['depth']), 5),
+    etag: str(value['etag'], 200),
+  };
+}
+
+/** `tasks.checklist` as the hub cut it; a list that is not for this phone is refused, and so is an entry of another list. */
+export function listDetail(doc: unknown): ListDetail {
+  if (!isObj(doc) || doc['kind'] !== 'tasks.checklist' || !Array.isArray(doc['items'])) throw new ShapeError('list');
+  const list = listBrief(doc['list']);
+  if (list === null) throw new ShapeError('list not for this phone');
+  const entries = doc['items']
+    .slice(0, MAX_ENTRIES)
+    .map((e) => listEntry(e, list.id))
+    .filter((e): e is ListEntry => e !== null);
+  const total = listCount(doc['matching']) || entries.length;
+  return { list, entries, partial: doc['next_offset'] !== undefined && doc['next_offset'] !== null || total > entries.length };
+}
+

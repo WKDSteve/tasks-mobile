@@ -82,6 +82,8 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       finished: (q) => gate(() => fake.finished(q)),
       reports: (id) => gate(() => fake.reports(id)),
       contact: (id) => gate(() => fake.contact(id)),
+      lists: () => gate(() => fake.lists()),
+      list: (id) => gate(() => fake.list(id)),
       path: (id) => gate(() => fake.path(id)),
       learnNext: () => gate(() => fake.learnNext()),
       learnHistory: (since, until) => gate(() => fake.learnHistory(since, until)),
@@ -2146,5 +2148,103 @@ describe('the reminder of a task', () => {
     await app.setRemind(brief, { remind: null });
     expect(app.notice).toMatchObject({ key: 'task.conflict' });
     expect((await fake.task(brief.id)).task.remind).toBe('2099-06-01');
+  });
+});
+
+describe('the page Lists on the fake hub', () => {
+  it('shows only the lists the hub releases: a private one and one with a broken class are not there', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openLists();
+    expect(app.screen).toBe('checklists');
+    expect(app.lists?.map((l) => l.id)).toEqual(['_list-einkauf', '_list-ideen']);
+    expect(JSON.stringify(app.lists)).not.toMatch(/Aha|Kaputte/);
+  });
+
+  it('a private list answers like one that is not there, for the entries, a write and a photo', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { fileStore: memoryFileStore() }));
+    await app.start(null);
+    await app.openLists();
+    await expect(fake.list('_list-aha')).rejects.toBeInstanceOf(HubRefused);
+    await expect(fake.list('_list-kaputt')).rejects.toBeInstanceOf(HubRefused);
+    await expect(fake.list('_list-gibt-es-nicht')).rejects.toMatchObject({ status: 404 });
+    const out = await fake.write('c1', { op: 'entry_add', list: '_list-aha', title: 'sneak' });
+    expect(out).toMatchObject({ ok: false, code: 'not_found' });
+    const set = await fake.write('c2', { op: 'entry_set', id: '_list-aha/geheim', done: true });
+    expect(set).toMatchObject({ ok: false, code: 'not_found' });
+    await expect(fake.upload('_list-aha/geheim', new Blob(['x']), 'a.jpg', 'image')).rejects.toBeInstanceOf(HubRefused);
+  });
+
+  it('adds an entry, ticks it and gives it a photo; each is sent at once and read back, none waits in the queue', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { fileStore: memoryFileStore() }));
+    await app.start(null);
+    await app.openLists();
+    await app.openList(app.lists!.find((l) => l.id === '_list-einkauf')!);
+    expect(app.listView?.entries.map((e) => e.title)).toEqual(['Milch', 'Brot']);
+    expect(await app.addEntry('  Eier \n  ')).toBe(true);
+    expect(app.listView?.entries[0]?.title).toBe('Eier');
+    const eier = app.listView!.entries[0]!;
+    expect(await app.tickEntry(eier, true)).toBe(true);
+    expect(app.listView?.entries[0]?.done).toBe(true);
+    const ticked = app.listView!.entries[0]!;
+    expect(fake.writes.map((w) => w.op.op)).toEqual(['entry_add', 'entry_set']);
+    expect(fake.writes[1]!.op).toMatchObject({ op: 'entry_set', id: ticked.id, done: true, if_match: eier.etag });
+    expect(app.pending).toHaveLength(0);
+    const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
+    expect(await app.entryPhoto(ticked, { blob: photo, kind: 'photo' })).toBe(true);
+    expect(fake.uploads.at(-1)).toMatchObject({ id: ticked.id, kind: 'image' });
+    expect(app.pending).toHaveLength(0);
+  });
+
+  it('a phone never sends the class of a list, and an empty line is no entry', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openLists();
+    await app.openList(app.lists![0]!);
+    expect(await app.addEntry('   ')).toBe(false);
+    expect(await app.addEntry('x'.repeat(401))).toBe(false);
+    expect(fake.writes).toHaveLength(0);
+    await app.addEntry('Salz');
+    for (const w of fake.writes) expect(Object.keys(w.op).sort()).not.toContain('class');
+    expect(Object.keys(fake.writes[0]!.op).sort()).toEqual(['list', 'op', 'title']);
+  });
+
+  it('a phone below `create` or `change` writes nothing to a list', async () => {
+    const fake = new FakeSource();
+    fake.deviceLevel = 'read';
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openLists();
+    await app.openList(app.lists![0]!);
+    expect(await app.addEntry('Salz')).toBe(false);
+    expect(app.notice?.key).toBe('task.not_allowed');
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it('a hub that gives the phone no lists says so and shows none', async () => {
+    const fake = new FakeSource();
+    fake.lists = () => Promise.reject(new HubRefused(403, 'not_for_devices', 'not released'));
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openLists();
+    expect(app.listsRefused).toBe(true);
+    expect(app.lists).toBeNull();
+  });
+
+  it('a list that went private meanwhile is dropped from the view, with a word', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    await app.openLists();
+    const einkauf = app.lists!.find((l) => l.id === '_list-einkauf')!;
+    await app.openList(einkauf);
+    fake.list = () => Promise.reject(new HubRefused(404, 'not_found', 'no such list'));
+    await app.addEntry('Salz');
+    expect(app.notice?.key).toBe('lists.gone');
+    expect(app.screen).toBe('checklists');
   });
 });

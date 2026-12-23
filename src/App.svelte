@@ -99,6 +99,11 @@
     {#await import('./views/PathView.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
         >{t('screen.load_failed')}</p
       >{/await}
+  {:else if app.screen === 'checklists' || app.screen === 'checklist'}
+    <!-- The lists are read live, like the contacts: loaded when first opened, not with the start. -->
+    {#await import('./views/Lists.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'meetings'}
     <MeetingList {app} {t} />
   {:else if app.screen === 'meetingday'}

@@ -59,6 +59,12 @@ function source(answers: ((op: QueueOp) => OpOutcome | Error)[]): DataSource & {
     contact: async () => {
       throw new Error('unused');
     },
+    lists: async () => {
+      throw new Error('unused');
+    },
+    list: async () => {
+      throw new Error('unused');
+    },
     meeting: async () => {
       throw new Error('unused');
     },

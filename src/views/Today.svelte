@@ -109,6 +109,7 @@
 
 <MeetingList {app} {t} limit={3} />
 <p><button data-testid="open-contacts" onclick={() => void app.openContacts()}>{t('contacts.open')}</button></p>
+<p><button data-testid="open-lists" onclick={() => void app.openLists()}>{t('lists.open')}</button></p>
 {#if app.capabilities?.includes('reports')}
   <p><button data-testid="open-reports" onclick={() => (app.screen = 'reports')}>{t('reports.open')}</button></p>
 {/if}

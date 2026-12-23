@@ -46,6 +46,9 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   `/api/tasks/contacts`, `/api/tasks/contact` (the contacts, cut by the class of their area; the addresses, numbers and
   notes only where the hub released them; written with `contact_new` at `create` and `contact_set` at `change`, in a
   released area only, and never deleted);
+  `/api/tasks/checklists`, `/api/tasks/checklist` (the lists whose class the PC releases, the entries of one; written
+  with `entry_add` at `create` and `entry_set` at `change`, a photo as an `image` upload to the entry; a list of another
+  class answers `not_found`);
   `/api/tasks/finished` (the task calendar: the finished tasks of the period, `since`, `until` and `window` as the PC
   asks them, 100 a page over `next_offset`, at most 10 pages; the page keeps only tasks of the areas of the snapshot.
   Released for devices since tasks-desktop@52aa2b1: the hub gives only the finished tasks of released areas, field by
