@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App, pairingCodeOf, type AppDeps, type DeviceAccess, type DeviceLogin } from './app.svelte';
 import { FakeSource } from './fakeSource';
 import { pointResult } from './typed.svelte';
-import { memoryFileStore } from './attach';
+import { MAX_WAITING_BYTES, memoryFileStore } from './attach';
 import { restoreDraft, type KeptDraft } from './capture';
 import { memoryStore } from './storage';
 import type { KeptView } from './storage';
@@ -10,6 +10,8 @@ import { HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './s
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
 import { loginAt } from './device';
+import { addEntry, entryPhoto, pendingTick, tickEntry, waitingFor } from './listWrites';
+import { GONE } from './queue';
 import { listDetail, listList, meetingList } from './parse';
 
 const GOOD_CODE = 'b'.repeat(32);
@@ -2184,7 +2186,7 @@ describe('the page Lists on the fake hub', () => {
     await app.openLists();
     await app.openList(app.lists!.find((l) => l.id === '_list-einkauf')!);
     for (const text of ['one', 'second']) {
-      expect(await app.entryPhoto(app.listView!.entries[0]!, { blob: new Blob([text], { type: 'image/jpeg' }), kind: 'photo' })).toBe(true);
+      expect(await entryPhoto(app, app.listView!.entries[0]!, { blob: new Blob([text], { type: 'image/jpeg' }), kind: 'photo' })).toBe(true);
     }
     expect(fake.uploads.map((u) => u.size)).toEqual([3, 6]);
     expect(new Set(fake.uploads.map((u) => u.name)).size).toBe(2);
@@ -2197,17 +2199,17 @@ describe('the page Lists on the fake hub', () => {
     await app.openLists();
     await app.openList(app.lists!.find((l) => l.id === '_list-einkauf')!);
     expect(app.listView?.entries.map((e) => e.title)).toEqual(['Milch', 'Brot']);
-    expect(await app.addEntry('  Eier \n  ')).toBe(true);
+    expect(await addEntry(app, '  Eier \n  ')).toBe(true);
     expect(app.listView?.entries[0]?.title).toBe('Eier');
     const eier = app.listView!.entries[0]!;
-    expect(await app.tickEntry(eier, true)).toBe(true);
+    expect(await tickEntry(app, eier, true)).toBe(true);
     expect(app.listView?.entries[0]?.done).toBe(true);
     const ticked = app.listView!.entries[0]!;
     expect(fake.writes.map((w) => w.op.op)).toEqual(['entry_add', 'entry_set']);
     expect(fake.writes[1]!.op).toMatchObject({ op: 'entry_set', id: ticked.id, done: true, if_match: eier.etag });
     expect(app.pending).toHaveLength(0);
     const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
-    expect(await app.entryPhoto(ticked, { blob: photo, kind: 'photo' })).toBe(true);
+    expect(await entryPhoto(app, ticked, { blob: photo, kind: 'photo' })).toBe(true);
     expect(fake.uploads.at(-1)).toMatchObject({ id: ticked.id, kind: 'image' });
     expect(app.pending).toHaveLength(0);
   });
@@ -2218,10 +2220,10 @@ describe('the page Lists on the fake hub', () => {
     await app.start(null);
     await app.openLists();
     await app.openList(app.lists![0]!);
-    expect(await app.addEntry('   ')).toBe(false);
-    expect(await app.addEntry('x'.repeat(401))).toBe(false);
+    expect(await addEntry(app, '   ')).toBe(false);
+    expect(await addEntry(app, 'x'.repeat(401))).toBe(false);
     expect(fake.writes).toHaveLength(0);
-    await app.addEntry('Salz');
+    await addEntry(app, 'Salz');
     for (const w of fake.writes) expect(Object.keys(w.op).sort()).not.toContain('class');
     expect(Object.keys(fake.writes[0]!.op).sort()).toEqual(['list', 'op', 'title']);
   });
@@ -2233,7 +2235,7 @@ describe('the page Lists on the fake hub', () => {
     await app.start(null);
     await app.openLists();
     await app.openList(app.lists![0]!);
-    expect(await app.addEntry('Salz')).toBe(false);
+    expect(await addEntry(app, 'Salz')).toBe(false);
     expect(app.notice?.key).toBe('task.not_allowed');
     expect(fake.writes).toHaveLength(0);
   });
@@ -2256,7 +2258,7 @@ describe('the page Lists on the fake hub', () => {
     const einkauf = app.lists!.find((l) => l.id === '_list-einkauf')!;
     await app.openList(einkauf);
     fake.list = () => Promise.reject(new HubRefused(404, 'not_found', 'no such list'));
-    await app.addEntry('Salz');
+    await addEntry(app, 'Salz');
     expect(app.notice?.key).toBe('lists.gone');
     expect(app.screen).toBe('checklists');
   });
@@ -2298,7 +2300,115 @@ describe('the lists: what the hub gives, and the answers that come late', () => 
     release();
     await slow;
     expect(app.listView?.list.id).toBe('_list-ideen');
-    await app.addEntry('Neu');
+    await addEntry(app, 'Neu');
     expect(fake.writes.at(-1)?.op).toMatchObject({ op: 'entry_add', list: '_list-ideen' });
+  });
+});
+
+describe('the lists without the PC: what is written waits', () => {
+  const jpeg = (size = 4) => ({ blob: new Blob(['x'.repeat(size)], { type: 'image/jpeg' }), kind: 'photo' as const });
+  async function opened(over: Partial<AppDeps> = {}) {
+    const fake = new FakeSource();
+    const d = deps(fake, { fileStore: memoryFileStore(), ...over });
+    const app = new App(d);
+    await app.start(null);
+    await app.openLists();
+    await app.openList(app.lists!.find((l) => l.id === '_list-einkauf')!);
+    return { fake, app, d };
+  }
+
+  it('an entry, a tick and a photo wait over a restart and go out when the PC is back', async () => {
+    const { fake, app, d } = await opened();
+    const milch = app.listView!.entries[0]!;
+    fake.offline = true;
+    await app.refresh();
+    expect(await addEntry(app, 'Eier')).toBe(true);
+    expect(await tickEntry(app, milch, true)).toBe(true);
+    expect(await entryPhoto(app, app.listView!.entries[1]!, jpeg())).toBe(true);
+    expect(waitingFor(app, '_list-einkauf').map((i) => i.state)).toEqual(['waiting', 'waiting', 'waiting']);
+    expect(pendingTick(app, milch)).toBe(true);
+    expect(fake.writes).toHaveLength(0);
+
+    const again = new App(d);
+    await again.start(null);
+    expect(again.pending).toHaveLength(3);
+    fake.offline = false;
+    await again.refresh();
+    expect(again.pending).toEqual([]);
+    expect(fake.writes.map((w) => w.op.op)).toEqual(['entry_add', 'entry_set']);
+    expect(fake.uploads.map((u) => u.kind)).toEqual(['image']);
+    const now = await fake.list('_list-einkauf');
+    expect(now.entries.map((e) => [e.title, e.done])).toEqual([['Eier', false], ['Milch', true], ['Brot', true]]);
+  });
+
+  it('the open list is read again when the PC is back', async () => {
+    const { fake, app } = await opened();
+    fake.offline = true;
+    await app.refresh();
+    await addEntry(app, 'Eier');
+    fake.offline = false;
+    await app.refresh();
+    expect(app.listView?.entries[0]?.title).toBe('Eier');
+  });
+
+  it('a tick taken back before it was sent leaves nothing to send; changed twice, only the last goes', async () => {
+    const { fake, app } = await opened();
+    const milch = app.listView!.entries[0]!;
+    fake.offline = true;
+    await app.refresh();
+    await tickEntry(app, milch, true);
+    await tickEntry(app, milch, false);
+    expect(app.pending).toEqual([]);
+    await tickEntry(app, milch, true);
+    await tickEntry(app, milch, false);
+    await tickEntry(app, milch, true);
+    expect(app.pending).toHaveLength(1);
+    fake.offline = false;
+    await app.refresh();
+    expect(fake.writes).toHaveLength(1);
+    expect(app.pending).toEqual([]);
+  });
+
+  it('a list that went private meanwhile keeps the words in the queue, and no notice names them', async () => {
+    const { fake, app } = await opened();
+    fake.offline = true;
+    await app.refresh();
+    await addEntry(app, 'Geschenk');
+    fake.offline = false;
+    fake.write = async () => ({ ok: false, code: 'not_found', message: '', retryable: false });
+    await app.refresh();
+    expect(app.pending[0]).toMatchObject({ state: 'conflict', current: GONE, op: { title: 'Geschenk' } });
+    expect(JSON.stringify(app.notice)).not.toContain('Geschenk');
+  });
+
+  it('a photo is refused before it is kept when too much waits or the phone has no room', async () => {
+    const files = memoryFileStore();
+    let free: number | null = 3;
+    const { fake, app } = await opened({ fileStore: files, freeBytes: async () => free });
+    fake.offline = true;
+    await app.refresh();
+    const brot = app.listView!.entries[1]!;
+    expect(await entryPhoto(app, brot, jpeg())).toBe(false);
+    expect(app.fileProblem).toBe('full');
+    free = null; // a phone that does not say
+    expect(await entryPhoto(app, brot, jpeg())).toBe(true);
+    // The rest up to the limit, as one write that waits.
+    await app.queue.addEntryFile(brot.id, '_list-einkauf', 'Brot', { key: 'file-0001', name: 'a.jpg', type: 'image/jpeg', size: MAX_WAITING_BYTES - 7, kind: 'photo' });
+    expect(app.checkFile(jpeg(3), 0)).toBeNull();
+    expect(app.checkFile(jpeg(4), 0)).toBe('full');
+    expect(await entryPhoto(app, brot, jpeg())).toBe(false);
+    expect(files.files.size).toBe(1);
+  });
+
+  it('kept writes that do not read back are counted and go only when the person drops them', async () => {
+    const odd = { clientOpId: 'abcdefgh-1', op: { op: 'entry_later', title: 'Geheim' }, scope: '_list-a', label: 'A', queuedAt: '2026-01-01', state: 'waiting' };
+    const queue = memoryStore<unknown[]>();
+    queue.value = [odd];
+    const app = new App(deps(new FakeSource(), { queueStore: { load: () => queue.load(), save: (v) => queue.save(v), clear: () => queue.clear() } }));
+    await app.start(null);
+    expect(app.unread).toBe(1);
+    expect(JSON.stringify(app.notice)).not.toContain('Geheim');
+    await app.dropUnread();
+    expect([app.unread, queue.value]).toEqual([0, []]);
   });
 });

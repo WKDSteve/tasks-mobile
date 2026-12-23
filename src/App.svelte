@@ -28,6 +28,8 @@
       () => import('./views/ContactView.svelte'),
       () => import('./views/ContactForm.svelte'),
       () => import('./views/PathView.svelte'),
+      () => import('./views/Lists.svelte'),
+      () => import('./views/QueueLeft.svelte'),
     ]);
   });
 
@@ -39,7 +41,7 @@
   // svelte-ignore state_referenced_locally
   if (shared) app.takeShare(shared);
 
-  const waiting = $derived(app.pending.length);
+  const waiting = $derived(app.pending.length + app.unread);
 
   // A refusal names its reason: the hub's words, or the page's for the code.
   function shownParams(params: Record<string, string | number> | undefined): Record<string, string | number> | undefined {
@@ -75,7 +77,7 @@
   {:else if app.screen === 'capture'}
     <Capture {app} {t} />
   {:else if app.screen === 'queue'}
-    <Queue {app} {t} />
+    <Queue {app} {t} {lang} />
   {:else if app.screen === 'task'}
     <TaskView {app} {t} />
   {:else if app.screen === 'today'}

@@ -9,6 +9,8 @@
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** The most files of one capture. */
 export const MAX_FILES = 3;
+/** The most bytes of files that may wait on the phone: beyond it no file is taken until some are sent. */
+export const MAX_WAITING_BYTES = 100 * 1024 * 1024;
 /** The longest voice note: the recording stops by itself then. */
 export const MAX_VOICE_MS = 5 * 60 * 1000;
 
@@ -32,7 +34,7 @@ export interface NewAttachment {
   kind: AttachmentKind;
 }
 
-export type AttachmentProblem = 'too_big' | 'too_many' | 'wrong_type' | 'empty';
+export type AttachmentProblem = 'too_big' | 'too_many' | 'wrong_type' | 'empty' | 'full';
 
 /** The media types the page takes: images and audio, nothing a browser would run. */
 export function acceptedType(kind: AttachmentKind, type: string): boolean {

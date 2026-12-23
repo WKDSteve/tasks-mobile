@@ -3,13 +3,13 @@
   // the user can do about it.
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
-  import { reason, type Translate, type TextKey } from '../lib/i18n';
-  import type { Pending } from '../lib/queue';
+  import { reason, type Lang, type Translate, type TextKey } from '../lib/i18n';
+  import { GONE, type Pending } from '../lib/queue';
   import { modal } from '../lib/modal';
   import { remindText } from '../lib/remind';
   import ExportPick from './ExportPick.svelte';
 
-  let { app, t }: { app: App; t: Translate } = $props();
+  let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
   let forgetting = $state(false);
 
   function what(item: Pending): string {
@@ -40,16 +40,19 @@
         return t('queue.op.contact_new', { label });
       case 'contact_set':
         return t('queue.op.contact_set', { label });
-      // A write to a list is never queued (it is sent at once, `lists.ts`); the case stays for the exhaustive switch.
       case 'entry_add':
+        return t('queue.op.meeting_capture', { label, text: markHidden(item.op.title) });
       case 'entry_set':
-        return label;
+        return t('queue.op.node_set', { label, state: t(item.op.done ? 'status.done' : 'status.open') });
       case 'meeting_attend':
         return t(item.op.present ? 'queue.op.attend' : 'queue.op.absent', { label, name: markHidden(item.op.name) });
     }
   }
 </script>
 
+{#if app.unread > 0}
+  {#await import('./QueueLeft.svelte') then left}<left.default {app} {lang} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+{/if}
 {#if app.pending.length === 0}
   <p class="muted">{t('queue.empty')}</p>
 {:else}
@@ -59,9 +62,11 @@
       <li data-state={item.state}>
         <p class="what untrusted" translate="no">{what(item)}</p>
         <p class:bad={item.state === 'conflict' || item.state === 'refused' || item.state === 'unknown'}>
-          {t(`queue.state.${item.state}` as TextKey)}{#if item.state !== 'conflict' && reason(t, item.message, item.code)}: <span class="untrusted">{markHidden(reason(t, item.message, item.code))}</span>{/if}
+          {t(item.current === GONE ? 'lists.gone' : (`queue.state.${item.state}` as TextKey))}{#if item.state !== 'conflict' && reason(t, item.message, item.code)}: <span class="untrusted">{markHidden(reason(t, item.message, item.code))}</span>{/if}
         </p>
-        {#if item.message && item.state === 'conflict'}
+        {#if item.current === GONE}
+          {#await import('./QueueLeft.svelte') then left}<left.default {app} {lang} {item} />{:catch}<!-- its words stand above -->{/await}
+        {:else if item.message && item.state === 'conflict'}
           <!-- The engine's words name versions by hash: there for whoever wants them, not in the way. -->
           <details class="muted">
             <summary>{t('queue.details')}</summary>
@@ -73,7 +78,7 @@
           <p class="muted" data-testid="unknown-upload-help">{t('queue.unknown_upload_help')}</p>
         {:else if item.state === 'unknown'}
           <p class="muted">{t('queue.unknown_help')}</p>
-        {:else if item.state === 'conflict'}
+        {:else if item.state === 'conflict' && item.current !== GONE}
           <p class="muted">{t('queue.conflict_help')}</p>
         {/if}
         {#if item.state !== 'sending'}

@@ -93,6 +93,10 @@ async function main(): Promise<void> {
     fileStore: db ? indexedDbFileStore(db) : memoryFileStore(),
     draftStore: db ? draftStore(db) : memoryStore(),
     draftFiles: db ? indexedDbFileStore(db, 'tasks-mobile-draft-files') : memoryFileStore(),
+    freeBytes: async () => {
+      const { quota, usage } = (await navigator.storage?.estimate?.().catch(() => null)) ?? {};
+      return quota === undefined ? null : quota - (usage ?? 0);
+    },
     now: () => new Date(),
     newId: () => crypto.randomUUID(),
     timer: { set: (run, ms) => window.setTimeout(run, ms), clear: (handle) => window.clearTimeout(handle as number) },

@@ -16,6 +16,15 @@ const de = {
   'add': 'Eintragen',
   'photo': 'Foto',
   'partial': 'Es gibt mehr Einträge, als hier stehen.',
+  'waiting': 'Noch nicht am PC',
+  'waits': 'wartet',
+  'look': 'Unter „Wartet“ ansehen',
+  'copy': 'Text kopieren',
+  'copied': 'Kopiert.',
+  'copy_failed': 'Kopieren ging nicht. Der Text lässt sich markieren.',
+  'save_photo': 'Foto sichern',
+  'unread_kept': 'Nicht lesbar: {n}. Sie liegen noch auf diesem Gerät und werden nicht gesendet.',
+  'unread_drop': 'Nicht Lesbares verwerfen',
 } as const;
 
 const en = {
@@ -30,6 +39,15 @@ const en = {
   'add': 'Add',
   'photo': 'Photo',
   'partial': 'There are more entries than shown here.',
+  'waiting': 'Not on the PC yet',
+  'waits': 'waiting',
+  'look': 'Look under “Waiting”',
+  'copy': 'Copy the text',
+  'copied': 'Copied.',
+  'copy_failed': 'Copying failed. The text can be selected.',
+  'save_photo': 'Save the photo',
+  'unread_kept': 'Not readable: {n}. They are still on this device and are not sent.',
+  'unread_drop': 'Drop what is not readable',
 } as const;
 
 const LIST_TEXTS: Record<Lang, Record<keyof typeof de, string>> = { de, en };

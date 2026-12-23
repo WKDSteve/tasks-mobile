@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryFileStore, type AttachmentRef } from './attach';
-import { filesOf, restore, WriteQueue, type Pending, type QueueOp, type QueueStore } from './queue';
+import { filesOf, GONE, restore, WriteQueue, type Pending, type QueueOp, type QueueStore } from './queue';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
 import type { Op, OpOutcome } from './types';
 
@@ -514,5 +514,122 @@ describe('files of a new task', () => {
     };
     expect(restore([item], null)).toEqual([]);
     expect(restore([{ ...item, op: { ...item.op, id: 'garden/x' } }], null)).toHaveLength(1);
+  });
+});
+
+describe('writes to a list (they wait like any other, their scope is the list)', () => {
+  const ADD: Op = { op: 'entry_add', list: '_list-a', title: 'Eier' };
+  const TICK: Op = { op: 'entry_set', id: '_list-a/milch', done: true, if_match: 'e1' };
+  const PHOTO: AttachmentRef = { key: 'file-0009', name: 'photo-2026-01-01-1000-ile0009.jpg', type: 'image/jpeg', size: 4, kind: 'photo' };
+  const kept = (op: unknown, over: Record<string, unknown> = {}) => ({ clientOpId: 'abcdefgh-1', op, scope: '_list-a', label: 'Einkauf', queuedAt: '2026-01-01', state: 'waiting', ...over });
+  /** A list as the hub gives it, with one entry. */
+  const listed = (done: boolean) => async () => ({
+    list: { id: '_list-a', title: 'Einkauf', total: 1, open: 1, etag: 'e' },
+    entries: [{ id: '_list-a/milch', title: 'Milch', text: '', done, tags: [], depth: 0, etag: 'e2' }],
+    partial: false,
+  });
+
+  it('keep their id over a restart and a lost answer, whatever areas are shown', async () => {
+    const store = memory();
+    const files = memoryFileStore();
+    await files.put(PHOTO.key, new Blob(['jpeg'], { type: 'image/jpeg' }));
+    const q = new WriteQueue(store, ids, clock, () => {}, files);
+    const add = await q.add(ADD, '_list-a', 'Einkauf');
+    await q.add(TICK, '_list-a', 'Einkauf');
+    await q.addEntryFile('_list-a/milch', '_list-a', 'Milch', PHOTO);
+    const before = q.items.map((i) => i.clientOpId);
+
+    const again = new WriteQueue(store, ids, clock, () => {}, files);
+    await again.load(new Set(['garden']));
+    expect(again.items.map((i) => i.clientOpId)).toEqual(before);
+    expect(again.unread).toEqual([]);
+    expect(await files.keys()).toEqual([PHOTO.key]);
+
+    const src = source([() => new AnswerLost(), () => ({ ok: true, id: '_list-a/milch' }), () => ({ ok: true, id: '_list-a/milch' }), () => ({ ok: true, id: '_list-a/eier' })]);
+    await again.flush(src);
+    expect(again.items.map((i) => i.state)).toEqual(['unknown']);
+    await again.flush(src);
+    expect(src.calls).toHaveLength(3); // not sent again by itself
+    await again.retry(add.clientOpId);
+    await again.flush(src);
+    expect(src.calls.filter((c) => c === add.clientOpId)).toHaveLength(2);
+    expect(src.calls[2]).toMatch(/^upload _list-a\/milch .* image$/);
+    expect(again.items).toEqual([]);
+    expect(await files.keys()).toEqual([]);
+  });
+
+  it('are checked strictly when read back', () => {
+    for (const op of [ADD, TICK, { op: 'upload', id: '_list-a/milch', file: PHOTO }]) expect(restore([kept(op)], null)).toHaveLength(1);
+    for (const op of [
+      { ...ADD, list: 'garden' },
+      { ...ADD, list: '_list-b' },
+      { ...ADD, title: ' ' },
+      { ...ADD, title: 'x'.repeat(401) },
+      { ...ADD, title: 'a\nb' },
+      { ...ADD, title: 7 },
+      { ...ADD, body: 'x' },
+      { ...TICK, id: '_list-b/milch' },
+      { ...TICK, id: '_list-a/../x' },
+      { ...TICK, done: 'yes' },
+      { ...TICK, if_match: undefined },
+      { op: 'entry_delete', id: '_list-a/milch' },
+    ])
+      expect(restore([kept(op)], null), JSON.stringify(op).slice(0, 80)).toEqual([]);
+  });
+
+  it('what does not read back is kept as it is and counted until the person drops it, its file with it', async () => {
+    const store = memory();
+    const files = memoryFileStore();
+    await files.put('file-0008', new Blob(['jpeg']));
+    await files.put('file-0007', new Blob(['nobody']));
+    const odd = kept({ op: 'entry_later', file: 'file-0008' });
+    store.saved = [odd, kept(ADD), kept({ op: 'new', area: 'secret' }, { scope: 'secret' })] as unknown as Pending[];
+    const q = new WriteQueue(store, ids, clock, () => {}, files);
+    await q.load(new Set(['garden']));
+    // The one of an area that may not be shown now is not kept (MOB-02).
+    expect(q.unread).toEqual([odd]);
+    expect(q.items).toHaveLength(1);
+    expect(await files.keys()).toEqual(['file-0008']);
+    await q.drop(q.items[0]!.clientOpId);
+    expect(store.saved).toEqual([odd]);
+    await q.dropUnread();
+    expect(q.unread).toEqual([]);
+    expect(store.saved).toEqual([]);
+    expect(await files.keys()).toEqual([]);
+  });
+
+  it('a list that is private or gone meanwhile is a conflict that keeps the words and the photo, and is never sent again', async () => {
+    const files = memoryFileStore();
+    await files.put(PHOTO.key, new Blob(['jpeg']));
+    const q = new WriteQueue(memory(), ids, clock, () => {}, files);
+    await q.add(ADD, '_list-a', 'Einkauf');
+    await q.addEntryFile('_list-a/milch', '_list-a', 'Milch', PHOTO);
+    await q.add(NEW, 'garden', 'A');
+    const src = source([() => ({ ok: false, code: 'not_found', message: '', retryable: false }), () => new HubRefused(404, 'not_found', ''), () => ({ ok: true, id: 'garden/a' })]);
+    expect((await q.flush(src)).sent).toBe(1); // the others are not held up
+    expect(q.items.map((i) => [i.state, i.current])).toEqual([['conflict', GONE], ['conflict', GONE]]);
+    expect(q.items[0]!.op).toEqual(ADD);
+    expect(await files.keys()).toEqual([PHOTO.key]);
+    await q.retry(q.items[0]!.clientOpId);
+    await q.flush(src);
+    expect(src.calls).toHaveLength(3);
+  });
+
+  it('a tick refused as a conflict is done when the entry is as it was wanted, and a conflict when it is not', async () => {
+    for (const [done, left] of [[true, []], [false, ['conflict']]] as const) {
+      const q = new WriteQueue(memory(), ids, clock);
+      await q.add(TICK, '_list-a', 'Einkauf');
+      const src = source([() => ({ ok: false, code: 'conflict', message: 'm', retryable: false })]);
+      src.list = listed(done);
+      await q.flush(src);
+      expect(q.items.map((i) => i.state)).toEqual(left);
+    }
+  });
+
+  it('counts the bytes of the files that wait', async () => {
+    const q = new WriteQueue(memory(), ids, clock);
+    await q.addEntryFile('_list-a/milch', '_list-a', 'Milch', PHOTO);
+    await q.add(NEW, 'garden', 'A', [{ ...PHOTO, key: 'file-0010', size: 10 }]);
+    expect(q.fileBytes).toBe(14);
   });
 });

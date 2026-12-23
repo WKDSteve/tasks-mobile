@@ -1,7 +1,7 @@
 // The state of the page and what the user can do. Everything outside the page (the hub, the phone's storage, the
 // clock, the ids) comes in through `AppDeps`, so the tests run it without a browser (MTST-03).
 
-import { assetName, checkAttachment, ownName, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
+import { assetName, checkAttachment, MAX_WAITING_BYTES, ownName, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
 import { checkDraft, emptyForm, formHolds, restoreDraft, type CaptureForm, type Draft, type DraftProblem, type KeptDraft } from './capture';
 import { ExportClassError, MAX_EXPORT_BYTES, phoneExport, ShapeError } from './parse';
 import { PUSH_KINDS, type PushAccess, type PushState } from './push';
@@ -44,6 +44,8 @@ export interface AppDeps {
   queueStore: QueueStore;
   /** Where the files of a capture wait until they are sent (memory when not given). */
   fileStore?: FileStore;
+  /** The bytes this phone still has for the page, if it says (`navigator.storage.estimate`). */
+  freeBytes?(): Promise<number | null>;
   /** The draft of the capture form, kept across an end of the app (none: kept in memory only). */
   draftStore?: CacheStore<KeptDraft>;
   /** The files of the draft (apart from the queue's, whose start collects files no write names). */
@@ -139,6 +141,8 @@ export class App {
   /** Why a file of the capture was not taken. */
   fileProblem = $state<AttachmentProblem | 'store' | null>(null);
   pending = $state<WriteQueue['items']>([]);
+  /** How many kept writes did not read back (their content is never in a message). */
+  unread = $state(0);
   /** Notices of the hub on this phone: not offered, off, on, or refused in the browser's settings. */
   pushState = $state<PushState>('unsupported');
   /** The capture form as it was left, until it is created or discarded (see `CaptureForm`). */
@@ -184,6 +188,7 @@ export class App {
       deps.now,
       () => {
         this.pending = this.queue.items.map((i) => ({ ...i }));
+        this.unread = this.queue.unread.length;
         this.followQueued();
       },
       deps.fileStore,
@@ -473,6 +478,7 @@ export class App {
       if (this.notice?.tone === 'error' && this.notice.key.startsWith('error.')) this.notice = null;
       await this.deps.viewStore.save({ view, at: this.viewAt });
       await this.readMeetings(source);
+      if (this.screen === 'checklist' && this.openedList) await this.readList(this.openedList);
       await this.renewPush(source);
     } catch (error) {
       if (error instanceof Unpaired) {
@@ -762,8 +768,8 @@ export class App {
 
   /**
    * The lists the hub gives this phone (the class of each list is the hub's to judge, MOB-02), as last read; null: not
-   * read, or the hub gives none (`listsRefused`). Lists are read and written while the PC can be reached: nothing of them
-   * waits in the queue (a write is sent at once and said when it was not).
+   * read, or the hub gives none (`listsRefused`). Lists are read while the PC can be reached; a write waits in the queue
+   * like any other (`listWrites.ts`).
    */
   lists = $state<ListBrief[] | null>(null);
   listsRefused = $state(false);
@@ -816,90 +822,14 @@ export class App {
     }
   }
 
-  /** One write to the opened list, sent at once; true when the hub took it. The list is read again after it either way. */
-  private async writeList(op: Op): Promise<boolean> {
-    const list = this.listView?.list;
-    if (!this.source || !list) return false;
-    if (this.fromFile) {
-      this.notice = { key: 'file.read_only', tone: 'info' };
-      return false;
-    }
-    if (!allows(this.rights, op)) {
-      this.notice = { key: 'task.not_allowed', tone: 'error' };
-      return false;
-    }
-    if (this.connection !== 'live') {
-      this.notice = { key: 'lists.needs_pc', tone: 'error' };
-      return false;
-    }
-    this.busy = true;
-    try {
-      const outcome = await this.source.write(this.deps.newId(), op);
-      if (!outcome.ok) {
-        this.notice = outcome.code === 'conflict' ? { key: 'lists.changed', tone: 'error' } : outcome.code === 'not_found' ? { key: 'lists.gone', tone: 'error' } : { key: 'error.refused', params: { message: outcome.message, code: outcome.code }, tone: 'error' };
-      }
-      await this.readList(list.id);
-      return outcome.ok;
-    } catch (error) {
-      // The answer was lost: the write may have happened. It is not sent again by itself; the list shows what is there.
-      if (error instanceof AnswerLost) {
-        this.notice = { key: 'lists.unsure', tone: 'error' };
-        await this.readList(list.id);
-      } else this.failed(error);
-      return false;
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  /** A new entry of the opened list: its title, one line. */
-  async addEntry(title: string): Promise<boolean> {
-    const list = this.listView?.list;
-    const line = title.replace(/\s+/g, ' ').trim();
-    if (!list || line === '' || line.length > 400) return false;
-    return this.writeList({ op: 'entry_add', list: list.id, title: line });
-  }
-
-  /** An entry ticked, or opened again; it names the version the page read. */
-  async tickEntry(entry: ListEntry, done: boolean): Promise<boolean> {
-    return this.writeList({ op: 'entry_set', id: entry.id, done, ...(entry.etag !== null ? { if_match: entry.etag } : {}) });
-  }
-
-  /** A photo for an entry of the opened list (`change`: it changes the entry); sent at once, `kind=image`. */
-  async entryPhoto(entry: ListEntry, file: NewAttachment): Promise<boolean> {
-    const list = this.listView?.list;
-    if (!this.source || !list) return false;
-    if (this.fromFile) {
-      this.notice = { key: 'file.read_only', tone: 'info' };
-      return false;
-    }
-    if (!this.may('change')) {
-      this.notice = { key: 'task.not_allowed', tone: 'error' };
-      return false;
-    }
-    if (file.kind !== 'photo' || this.checkFile(file, 0) !== null) return false;
-    if (this.connection !== 'live') {
-      this.notice = { key: 'lists.needs_pc', tone: 'error' };
-      return false;
-    }
-    this.busy = true;
-    try {
-      const name = ownName(assetName('photo', file.blob.type, this.deps.now(), 1), this.deps.newId());
-      const outcome = await this.source.upload(entry.id, file.blob, name, 'image');
-      if (!outcome.ok && outcome.code !== 'exists') {
-        this.notice = outcome.code === 'not_found' ? { key: 'lists.gone', tone: 'error' } : { key: 'error.refused', params: { message: outcome.message, code: outcome.code }, tone: 'error' };
-      }
-      await this.readList(list.id);
-      return outcome.ok || outcome.code === 'exists';
-    } catch (error) {
-      if (error instanceof AnswerLost) {
-        this.notice = { key: 'lists.unsure', tone: 'error' };
-        await this.readList(list.id);
-      } else this.failed(error);
-      return false;
-    } finally {
-      this.busy = false;
-    }
+  /**
+   * Send what waits and read the opened list again, without the whole vault: a tick is to be there at once. A run that
+   * stopped (no hub, no session) is the refresh's to say and to plan again.
+   */
+  async sendList(): Promise<void> {
+    if (!this.source || this.connection !== 'live') return;
+    if ((await this.queue.flush(this.source)).stopped) return this.refresh();
+    if (this.openedList) await this.readList(this.openedList);
   }
 
   async openContact(brief: ContactBrief): Promise<void> {
@@ -1393,7 +1323,7 @@ export class App {
   }
 
   /** Queue a write and try to send it now; the list changes only with the hub's answer (MOB-07). */
-  private async enqueue(op: Op, area: string, label: string, files: NewAttachment[] = []): Promise<Pending | null> {
+  async enqueue(op: Op, area: string, label: string, files: NewAttachment[] = [], send = () => this.refresh()): Promise<Pending | null> {
     if (this.fromFile) {
       this.notice = { key: 'file.read_only', tone: 'info' };
       return null;
@@ -1419,7 +1349,7 @@ export class App {
       else this.notice = { key: 'queue.full', tone: 'error' };
       return null;
     }
-    if (this.source && this.connection !== 'offline') await this.refresh();
+    if (this.source && this.connection !== 'offline') await send();
     return item;
   }
 
@@ -1427,10 +1357,15 @@ export class App {
    * The files of a capture into the phone's store, each under a key of its own, before the write that names them is
    * queued; `null` (and nothing kept) when one cannot be kept.
    */
-  private async keepFiles(files: NewAttachment[]): Promise<AttachmentRef[] | null> {
+  async keepFiles(files: NewAttachment[]): Promise<AttachmentRef[] | null> {
     const store = this.queue.fileStore;
     const at = this.deps.now();
     const refs: AttachmentRef[] = [];
+    const bytes = files.reduce((sum, f) => sum + f.blob.size, 0);
+    if (files.length > 0 && !(await this.hasRoom(bytes))) {
+      this.fileProblem = 'full';
+      return null;
+    }
     try {
       for (const [i, file] of files.entries()) {
         const ref: AttachmentRef = {
@@ -1451,9 +1386,14 @@ export class App {
     }
   }
 
+  /** Is there room for `bytes` more of files that wait: under the limit, and on the phone as far as it says? */
+  private async hasRoom(bytes: number): Promise<boolean> {
+    return this.queue.fileBytes + bytes <= MAX_WAITING_BYTES && bytes < ((await this.deps.freeBytes?.()) ?? Infinity);
+  }
+
   /** Check a file the person picked or recorded against those of the capture so far; the problem, if any. */
   checkFile(file: NewAttachment, count: number): AttachmentProblem | null {
-    const problem = checkAttachment(file, count);
+    const problem = checkAttachment(file, count) ?? (this.queue.fileBytes + file.blob.size > MAX_WAITING_BYTES ? 'full' : null);
     this.fileProblem = problem;
     return problem;
   }
@@ -1632,6 +1572,11 @@ export class App {
   async drop(clientOpId: string): Promise<void> {
     if (this.notice?.op === clientOpId) this.notice = null;
     await this.queue.drop(clientOpId);
+  }
+
+  /** Drop what was kept and did not read back. */
+  dropUnread(): Promise<void> {
+    return this.queue.dropUnread();
   }
 
   /** Unpair this phone: the session, the copy, the queue and the notices go (MSEC-12). */

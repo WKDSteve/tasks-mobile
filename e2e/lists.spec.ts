@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test } from './fixtures';
+import { expect, fakeHub, open, test } from './fixtures';
 
 // The lists on the phone: only the lists the hub releases are there (a private one, and one whose class is no known word,
 // are in no part of the page), an entry is added and ticked at once, and the page is free of axe violations.
@@ -31,4 +31,68 @@ test('an entry is added, ticked and shown again from the hub', async ({ page }) 
   await expect(page.getByTestId('list-line')).toHaveValue('');
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
+});
+
+test('without the PC an entry and a tick wait in sight and go out when it is back', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('open-lists').click();
+  await page.locator('[data-list="_list-einkauf"]').click();
+  await expect(page.getByTestId('list-title')).toContainText('Einkauf');
+  await fakeHub(page, { offline: true });
+  await page.getByTestId('list-line').fill('Eier');
+  await page.getByTestId('list-add').click();
+  const waiting = page.getByTestId('list-waiting');
+  await expect(waiting).toContainText('Eier');
+  await expect(page.getByTestId('list-line')).toHaveValue('');
+  const milch = page.locator('input[data-entry="_list-einkauf/milch"]');
+  await milch.check();
+  await expect(milch).toBeChecked();
+  await expect(waiting.locator('li')).toHaveCount(2);
+  const scan = await new AxeBuilder({ page }).analyze();
+  expect(scan.violations).toEqual([]);
+
+  await fakeHub(page, { offline: false });
+  await waiting.getByRole('button').click();
+  await page.getByTestId('queue').locator('li').first().waitFor();
+  await page.locator('main button.primary').first().click();
+  await expect(page.getByTestId('queue')).toHaveCount(0);
+});
+
+test('a list gone meanwhile: the words are shown and can be copied, and what does not read back is said', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('tasks-mobile-queue');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    const base = { scope: '_list-fort', label: 'Fort', queuedAt: '2026-01-01', state: 'waiting' };
+    const tx = db.transaction('queue', 'readwrite');
+    tx.objectStore('queue').put(
+      [
+        { ...base, clientOpId: 'abcdefgh-1', op: { op: 'entry_add', list: '_list-fort', title: 'Geschenk' } },
+        { ...base, clientOpId: 'abcdefgh-2', op: { op: 'entry_later', title: 'Geheim' } },
+      ],
+      'items',
+    );
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    db.close();
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /Wartet|Waiting/ }).first().click();
+  const row = page.getByTestId('queue').locator('li');
+  await expect(row).toHaveCount(1);
+  await expect(row).toHaveAttribute('data-state', 'conflict');
+  await expect(row).toContainText('Geschenk');
+  await expect(row.getByRole('button')).toHaveCount(2); // copy and drop, no "send again"
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await row.getByRole('button').first().click();
+  await expect(row.getByRole('status')).toHaveText(/Kopiert|Copied/);
+  const unread = page.getByTestId('queue-unread');
+  await expect(unread).toContainText('1');
+  expect(await page.content()).not.toContain('Geheim');
+  const scan = await new AxeBuilder({ page }).analyze();
+  expect(scan.violations).toEqual([]);
+  await unread.getByRole('button').click();
+  await expect(unread).toHaveCount(0);
 });

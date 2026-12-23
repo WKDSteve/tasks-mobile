@@ -10,6 +10,10 @@
 // A photo or a voice note of a meeting (`meeting_file`) is one write in the queue too: the file goes to the meeting with
 // its kind (`image`, `audio`), and once the hub took it, the line of the minutes that names it (`meeting_capture` with
 // `photo` or `audio`) follows in its place, the same way.
+//
+// A write to a list (`entry_add`, `entry_set`, the photo of an entry) has the id of its list as `scope`, which is no
+// area. A list that went private or is gone meanwhile is a conflict (`GONE`): never sent again, and its words stay here
+// for the person to copy. What does not read back is kept as it is and counted (`unread`), never dropped in silence.
 
 import {
   WriteQueue as KitQueue,
@@ -20,7 +24,7 @@ import {
   type SendOutcome,
 } from 'appkit-ui/queue';
 import { isMeetingAsset, meetingAsset, memoryFileStore, restoreRef, type AttachmentRef, type FileStore } from './attach';
-import { isAreaName, isTaskId } from './parse';
+import { isAreaName, isEntryId, isListId, isTaskId } from './parse';
 import { RESULT_MAX } from './exercise';
 import { isRemindPatch } from './remind';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
@@ -53,6 +57,12 @@ export type QueueOp = Exclude<Op, { op: 'new' }> | NewOp | UploadOp | MeetingFil
 
 /** A write in the queue; its `scope` is the area the write goes to (a new task) or is in (a change). */
 export type Pending = KitPending<QueueOp>;
+
+/** `current` of a conflict whose list (or entry) the hub does not have for this phone any more. */
+export const GONE = 'gone';
+
+/** The longest line of a new entry. */
+export const MAX_LINE = 400;
 
 function validOp(value: unknown): value is QueueOp {
   if (typeof value !== 'object' || value === null) return false;
@@ -129,6 +139,12 @@ function validOp(value: unknown): value is QueueOp {
       return isTaskId(op['id']) && restoreRef(op['file']) !== null && validAt(op['at']);
     case 'upload':
       return isTaskId(op['id']) && restoreRef(op['file']) !== null;
+    case 'entry_add': {
+      const { title } = op;
+      return isListId(op['list']) && typeof title === 'string' && title.trim() !== '' && title.length <= MAX_LINE && !/\p{Cc}/u.test(title) && op['body'] === undefined;
+    }
+    case 'entry_set':
+      return isEntryId(op['id']) && typeof op['done'] === 'boolean' && ifMatch;
     default:
       return false;
   }
@@ -160,11 +176,11 @@ function validAt(at: unknown): boolean {
 
 /** A change of a task is queued only with the version the person saw (MOB-08); a new task and finishing need none. */
 function needsIfMatch(op: QueueOp): boolean {
-  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set';
+  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set';
 }
 
 function ifMatchOf(op: QueueOp): string | undefined {
-  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' ? op.if_match : undefined;
+  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' ? op.if_match : undefined;
 }
 
 /**
@@ -192,6 +208,7 @@ function settle(items: Pending[]): Pending[] {
     // The kit checked the shape; the area of a write is an area name, and an upload goes to a task of its own area.
     if (!isAreaName(item.scope)) continue;
     const op = item.op;
+    if (op.op === 'entry_add' ? op.list !== item.scope : op.op === 'entry_set' && !op.id.startsWith(`${item.scope}/`)) continue;
     if (op.op === 'upload') {
       if (!op.id.startsWith(`${item.scope}/`)) continue;
       out.push({ ...item, op: { op: 'upload', id: op.id, file: restoreRef(op.file)! } });
@@ -212,7 +229,15 @@ function settle(items: Pending[]): Pending[] {
   return out;
 }
 
-/** What was read back from the phone's storage, checked like a document of the hub (MSEC-13). */
+/** Where an entry read back says it goes; `undefined` when it does not say. */
+function scopeOf(entry: unknown): unknown {
+  return typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>)['scope'] : undefined;
+}
+
+/**
+ * What was read back from the phone's storage, checked like a document of the hub (MSEC-13). A list is no area: what
+ * waits for one stays whatever areas are shown (the hub judges the list when it is sent).
+ */
 export function restore(raw: unknown, shownAreas: ReadonlySet<string> | null): Pending[] {
   const kit = new KitQueue<QueueOp>({
     store: { load: async () => null, save: async () => {}, clear: async () => {} },
@@ -222,7 +247,19 @@ export function restore(raw: unknown, shownAreas: ReadonlySet<string> | null): P
     newId: () => '',
     now: () => new Date(0),
   });
-  return settle(kit.restore(Array.isArray(raw) ? raw.map(migrate) : raw, shownAreas));
+  const entries = Array.isArray(raw) ? raw.map(migrate) : [];
+  const shown = shownAreas && new Set([...shownAreas, ...entries.map(scopeOf).filter(isListId)]);
+  return settle(kit.restore(entries, shown));
+}
+
+/** The entries read back that are no write this page knows; not those of an area that may not be shown now (MOB-02). */
+function unreadOf(raw: unknown, shownAreas: ReadonlySet<string> | null): unknown[] {
+  if (!Array.isArray(raw)) return raw == null ? [] : [raw];
+  return raw.filter((entry) => {
+    const scope = scopeOf(migrate(entry));
+    if (shownAreas && isAreaName(scope) && !isListId(scope) && !shownAreas.has(scope)) return false;
+    return restore([entry], null).length === 0;
+  });
 }
 
 /** The files a new write names (to be sent after it). */
@@ -249,6 +286,9 @@ function outcomeOf(error: unknown): SendOutcome {
 
 export class WriteQueue {
   private readonly kit: KitQueue<QueueOp>;
+  /** What was read back and is no write this page knows: kept as it is, never sent, until the person drops it. */
+  unread: unknown[] = [];
+  private shown: ReadonlySet<string> | null = null;
   /** The routines a finish the hub took started, by the id of the finished task, until `takeStarted` reads them. */
   private readonly started = new Map<string, RoutineStarted[]>();
 
@@ -260,18 +300,26 @@ export class WriteQueue {
   }
 
   constructor(
-    store: QueueStore,
+    private readonly store: QueueStore,
     private readonly newId: () => string,
     private readonly now: () => Date,
     /** Called after every change of `items` (the page redraws). */
-    changed: () => void = () => {},
+    private readonly changed: () => void = () => {},
     /** Where the files of the writes wait. */
     readonly fileStore: FileStore = memoryFileStore(),
   ) {
     this.kit = new KitQueue<QueueOp>({
       // What is read back is taken over (an entry of the old queue), checked and settled on the way in, before the kit
       // sets its items and the page is told: the page never sees an entry that `settle` would drop.
-      store: { load: async () => restore(await store.load(), null), save: (items) => store.save(items), clear: () => store.clear() },
+      store: {
+        load: async () => {
+          const raw = await store.load();
+          this.unread = unreadOf(raw, this.shown);
+          return restore(Array.isArray(raw) ? raw.filter((entry) => !this.unread.includes(entry)) : raw, this.shown);
+        },
+        save: (items) => store.save([...items, ...this.unread]),
+        clear: () => store.clear(),
+      },
       validOp,
       needsIfMatch,
       ifMatchOf,
@@ -290,10 +338,46 @@ export class WriteQueue {
   }
 
   async load(shownAreas: ReadonlySet<string> | null): Promise<void> {
-    await this.kit.load(shownAreas);
+    this.shown = shownAreas;
+    await this.kit.load(null);
     // A file no write names any more (dropped, sent, or of an area that is not shown now) does not stay (MSEC-12).
     const named = new Set(this.kit.items.flatMap(keysOf));
-    for (const key of await this.fileStore.keys()) if (!named.has(key)) await this.fileStore.delete(key);
+    const unread = JSON.stringify(this.unread);
+    for (const key of await this.fileStore.keys()) if (!named.has(key) && !unread.includes(key)) await this.fileStore.delete(key);
+  }
+
+  /** The person drops what does not read back; its files go with it. */
+  async dropUnread(): Promise<void> {
+    const gone = JSON.stringify(this.unread);
+    this.unread = [];
+    const named = new Set(this.kit.items.flatMap(keysOf));
+    this.changed();
+    await this.store.save(this.kit.items);
+    for (const key of await this.fileStore.keys()) if (gone.includes(key) && !named.has(key)) await this.fileStore.delete(key);
+  }
+
+  /** The bytes of the files that wait. */
+  get fileBytes(): number {
+    return this.kit.items.reduce((sum, { op }) => sum + (op.op === 'upload' || op.op === 'meeting_file' ? op.file.size : op.op === 'new' ? (op.files ?? []).reduce((n, f) => n + f.size, 0) : 0), 0);
+  }
+
+  /** The photo of an entry of a list (kept in the `FileStore` already). */
+  async addEntryFile(id: string, list: string, label: string, file: AttachmentRef): Promise<Pending> {
+    return this.kit.add({ op: 'upload', id, file }, list, label);
+  }
+
+  /** What the hub's answer to a write to a list comes to: gone, changed meanwhile, or done already. */
+  private async listOutcome(source: DataSource, op: QueueOp, code: string, message: string): Promise<SendOutcome | null> {
+    if (code === 'not_found') return { kind: 'conflict', message, current: GONE };
+    if (code !== 'conflict' || op.op !== 'entry_set') return null;
+    // A tick whose answer was lost, or one the PC did too: the entry is as it was wanted, nothing is left to do.
+    try {
+      const { entries } = await source.list(op.id.split('/')[0]!);
+      if (entries.find((e) => e.id === op.id)?.done === op.done) return { kind: 'done' };
+    } catch {
+      // Not read: it stays a conflict, the person looks.
+    }
+    return null;
   }
 
   /**
@@ -348,13 +432,14 @@ export class WriteQueue {
   /** Send one write: a file is read from the phone's store first; a file that is gone is refused, never sent empty. */
   private async sendOne(source: DataSource, clientOpId: string, op: QueueOp): Promise<SendOutcome> {
     let outcome;
+    const entry = op.op === 'entry_add' || op.op === 'entry_set' || (op.op === 'upload' && isEntryId(op.id));
     try {
       if (op.op === 'upload' || op.op === 'meeting_file') {
         const blob = await this.fileStore.get(op.file.key);
         if (!blob) return { kind: 'refused', code: 'file_gone', message: 'the file is no longer on this phone' };
         outcome =
           op.op === 'upload'
-            ? await source.upload(op.id, blob, op.file.name)
+            ? await source.upload(op.id, blob, op.file.name, ...(entry ? (['image'] as const) : []))
             : await source.upload(op.id, blob, op.file.name, op.file.kind === 'photo' ? 'image' : 'audio');
       } else if (op.op === 'new') {
         const { files: _files, ...sent } = op;
@@ -363,6 +448,7 @@ export class WriteQueue {
         outcome = await source.write(clientOpId, op);
       }
     } catch (error) {
+      if (entry && error instanceof HubRefused && error.status === 404) return { kind: 'conflict', message: error.message, current: GONE };
       return outcomeOf(error);
     }
     // A file the task has under its name already arrived with an earlier try whose answer was lost: the page uploads with
@@ -380,6 +466,8 @@ export class WriteQueue {
       return { kind: 'done' };
     }
     if (!outcome.ok) {
+      const known = entry ? await this.listOutcome(source, op, outcome.code, outcome.message) : null;
+      if (known) return known;
       return outcome.code === 'conflict'
         ? { kind: 'conflict', message: outcome.message }
         : { kind: 'refused', code: outcome.code, message: outcome.message };
@@ -422,6 +510,7 @@ export class WriteQueue {
 
   /** Forget everything (the phone is unpaired: MSEC-12). */
   async clear(): Promise<void> {
+    this.unread = [];
     await this.kit.clear();
     await this.fileStore.clear();
   }
