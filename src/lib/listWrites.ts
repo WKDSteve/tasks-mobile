@@ -18,10 +18,16 @@ export function pendingTick(app: App, entry: ListEntry): boolean | null {
   return op?.op === 'entry_set' ? op.done : null;
 }
 
+/** A hub from before a phone could choose the id of an entry: it refuses the write for its `id`. Nothing was written. */
+export function hubTooOld(item: Pending): boolean {
+  return item.op.op === 'entry_add' && item.code === 'not_for_devices';
+}
+
 /** Say what came of `item`; one the hub took, and one that waits, need no word (the view shows them). */
 async function settled(app: App, item: Pending): Promise<void> {
   const left = app.pending.find((i) => i.clientOpId === item.clientOpId);
   if (left?.state === 'unknown') app.notice = { key: 'lists.unsure', tone: 'error' };
+  else if (left?.state === 'refused' && hubTooOld(left)) app.notice = { key: 'lists.hub_too_old', tone: 'error' };
   else if (left?.state === 'refused') app.notice = { key: 'error.refused', params: { message: left.message ?? '', code: left.code ?? '' }, tone: 'error' };
   else if (left?.state === 'conflict' && left.current === GONE) app.notice = { key: 'lists.gone', tone: 'error' };
   else if (left?.state === 'conflict') {

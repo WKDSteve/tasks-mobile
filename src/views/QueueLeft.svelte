@@ -1,10 +1,11 @@
 <script lang="ts">
   // What the queue keeps for the person although it is never sent (loaded when there is some, not with the start): the
-  // words and the photo of a write whose list is private or gone meanwhile, and the entries that did not read back. The
+  // words and the photo of a write whose list is private or gone meanwhile, those of an entry that was refused, and the entries that did not read back. The
   // content stays on this phone: no message and no log names it.
   import type { App } from '../lib/app.svelte';
   import type { Lang } from '../lib/i18n';
   import { listTranslator } from '../lib/listsTexts';
+  import { hubTooOld } from '../lib/listWrites';
   import type { Pending } from '../lib/queue';
 
   /** Without `item`: the entries that did not read back. */
@@ -47,6 +48,7 @@
     <button type="button" onclick={() => void app.dropUnread()}>{lt('unread_drop')}</button>
   </section>
 {:else if text !== null}
+  {#if hubTooOld(item)}<p>{lt('hub_too_old')}</p>{/if}
   <p><button type="button" onclick={() => void copy(text)}>{lt('copy')}</button> <span role="status">{said}</span></p>
 {:else if file && photo}
   <p><a href={photo} download={file.name}>{lt('save_photo')}</a></p>

@@ -50,8 +50,9 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   with `entry_add` at `create` and `entry_set` at `change`, a photo as an `image` upload to the entry; a list of another
   class answers `not_found`). An `entry_add` names the `id` the phone chose:
   `<list>/<yyyymmdd>-<hhmmss>-<32 lower-case hex digits>`, no other form; a taken one answers `exists`, and the page takes
-  that for its own entry only when the entry there has the same title. The hub must know this `id` (an older one refuses
-  the write); the page is served by the hub, so both change together. The `#words` of a line become `tags` on the phone,
+  that for its own entry only when the entry there has the same title. The hub must know this `id`: an older one
+  refuses the write (`not_for_devices`), the page says so, keeps the entry with its words, and it can be sent again once
+  the hub is updated. The `#words` of a line become `tags` on the phone,
   because the engine does not split the title of an entry that comes with its id (`src/lib/entryTags.cases.json`, the
   same cases as in tasks-desktop);
   `/api/tasks/finished` (the task calendar: the finished tasks of the period, `since`, `until` and `window` as the PC

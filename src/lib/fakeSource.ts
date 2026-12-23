@@ -63,6 +63,8 @@ export interface FakeControls {
   loseNextUploadAnswer: boolean;
   /** A hub from before reminders could be set on a phone: a `set` of a device takes the status only (`not_for_devices`). */
   statusOnlyHub: boolean;
+  /** A hub from before a phone could choose the id of a new entry: it refuses `entry_add` with one (`not_for_devices`). */
+  noEntryIds: boolean;
   /** A hub without the route of a milestone for devices (before the hub gave it): reading one is refused. */
   milestoneRoute: boolean;
   /** A hub from before the competence map reached a phone: its cut of `tasks.paths` drops stage and requirements. */
@@ -537,6 +539,7 @@ export class FakeSource implements DataSource, FakeControls {
   readonly uploads: { id: string; name: string; type: string; size: number; kind?: UploadKind }[] = [];
   refuseNextUpload = false;
   statusOnlyHub = false;
+  noEntryIds = false;
   requiresCut = false;
   milestoneRoute = true;
   finishedRoute = true;
@@ -1386,7 +1389,7 @@ export class FakeSource implements DataSource, FakeControls {
     this.reachable();
     this.writes.push({ clientOpId, op });
     // A hub that releases only the status of a `set` to a device refuses the whole request, like `device_refusal`.
-    if (this.statusOnlyHub && op.op === 'set' && !('status' in op.patch))
+    if ((this.statusOnlyHub && op.op === 'set' && !('status' in op.patch)) || (this.noEntryIds && op.op === 'entry_add'))
       throw new HubRefused(403, 'not_for_devices', 'this operation, or one of its fields, is not released for devices');
     // The same `client_op_id` twice gets the first answer again, like a hub that tells a repeat.
     const before = this.seen.get(clientOpId);

@@ -2450,6 +2450,20 @@ describe('the lists without the PC: what is written waits', () => {
     expect(fake.writes).toHaveLength(1);
   });
 
+  it('an older hub that takes no id from a phone: the entry stays, the reason is in words, and it arrives once after its update', async () => {
+    const { fake, app } = await opened();
+    fake.noEntryIds = true;
+    await addEntry(app, 'Eier #kuehl');
+    expect(app.notice?.key).toBe('lists.hub_too_old');
+    expect(app.pending.map((i) => i.state)).toEqual(['refused']);
+    const { op } = app.pending[0]!;
+    expect(op).toMatchObject({ title: 'Eier', tags: ['kuehl'] });
+    fake.noEntryIds = false;
+    await app.retry(app.pending[0]!.clientOpId);
+    expect(app.pending).toEqual([]);
+    expect((await fake.list('_list-einkauf')).entries.filter((e) => e.id === (op as { id: string }).id)).toHaveLength(1);
+  });
+
   it('a line of #tags only is no entry, and says so', async () => {
     const { fake, app } = await opened();
     expect(await addEntry(app, ' #sap  #hiva')).toBe(false);

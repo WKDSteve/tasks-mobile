@@ -124,3 +124,27 @@ test('after a restart without the PC the titles of the lists are there, and an e
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
 });
+
+test('an older hub that takes no id: the entry stays with its reason, its words can be copied, and it can be sent again', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('open-lists').click();
+  await page.locator('[data-list="_list-einkauf"]').click();
+  await page.evaluate(() => {
+    (window as unknown as { __fakeHub: { noEntryIds: boolean } }).__fakeHub.noEntryIds = true;
+  });
+  await page.getByTestId('list-line').fill('Eier');
+  await page.getByTestId('list-add').click();
+  await page.getByTestId('list-waiting').getByRole('button').click();
+  const row = page.getByTestId('queue').locator('li');
+  await expect(row).toHaveAttribute('data-state', 'refused');
+  await expect(row).toContainText('Eier');
+  await expect(row).toContainText(/älter|older/);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await row.getByRole('button', { name: /kopieren|copy/i }).click();
+  await expect(row.getByRole('status')).toHaveText(/Kopiert|Copied/);
+  await page.evaluate(() => {
+    (window as unknown as { __fakeHub: { noEntryIds: boolean } }).__fakeHub.noEntryIds = false;
+  });
+  await row.getByRole('button', { name: /erneut|again/i }).click();
+  await expect(page.getByTestId('queue')).toHaveCount(0);
+});
