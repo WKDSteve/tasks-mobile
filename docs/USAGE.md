@@ -89,6 +89,13 @@ Android ends the app in the background: it is back on the next start, until you 
 The microphone is asked for only when you press **Voice note**, and a recording stops when the app goes to the
 background or after five minutes.
 
+**Lists** can be written without the PC too: a new entry, a tick and a photo wait in sight in the list and under
+**Waiting**, and go out when the hub is reached. After a restart without the PC only the titles of the lists are there,
+not their entries; a new entry can still be written. If a list or an entry is gone meanwhile (or the list became
+private), what you wrote stays under **Waiting**, to copy the text or save the photo. "Send again" adds no second entry,
+with one exception: an entry that had arrived and was deleted on the PC before you sent it again is made again. All
+photos and files that wait may take 100 MB together; a file that does not fit is refused when you pick it.
+
 **Hide acceptance lists** (in **List**, there while a task carries the tag `needs-live-test`) hides those tasks; the
 list then says how many it hid, and **Show** brings them back. The choice is kept on this phone, offline too; off unless
 chosen. Only the tag counts, as the hub sent it: the page computes no rule of the tasks.

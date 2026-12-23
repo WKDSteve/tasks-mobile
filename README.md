@@ -53,9 +53,11 @@ What is there:
 - **Lists**: Today opens the lists (checklists) the PC gives the phone. The class of each list (`public`, `internal`, `private`;
   the engine says `internal` for a list without one) is the PC's to judge; the hub gives the phone the lists of the first two
   words only and does not pass the class on. A `private` list, or one whose class is no known word, is not there, and the PC
-  answers for it as for a list that does not exist. A new line, a tick and a photo for an entry are sent at once
-  (`entry_add` at `create`, `entry_set` at `change`, the photo as `kind=image`); they never wait in the queue, so they
-  need the PC reachable. The phone never writes the class of a list.
+  answers for it as for a list that does not exist. A new line, a tick and a photo for an entry
+  (`entry_add` at `create`, `entry_set` at `change`, the photo as `kind=image`) wait in the queue without the PC, and the
+  list shows what waits. A new entry gets its id on the phone and keeps it, so one sent twice is there once. For writing
+  after a restart without the PC the phone keeps the ids and titles of the lists (14 days, gone when it is disconnected),
+  never their entries and never a private list. The phone never writes the class of a list.
 - **Reports**: Today opens the reports and reference works of the shown areas, newest first, with a search and filters by
   area and kind. The reader shows the text with its tables; an open task it names opens in the page, another report in
   the reader, everything else is text. Shown only when the engine has the reports; read only while the PC can be
