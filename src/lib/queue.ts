@@ -64,6 +64,12 @@ export const GONE = 'gone';
 /** The longest line of a new entry. */
 export const MAX_LINE = 400;
 
+/**
+ * The id a new entry of `list` is made under, chosen here once and kept with the write: the engine makes no second entry
+ * under a taken id (`exists`), so an answer that was lost adds nothing twice. The hub takes exactly this form.
+ */
+const NEW_ENTRY = /^\d{8}-\d{6}-[0-9a-f]{32}$/;
+
 function validOp(value: unknown): value is QueueOp {
   if (typeof value !== 'object' || value === null) return false;
   const op = value as Record<string, unknown>;
@@ -140,8 +146,10 @@ function validOp(value: unknown): value is QueueOp {
     case 'upload':
       return isTaskId(op['id']) && restoreRef(op['file']) !== null;
     case 'entry_add': {
-      const { title } = op;
-      return isListId(op['list']) && typeof title === 'string' && title.trim() !== '' && title.length <= MAX_LINE && !/\p{Cc}/u.test(title) && op['body'] === undefined;
+      const { title, id, list, tags } = op;
+      if (typeof id !== 'string' || !id.startsWith(`${String(list)}/`) || !NEW_ENTRY.test(id.slice(String(list).length + 1))) return false;
+      if (tags !== undefined && !(Array.isArray(tags) && tags.length <= 20 && tags.every((x) => typeof x === 'string' && x.length <= MAX_LINE))) return false;
+      return isListId(list) && typeof title === 'string' && title.trim() !== '' && title.length <= MAX_LINE && !/\p{Cc}/u.test(title) && op['body'] === undefined;
     }
     case 'entry_set':
       return isEntryId(op['id']) && typeof op['done'] === 'boolean' && ifMatch;
@@ -369,13 +377,17 @@ export class WriteQueue {
   /** What the hub's answer to a write to a list comes to: gone, changed meanwhile, or done already. */
   private async listOutcome(source: DataSource, op: QueueOp, code: string, message: string): Promise<SendOutcome | null> {
     if (code === 'not_found') return { kind: 'conflict', message, current: GONE };
-    if (code !== 'conflict' || op.op !== 'entry_set') return null;
-    // A tick whose answer was lost, or one the PC did too: the entry is as it was wanted, nothing is left to do.
+    const added = code === 'exists' && op.op === 'entry_add';
+    if (!added && (code !== 'conflict' || op.op !== 'entry_set')) return null;
     try {
-      const { entries } = await source.list(op.id.split('/')[0]!);
-      if (entries.find((e) => e.id === op.id)?.done === op.done) return { kind: 'done' };
+      const entry = (await source.list(op.id.split('/')[0]!)).entries.find((e) => e.id === op.id);
+      // The entry sent earlier, whose answer was lost: there under its id with its words. Other words are not taken for it.
+      if (added) return entry ? (entry.title === op.title ? { kind: 'done' } : { kind: 'conflict', message }) : { kind: 'lost' };
+      // A tick whose answer was lost, or one the PC did too: the entry is as it was wanted, nothing is left to do.
+      if (op.op === 'entry_set' && entry?.done === op.done) return { kind: 'done' };
     } catch {
-      // Not read: it stays a conflict, the person looks.
+      // Not read: a tick stays a conflict, an entry stays unclear; the person looks.
+      if (added) return { kind: 'lost' };
     }
     return null;
   }

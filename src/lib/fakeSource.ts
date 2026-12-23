@@ -1250,8 +1250,10 @@ export class FakeSource implements DataSource, FakeControls {
       // A list the phone may not see is not there for it, like the hub's answer.
       if (!this.listReleased(l)) return this.result(false, null, { code: 'not_found', message: '' });
       if (op.op === 'entry_add') {
-        const slug = `n${l.entries.length + 1}-${op.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)}`;
-        l.entries.unshift({ slug, title: op.title, text: op.body, version: 1 });
+        // Like the engine: an id that is taken makes no second entry.
+        const slug = op.id.slice(l.id.length + 1);
+        if (l.entries.some((x) => x.slug === slug)) return this.result(false, null, { code: 'exists', message: `the id ${op.id} is taken` });
+        l.entries.unshift({ slug, title: op.title, version: 1 });
         return this.result(true, `${l.id}/${slug}`);
       }
       const e = l.entries.find((x) => `${l.id}/${x.slug}` === op.id);

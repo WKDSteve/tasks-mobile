@@ -518,7 +518,8 @@ describe('files of a new task', () => {
 });
 
 describe('writes to a list (they wait like any other, their scope is the list)', () => {
-  const ADD: Op = { op: 'entry_add', list: '_list-a', title: 'Eier' };
+  const NEW_ID = '_list-a/20260101-000000-0123456789abcdef0123456789abcdef';
+  const ADD: Op = { op: 'entry_add', list: '_list-a', id: NEW_ID, title: 'Eier' };
   const TICK: Op = { op: 'entry_set', id: '_list-a/milch', done: true, if_match: 'e1' };
   const PHOTO: AttachmentRef = { key: 'file-0009', name: 'photo-2026-01-01-1000-ile0009.jpg', type: 'image/jpeg', size: 4, kind: 'photo' };
   const kept = (op: unknown, over: Record<string, unknown> = {}) => ({ clientOpId: 'abcdefgh-1', op, scope: '_list-a', label: 'Einkauf', queuedAt: '2026-01-01', state: 'waiting', ...over });
@@ -563,6 +564,12 @@ describe('writes to a list (they wait like any other, their scope is the list)',
     for (const op of [
       { ...ADD, list: 'garden' },
       { ...ADD, list: '_list-b' },
+      { ...ADD, id: undefined },
+      { ...ADD, id: '_list-b/20260101-000000-0123456789abcdef0123456789abcdef' },
+      { ...ADD, id: '_list-a/eier' },
+      { ...ADD, id: `${NEW_ID}0` },
+      { ...ADD, tags: 'sap' },
+      { ...ADD, tags: [7] },
       { ...ADD, title: ' ' },
       { ...ADD, title: 'x'.repeat(401) },
       { ...ADD, title: 'a\nb' },
@@ -621,6 +628,27 @@ describe('writes to a list (they wait like any other, their scope is the list)',
       await q.add(TICK, '_list-a', 'Einkauf');
       const src = source([() => ({ ok: false, code: 'conflict', message: 'm', retryable: false })]);
       src.list = listed(done);
+      await q.flush(src);
+      expect(q.items.map((i) => i.state)).toEqual(left);
+    }
+  });
+
+  it('an entry sent again whose id is taken: done with its own words, a conflict with other words, unclear when not read', async () => {
+    const entry = (title: string) => async () => ({
+      list: { id: '_list-a', title: 'Einkauf', total: 1, open: 1, etag: 'e' },
+      entries: [{ id: NEW_ID, title, text: '', done: false, tags: [], depth: 0, etag: 'e2' }],
+      partial: false,
+    });
+    for (const [list, left] of [
+      [entry('Eier'), []],
+      [entry('Anderes'), ['conflict']],
+      [listed(false), ['unknown']],
+      [() => Promise.reject(new Unreachable()), ['unknown']],
+    ] as const) {
+      const q = new WriteQueue(memory(), ids, clock);
+      await q.add(ADD, '_list-a', 'Einkauf');
+      const src = source([() => ({ ok: false, code: 'exists', message: 'taken', retryable: false })]);
+      src.list = list;
       await q.flush(src);
       expect(q.items.map((i) => i.state)).toEqual(left);
     }

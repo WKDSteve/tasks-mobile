@@ -453,7 +453,7 @@ export type Op =
   | { op: 'contact_new'; area: string; name: string; fields?: ContactFields }
   | { op: 'contact_set'; id: string; patch: ContactFields & { name?: string }; if_match?: string }
   // An entry of a list: a new one, or ticked or opened again. The class of a list is never written by a phone.
-  | { op: 'entry_add'; list: string; title: string; body?: string }
+  | { op: 'entry_add'; list: string; id: string; title: string; tags?: string[] }
   | { op: 'entry_set'; id: string; done: boolean; if_match?: string };
 
 export type OpErrorCode =

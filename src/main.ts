@@ -13,7 +13,7 @@ import { HubSource } from './lib/hubSource';
 import { browserPush, meetingFromAddress, milestoneFromAddress, taskFromAddress, withoutTask } from './lib/push';
 import { readShare, withoutShare } from './lib/share';
 import type { DataSource } from './lib/source';
-import { draftStore, memoryStore, queueStore, viewStore } from './lib/storage';
+import { draftStore, listStore, memoryStore, queueStore, viewStore } from './lib/storage';
 import { workerUrl } from './lib/worker';
 import './app.css';
 
@@ -88,6 +88,7 @@ async function main(): Promise<void> {
     // The synthetic vault has no device: a start is confirmed with a word the fake checks for.
     device: __FAKE__ ? { ...deviceAccess(db), confirm: async () => 'fake-confirmation', canConfirm: async () => true } : deviceAccess(db),
     fake: __FAKE__,
+    listStore: db ? listStore(db) : memoryStore(),
     viewStore: db ? viewStore(db) : memoryStore(),
     queueStore: db ? queueStore(db) : memoryStore(),
     fileStore: db ? indexedDbFileStore(db) : memoryFileStore(),

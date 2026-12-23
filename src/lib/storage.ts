@@ -5,7 +5,7 @@
 
 import { indexedDbStore, type CacheStore } from 'appkit-ui/cache';
 import { restoreDraft, type KeptDraft } from './capture';
-import { isAreaName, isTaskId, MAX_NEXT, statusCounts, taskDates, touchesOf } from './parse';
+import { isAreaName, isListId, isTaskId, MAX_LISTS, MAX_NEXT, statusCounts, taskDates, touchesOf } from './parse';
 import type { QueueStore } from './queue';
 import type { AreaInfo, NextPick, Status, TaskBrief, VaultView } from './types';
 import { STATUSES } from './types';
@@ -95,11 +95,36 @@ function restorePick(value: unknown): NextPick | null {
   };
 }
 
+/** The lists as last read: only what an entry needs to be written without the PC. Never an entry, never a private list. */
+export interface KeptLists {
+  at: string;
+  lists: { id: string; title: string }[];
+}
+
+/** Kept lists read back, each checked. */
+export function restoreLists(raw: unknown): KeptLists | null {
+  const { at, lists } = (raw ?? {}) as Record<string, unknown>;
+  if (typeof at !== 'string' || !Array.isArray(lists)) return null;
+  return {
+    at,
+    lists: lists.slice(0, MAX_LISTS).flatMap((l) => {
+      const { id, title } = (l ?? {}) as Record<string, unknown>;
+      return isListId(id) && typeof title === 'string' ? [{ id, title: title.slice(0, 500) }] : [];
+    }),
+  };
+}
+
+/** The kept lists in IndexedDB. */
+export function listStore(factory: IDBFactory | undefined): CacheStore<KeptLists> {
+  const store = indexedDbStore<KeptLists>(factory, { db: `${DB}-lists`, store: 'lists', key: 'last', valid: (v): v is KeptLists => restoreLists(v) !== null });
+  return { load: async () => restoreLists(await store.load()), save: (v) => store.save(v), clear: () => store.clear() };
+}
+
 /** How long a kept list is shown without the hub (MOB-08): after that it is deleted, not shown as if it still held. */
 export const MAX_KEPT_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Is the kept list young enough to show? A time that cannot be read, or one in the future, is not. */
-export function isFresh(kept: KeptView, now: Date): boolean {
+export function isFresh(kept: { at: string }, now: Date): boolean {
   const at = Date.parse(kept.at);
   if (Number.isNaN(at)) return false;
   const age = now.getTime() - at;

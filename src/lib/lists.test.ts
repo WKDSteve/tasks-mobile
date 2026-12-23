@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isEntryId, isListId, listBrief, listDetail, listList, ShapeError } from './parse';
+import cases from './entryTags.cases.json';
+import { splitTags } from './listWrites';
 import { allows, DEFAULT_RIGHTS, rightFor, rightsOf } from './rights';
 
 describe('the lists a phone is given (the hub cut them by class; the page checks again)', () => {
@@ -47,9 +49,20 @@ describe('the lists a phone is given (the hub cut them by class; the page checks
   });
 
   it('writes an entry at `create` and ticks one at `change`, nothing of a list class', () => {
-    expect(rightFor({ op: 'entry_add', list: '_list-a', title: 't' })).toBe('create');
+    expect(rightFor({ op: 'entry_add', list: '_list-a', id: '_list-a/x', title: 't' })).toBe('create');
     expect(rightFor({ op: 'entry_set', id: '_list-a/x', done: true })).toBe('change');
-    expect(allows(rightsOf('read'), { op: 'entry_add', list: '_list-a', title: 't' })).toBe(false);
+    expect(allows(rightsOf('read'), { op: 'entry_add', list: '_list-a', id: '_list-a/x', title: 't' })).toBe(false);
     expect(allows(DEFAULT_RIGHTS, { op: 'entry_set', id: '_list-a/x', done: true })).toBe(true);
+  });
+});
+
+describe('the #words of a typed line', () => {
+  it('are split as the engine splits them (the hub holds the same cases against the engine)', () => {
+    for (const { line, title, tags } of cases) {
+      const got = splitTags(line);
+      expect(got.title, line).toBe(title);
+      // The engine makes them lower case (ASCII only) and takes each once.
+      expect([...new Set(got.tags.map((t) => t.replace(/[A-Z]/g, (c) => c.toLowerCase())))], line).toEqual(tags);
+    }
   });
 });

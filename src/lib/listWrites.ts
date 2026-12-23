@@ -43,12 +43,32 @@ async function busy(app: App, work: () => Promise<Pending | null>): Promise<bool
   }
 }
 
+/**
+ * The `#words` of a line as tags, as the engine splits a line typed on the PC (`checklist.split_tags`): it does not for an
+ * entry that comes with its id. The rest (lower case, each once) it does itself. Both sides are held to
+ * `entryTags.cases.json`. Only ASCII white space counts, as in Lua.
+ */
+export function splitTags(line: string): { title: string; tags: string[] } {
+  const tags: string[] = [];
+  const rest = ` ${line} `.replace(/[ \t-\r]#([A-Za-z0-9\u0080-\uffff][A-Za-z0-9\u0080-\uffff_.-]*)/g, (_all, word: string) => {
+    tags.push(word);
+    return ' ';
+  });
+  return { title: rest.replace(/[ \t-\r]+/g, ' ').replace(/^ | $/g, ''), tags };
+}
+
 /** A new entry of the opened list: its title, one line. True when it is kept (sent, or waiting). */
 export async function addEntry(app: App, title: string): Promise<boolean> {
   const list = app.listView?.list;
-  const line = title.replace(/\s+/g, ' ').trim();
-  if (!list || line === '' || line.length > MAX_LINE) return false;
-  return busy(app, () => app.enqueue({ op: 'entry_add', list: list.id, title: line }, list.id, list.title, [], () => app.sendList()));
+  const line = title.replace(/[ \t-\r]+/g, ' ');
+  if (!list || line.trim() === '' || line.length > MAX_LINE) return false;
+  const { title: words, tags } = splitTags(line);
+  if (words === '') {
+    app.notice = { key: 'lists.only_tags', tone: 'error' };
+    return false;
+  }
+  const id = `${list.id}/${app.newEntrySlug()}`;
+  return busy(app, () => app.enqueue({ op: 'entry_add', list: list.id, id, title: words, ...(tags.length > 0 ? { tags } : {}) }, list.id, list.title, [], () => app.sendList()));
 }
 
 /**

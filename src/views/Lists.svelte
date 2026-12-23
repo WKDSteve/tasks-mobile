@@ -2,8 +2,8 @@
   // The lists (checklists) the hub gives this phone: a quick line in, a tick, a photo. Which lists a phone sees is the
   // hub's to judge (the class of each list, a private one is not there, MOB-02); the page shows what it is sent and
   // writes only an entry (a new one, ticked or opened again, a photo): never the class of a list. Lists are read
-  // while the PC can be reached; a write waits in the queue when it cannot, and the list says so. All text is shown as text, hidden characters made
-  // visible (MSEC-05).
+  // while the PC can be reached; a write waits in the queue when it cannot, and the list says so. All text is shown as
+  // text, hidden characters made visible (MSEC-05).
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import type { Lang, Translate } from '../lib/i18n';
@@ -29,6 +29,11 @@
   function waits(item: (typeof waiting)[number]): string {
     if (item.op.op === 'entry_add') return item.op.title;
     return item.op.op === 'upload' ? `${item.label}: ${lt('photo')}` : item.label;
+  }
+
+  /** A tick that was not taken (no right, a full queue) goes back in the box too. */
+  async function tick(entry: ListEntry, box: HTMLInputElement): Promise<void> {
+    if (!(await tickEntry(app, entry, box.checked))) box.checked = entry.done;
   }
 
   async function add(event: SubmitEvent): Promise<void> {
@@ -93,7 +98,7 @@
       </section>
     {/if}
     {#if detail.entries.length === 0}
-      <p class="muted">{lt('empty')}</p>
+      <p class="muted">{lt(detail.partial ? 'entries_need_pc' : 'empty')}</p>
     {:else}
       <ul class="entries">
         {#each detail.entries as entry (entry.id)}
@@ -103,7 +108,7 @@
                 type="checkbox"
                 checked={pendingTick(app, entry) ?? entry.done}
                 disabled={app.busy || !canChange}
-                onchange={(e) => void tickEntry(app, entry, e.currentTarget.checked)}
+                onchange={(e) => void tick(entry, e.currentTarget)}
                 data-entry={entry.id}
               />
               <span class="untrusted" class:done={entry.done}>{markHidden(entry.title)}</span>
@@ -116,7 +121,7 @@
         {/each}
       </ul>
     {/if}
-    {#if detail.partial}<p class="muted" role="status">{lt('partial')}</p>{/if}
+    {#if detail.partial && detail.entries.length > 0}<p class="muted" role="status">{lt('partial')}</p>{/if}
   {/if}
 {:else}
   <p><button onclick={() => (app.screen = 'today')}>← {t('nav.today')}</button></p>
@@ -129,12 +134,13 @@
     {:else if app.lists.length === 0}
       <p class="muted">{lt('none')}</p>
     {:else}
+      {#if app.listsKept}<p class="muted" role="status">{lt('kept')}</p>{/if}
       <ul class="rows">
         {#each app.lists as l (l.id)}
           <li>
             <button class="row" data-list={l.id} onclick={() => void app.openList(l)}>
               <span class="title untrusted">{markHidden(l.title)}</span>
-              <span class="muted">{lt('count', { open: l.open, total: l.total })}</span>
+              {#if !app.listsKept}<span class="muted">{lt('count', { open: l.open, total: l.total })}</span>{/if}
             </button>
           </li>
         {/each}

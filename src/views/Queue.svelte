@@ -78,7 +78,7 @@
           <p class="muted" data-testid="unknown-upload-help">{t('queue.unknown_upload_help')}</p>
         {:else if item.state === 'unknown'}
           <p class="muted">{t('queue.unknown_help')}</p>
-        {:else if item.state === 'conflict' && item.current !== GONE}
+        {:else if item.state === 'conflict' && item.current !== GONE && !item.scope.startsWith('_list-')}
           <p class="muted">{t('queue.conflict_help')}</p>
         {/if}
         {#if item.state !== 'sending'}

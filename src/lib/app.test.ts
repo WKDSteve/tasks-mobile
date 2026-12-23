@@ -4,9 +4,9 @@ import { FakeSource } from './fakeSource';
 import { pointResult } from './typed.svelte';
 import { MAX_WAITING_BYTES, memoryFileStore } from './attach';
 import { restoreDraft, type KeptDraft } from './capture';
-import { memoryStore } from './storage';
-import type { KeptView } from './storage';
-import { HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
+import { memoryStore, restoreLists } from './storage';
+import type { KeptLists, KeptView } from './storage';
+import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
 import { loginAt } from './device';
@@ -110,7 +110,7 @@ function deps(fake: FakeSource, over: Partial<AppDeps> = {}): AppDeps & { views:
     viewStore: views,
     queueStore: { load: () => queue.load(), save: (v) => queue.save(v), clear: () => queue.clear() },
     now: () => new Date('2026-01-01T00:00:00Z'),
-    newId: () => `id-${String((n += 1)).padStart(8, '0')}`,
+    newId: () => `00000000-0000-4000-8000-${String((n += 1)).padStart(12, '0')}`,
     views,
     ...over,
   };
@@ -2172,7 +2172,7 @@ describe('the page Lists on the fake hub', () => {
     await expect(fake.list('_list-aha')).rejects.toBeInstanceOf(HubRefused);
     await expect(fake.list('_list-kaputt')).rejects.toBeInstanceOf(HubRefused);
     await expect(fake.list('_list-gibt-es-nicht')).rejects.toMatchObject({ status: 404 });
-    const out = await fake.write('c1', { op: 'entry_add', list: '_list-aha', title: 'sneak' });
+    const out = await fake.write('c1', { op: 'entry_add', list: '_list-aha', id: '_list-aha/x', title: 'sneak' });
     expect(out).toMatchObject({ ok: false, code: 'not_found' });
     const set = await fake.write('c2', { op: 'entry_set', id: '_list-aha/geheim', done: true });
     expect(set).toMatchObject({ ok: false, code: 'not_found' });
@@ -2225,7 +2225,7 @@ describe('the page Lists on the fake hub', () => {
     expect(fake.writes).toHaveLength(0);
     await addEntry(app, 'Salz');
     for (const w of fake.writes) expect(Object.keys(w.op).sort()).not.toContain('class');
-    expect(Object.keys(fake.writes[0]!.op).sort()).toEqual(['list', 'op', 'title']);
+    expect(Object.keys(fake.writes[0]!.op).sort()).toEqual(['id', 'list', 'op', 'title']);
   });
 
   it('a phone below `create` or `change` writes nothing to a list', async () => {
@@ -2410,5 +2410,96 @@ describe('the lists without the PC: what is written waits', () => {
     expect(JSON.stringify(app.notice)).not.toContain('Geheim');
     await app.dropUnread();
     expect([app.unread, queue.value]).toEqual([0, []]);
+  });
+
+  it('an entry whose answer was lost keeps its id and is there once after "send again"', async () => {
+    const { fake, app } = await opened();
+    const real = fake.write.bind(fake);
+    fake.write = async (id, op) => {
+      await real(id, op);
+      throw new AnswerLost();
+    };
+    await addEntry(app, 'Eier #kuehl');
+    expect(app.pending.map((i) => i.state)).toEqual(['unknown']);
+    expect(app.pending[0]!.op).toMatchObject({ title: 'Eier', tags: ['kuehl'] });
+    fake.write = real;
+    await app.retry(app.pending[0]!.clientOpId);
+    expect(app.pending).toEqual([]);
+    expect((await fake.list('_list-einkauf')).entries.filter((e) => e.title === 'Eier')).toHaveLength(1);
+  });
+
+  it('an entry written while the page is reading the vault goes out with the run after it', async () => {
+    const { fake, app } = await opened();
+    const real = fake.vault.bind(fake);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let reading: () => void = () => {};
+    const started = new Promise<void>((resolve) => (reading = resolve));
+    fake.vault = async () => {
+      reading();
+      await gate;
+      return real();
+    };
+    const run = app.refresh();
+    await started; // what waited was sent already
+    const added = addEntry(app, 'Eier');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    release();
+    await Promise.all([run, added]);
+    expect(app.pending).toEqual([]);
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it('a line of #tags only is no entry, and says so', async () => {
+    const { fake, app } = await opened();
+    expect(await addEntry(app, ' #sap  #hiva')).toBe(false);
+    expect(app.notice?.key).toBe('lists.only_tags');
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it('keeps ids and titles of the lists, no entry and no private list, and an entry can be written after a restart', async () => {
+    const listStore = memoryStore<KeptLists>();
+    const { fake, d } = await opened({ listStore });
+    expect(listStore.value?.lists).toEqual([{ id: '_list-einkauf', title: 'Einkauf' }, { id: '_list-ideen', title: 'Ideen' }]);
+    expect(JSON.stringify(listStore.value)).not.toMatch(/Milch|Aha|Kaputte/);
+
+    fake.offline = true;
+    const app = new App(d);
+    await app.start(null);
+    await app.openLists();
+    expect([app.listsKept, app.lists?.map((l) => l.title)]).toEqual([true, ['Einkauf', 'Ideen']]);
+    await app.openList(app.lists![0]!);
+    expect(await addEntry(app, 'Eier')).toBe(true);
+    expect(app.pending).toHaveLength(1);
+    // A list this phone may not see any more goes from the copy with the next answer, without opening the lists.
+    const lists = await fake.lists().catch(() => null);
+    expect(lists).toBeNull();
+    fake.offline = false;
+    fake.lists = async () => ({ lists: [{ id: '_list-ideen', title: 'Ideen', total: 1, open: 1, etag: 'e' }] });
+    await app.refresh();
+    expect(app.listsKept).toBe(false);
+    expect(listStore.value?.lists.map((l) => l.id)).toEqual(['_list-ideen']);
+    await app.forget();
+    expect([listStore.value, app.lists, app.listView]).toEqual([null, null, null]);
+  });
+
+  it('kept lists older than 14 days, or a phone the hub gives no lists, leave nothing kept', async () => {
+    const listStore = memoryStore<KeptLists>();
+    listStore.value = { at: '2025-12-17T00:00:00Z', lists: [{ id: '_list-a', title: 'Alt' }] };
+    const fake = new FakeSource();
+    const old = new App(deps(fake, { listStore }));
+    await old.start(null);
+    expect([old.lists, listStore.value]).toEqual([null, null]);
+    listStore.value = { at: '2025-12-31T00:00:00Z', lists: [{ id: '_list-a', title: 'Neu' }] };
+    fake.lists = () => Promise.reject(new HubRefused(403, 'not_for_devices', 'not released'));
+    const refused = new App(deps(fake, { listStore }));
+    await refused.start(null);
+    expect([refused.lists, listStore.value]).toEqual([null, null]);
+  });
+
+  it('checks kept lists when they are read back', () => {
+    const at = '2026-01-01T00:00:00Z';
+    expect(restoreLists({ at, lists: [{ id: '_list-a', title: 'A', more: 1 }, { id: 'garden', title: 'x' }, { id: '_list-b', title: 5 }, null] })).toEqual({ at, lists: [{ id: '_list-a', title: 'A' }] });
+    for (const bad of [null, 'x', {}, { at }, { at: 5, lists: [] }]) expect(restoreLists(bad)).toBeNull();
   });
 });

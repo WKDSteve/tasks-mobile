@@ -23,7 +23,7 @@ test('an entry is added, ticked and shown again from the hub', async ({ page }) 
   await expect(page.getByTestId('list-title')).toContainText('Einkauf');
   await page.getByTestId('list-line').fill('Eier');
   await page.getByTestId('list-add').click();
-  const eier = page.locator('input[data-entry^="_list-einkauf/n"]').first();
+  const eier = page.locator('input[data-entry^="_list-einkauf/2"]').first();
   await expect(page.getByText('Eier')).toBeVisible();
   await expect(eier).not.toBeChecked();
   await eier.check();
@@ -70,7 +70,7 @@ test('a list gone meanwhile: the words are shown and can be copied, and what doe
     const tx = db.transaction('queue', 'readwrite');
     tx.objectStore('queue').put(
       [
-        { ...base, clientOpId: 'abcdefgh-1', op: { op: 'entry_add', list: '_list-fort', title: 'Geschenk' } },
+        { ...base, clientOpId: 'abcdefgh-1', op: { op: 'entry_add', list: '_list-fort', id: '_list-fort/20260101-000000-0123456789abcdef0123456789abcdef', title: 'Geschenk' } },
         { ...base, clientOpId: 'abcdefgh-2', op: { op: 'entry_later', title: 'Geheim' } },
       ],
       'items',
@@ -95,4 +95,32 @@ test('a list gone meanwhile: the words are shown and can be copied, and what doe
   expect(scan.violations).toEqual([]);
   await unread.getByRole('button').click();
   await expect(unread).toHaveCount(0);
+});
+
+test('after a restart without the PC the titles of the lists are there, and an entry can be written', async ({ page }) => {
+  // The PC is away from the start of the page on.
+  await page.addInitScript(() => {
+    let hub: { offline: boolean };
+    Object.defineProperty(window, '__fakeHub', {
+      get: () => hub,
+      set: (made: { offline: boolean }) => {
+        hub = made;
+        hub.offline = sessionStorage.getItem('away') === '1';
+      },
+    });
+  });
+  await open(page, '/', 'start');
+  await page.getByTestId('open-lists').click();
+  await expect(page.locator('[data-list="_list-einkauf"]')).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem('away', '1'));
+  await page.reload();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
+  await page.getByTestId('open-lists').click();
+  await page.locator('[data-list="_list-einkauf"]').click();
+  await page.getByTestId('list-line').fill('Eier');
+  await page.getByTestId('list-add').click();
+  await expect(page.getByTestId('list-waiting')).toContainText('Eier');
+  expect(await page.content()).not.toContain('Milch');
+  const scan = await new AxeBuilder({ page }).analyze();
+  expect(scan.violations).toEqual([]);
 });

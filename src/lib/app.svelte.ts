@@ -9,8 +9,7 @@ import { filesOf, WriteQueue, type Pending, type QueueStore } from './queue';
 import { allows, DEFAULT_RIGHTS, rightsOf, type Right } from './rights';
 import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
-import type { KeptView } from './storage';
-import { isFresh } from './storage';
+import { isFresh, type KeptLists, type KeptView } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
 import { addDays } from './dayGrid';
@@ -42,6 +41,8 @@ export interface AppDeps {
   fake: boolean;
   viewStore: CacheStore<KeptView>;
   queueStore: QueueStore;
+  /** The ids and titles of the lists, so that an entry can be written without the PC after a restart. */
+  listStore?: CacheStore<KeptLists>;
   /** Where the files of a capture wait until they are sent (memory when not given). */
   fileStore?: FileStore;
   /** The bytes this phone still has for the page, if it says (`navigator.storage.estimate`). */
@@ -259,6 +260,11 @@ export class App {
       this.viewAt = kept.at;
       this.fromFile = kept.from === 'file';
     }
+    const lists = (await this.deps.listStore?.load()) ?? null;
+    if (lists && isFresh(lists, this.deps.now())) {
+      this.lists = lists.lists.map((l) => ({ ...l, total: 0, open: 0, etag: null }));
+      this.listsKept = true;
+    } else await this.deps.listStore?.clear();
     await this.queue.load(kept ? new Set(kept.view.areas.map((a) => a.name)) : null);
     await this.readPush();
     if (this.deps.fake) {
@@ -478,6 +484,7 @@ export class App {
       if (this.notice?.tone === 'error' && this.notice.key.startsWith('error.')) this.notice = null;
       await this.deps.viewStore.save({ view, at: this.viewAt });
       await this.readMeetings(source);
+      if (this.listsKept) await this.readLists();
       if (this.screen === 'checklist' && this.openedList) await this.readList(this.openedList);
       await this.renewPush(source);
     } catch (error) {
@@ -775,6 +782,8 @@ export class App {
   listsRefused = $state(false);
   /** The list opened with its entries; null: none. */
   listView = $state<ListDetail | null>(null);
+  /** The lists are the copy kept on the phone (ids and titles only), not what the hub said now. */
+  listsKept = $state(false);
   /** The id of the list the page has open: an answer for another list (a slow one of a list left meanwhile) is dropped. */
   private openedList: string | null = null;
 
@@ -790,17 +799,23 @@ export class App {
     try {
       this.lists = (await this.source.lists()).lists;
       this.listsRefused = false;
+      this.listsKept = false;
+      // The copy is replaced as a whole: a list this phone may not see any more is gone from it too.
+      await this.deps.listStore?.save({ at: this.deps.now().toISOString(), lists: this.lists.map(({ id, title }) => ({ id, title })) });
     } catch (error) {
       if (error instanceof HubRefused && (error.code === 'not_for_devices' || error.status === 404)) {
         this.lists = null;
         this.listsRefused = true;
+        this.listsKept = false;
+        await this.deps.listStore?.clear();
       } else this.failed(error);
     }
   }
 
   async openList(brief: ListBrief): Promise<void> {
     this.screen = 'checklist';
-    this.listView = null;
+    // Without the PC the entries are not there, but one can be written (`partial`: there are more than shown).
+    this.listView = this.connection === 'live' ? null : { list: brief, entries: [], partial: true };
     this.openedList = brief.id;
     await this.readList(brief.id);
   }
@@ -827,7 +842,8 @@ export class App {
    * stopped (no hub, no session) is the refresh's to say and to plan again.
    */
   async sendList(): Promise<void> {
-    if (!this.source || this.connection !== 'live') return;
+    // A refresh on its way may have sent already what waited then: one more follows it.
+    if (!this.source || this.connection !== 'live') return this.refresh();
     if ((await this.queue.flush(this.source)).stopped) return this.refresh();
     if (this.openedList) await this.readList(this.openedList);
   }
@@ -1574,6 +1590,12 @@ export class App {
     await this.queue.drop(clientOpId);
   }
 
+  /** A slug for a new entry that no other has: the time (UTC, as the engine writes it) and a whole random id. */
+  newEntrySlug(): string {
+    const time = this.deps.now().toISOString().replace(/[-:]/g, '').slice(0, 15).replace('T', '-');
+    return `${time}-${this.deps.newId().replace(/-/g, '')}`;
+  }
+
   /** Drop what was kept and did not read back. */
   dropUnread(): Promise<void> {
     return this.queue.dropUnread();
@@ -1589,6 +1611,11 @@ export class App {
     this.source = this.deps.fake ? this.deps.source(null) : null;
     await this.deps.viewStore.clear();
     await this.queue.clear();
+    await this.deps.listStore?.clear();
+    this.lists = null;
+    this.listView = null;
+    this.openedList = null;
+    this.listsKept = false;
     this.discardForm();
     this.view = null;
     this.viewAt = null;
