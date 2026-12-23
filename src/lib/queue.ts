@@ -148,7 +148,7 @@ function validOp(value: unknown): value is QueueOp {
     case 'entry_add': {
       const { title, id, list, tags } = op;
       if (typeof id !== 'string' || !id.startsWith(`${String(list)}/`) || !NEW_ENTRY.test(id.slice(String(list).length + 1))) return false;
-      if (tags !== undefined && !(Array.isArray(tags) && tags.length <= 20 && tags.every((x) => typeof x === 'string' && x.length <= MAX_LINE))) return false;
+      if (tags !== undefined && !(Array.isArray(tags) && tags.length <= MAX_LINE && tags.every((x) => typeof x === 'string' && x.length <= MAX_LINE))) return false;
       return isListId(list) && typeof title === 'string' && title.trim() !== '' && title.length <= MAX_LINE && !/\p{Cc}/u.test(title) && op['body'] === undefined;
     }
     case 'entry_set':

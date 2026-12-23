@@ -633,6 +633,11 @@ describe('writes to a list (they wait like any other, their scope is the list)',
     }
   });
 
+  it('an entry with more #tags than the engine takes reads back: the engine says it, its words are not lost', () => {
+    const op = { ...ADD, tags: Array.from({ length: 30 }, (_, i) => `t${i}`) };
+    expect(restore([{ clientOpId: 'abcdefgh-1', scope: '_list-a', label: 'Einkauf', queuedAt: '2026-01-01', state: 'waiting', op }], null)).toHaveLength(1);
+  });
+
   it('an entry sent again whose id is taken: done with its own words, a conflict with other words, unclear when not read', async () => {
     const entry = (title: string) => async () => ({
       list: { id: '_list-a', title: 'Einkauf', total: 1, open: 1, etag: 'e' },

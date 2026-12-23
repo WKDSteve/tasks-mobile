@@ -2497,6 +2497,23 @@ describe('the lists without the PC: what is written waits', () => {
     expect([listStore.value, app.lists, app.listView]).toEqual([null, null, null]);
   });
 
+  it('an answer that comes after the phone was disconnected leaves no title of a list on it', async () => {
+    const listStore = memoryStore<KeptLists>();
+    const { fake, app } = await opened({ listStore });
+    const answer = await fake.lists();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fake.lists = async () => {
+      await gate;
+      return answer;
+    };
+    const reading = app.openLists();
+    await app.forget();
+    release();
+    await reading;
+    expect([listStore.value, app.lists]).toEqual([null, null]);
+  });
+
   it('kept lists older than 14 days, or a phone the hub gives no lists, leave nothing kept', async () => {
     const listStore = memoryStore<KeptLists>();
     listStore.value = { at: '2025-12-17T00:00:00Z', lists: [{ id: '_list-a', title: 'Alt' }] };

@@ -797,7 +797,11 @@ export class App {
   private async readLists(): Promise<void> {
     if (!this.source || this.connection !== 'live') return;
     try {
-      this.lists = (await this.source.lists()).lists;
+      const epoch = this.deviceEpoch;
+      const { lists } = await this.source.lists();
+      // The phone was disconnected meanwhile: nothing of the answer stays on it.
+      if (epoch !== this.deviceEpoch) return;
+      this.lists = lists;
       this.listsRefused = false;
       this.listsKept = false;
       // The copy is replaced as a whole: a list this phone may not see any more is gone from it too.
