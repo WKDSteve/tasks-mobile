@@ -10,10 +10,8 @@
   import Capture from './views/Capture.svelte';
   import Queue from './views/Queue.svelte';
   import TaskView from './views/TaskView.svelte';
-  import Learn from './views/Learn.svelte';
   import PathList from './views/PathList.svelte';
   import MeetingList from './views/MeetingList.svelte';
-  import MeetingView from './views/MeetingView.svelte';
 
   let { app, shared, storageMissing }: { app: App; shared: Shared | null; storageMissing: boolean } = $props();
 
@@ -25,6 +23,8 @@
     preloaded = true;
     preloadViews([
       () => import('./lib/update').then((m) => m.startUpdateNotice(app, lang)),
+      () => import('./views/Learn.svelte'),
+      () => import('./views/MeetingView.svelte'),
       () => import('./views/ContactList.svelte'),
       () => import('./views/ContactView.svelte'),
       () => import('./views/ContactForm.svelte'),
@@ -84,7 +84,10 @@
   {:else if app.screen === 'today'}
     <Today {app} {t} />
   {:else if app.screen === 'learn'}
-    <Learn {app} {t} />
+    <!-- Fetched ahead at rest, so it opens at once and offline: not part of the start. -->
+    {#await import('./views/Learn.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'paths'}
     <PathList {app} {t} />
   {:else if app.screen === 'pathmap'}
@@ -119,7 +122,10 @@
         >{t('screen.load_failed')}</p
       >{/await}
   {:else if app.screen === 'meeting'}
-    <MeetingView {app} {t} />
+    <!-- Like the page Lernen: fetched ahead, not part of the start. -->
+    {#await import('./views/MeetingView.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'reports'}
     {#await import('./views/Reports.svelte') then view}<view.default {app} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
         >{t('screen.load_failed')}</p

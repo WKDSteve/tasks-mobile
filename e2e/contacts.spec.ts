@@ -64,7 +64,7 @@ test('the views with data on the phone are fetched after the start, without bein
   page.on('request', (request) => fetched.push(request.url()));
   await open(page, '/', 'start');
   // Never opened here: the service worker has them from this fetch, so they open offline later too.
-  for (const view of ['ContactList', 'ContactView', 'ContactForm', 'PathView']) {
+  for (const view of ['Learn', 'MeetingView', 'ContactList', 'ContactView', 'ContactForm', 'PathView']) {
     await expect.poll(() => fetched.some((url) => url.includes(view)), { message: view }).toBe(true);
   }
 });
