@@ -43,8 +43,17 @@
   }
 
   /** A tick that was not taken (no right, a full queue) goes back in the box too. */
+  // The tick on its way: once it is sent it waits no more, and the list is not read again yet. Without this the box would
+  // jump back to its old state in between.
+  let ticking = $state.raw<{ id: string; done: boolean } | null>(null);
+
   async function tick(entry: ListEntry, box: HTMLInputElement): Promise<void> {
-    if (!(await tickEntry(app, entry, box.checked))) box.checked = entry.done;
+    ticking = { id: entry.id, done: box.checked };
+    try {
+      if (!(await tickEntry(app, entry, box.checked))) box.checked = entry.done;
+    } finally {
+      ticking = null;
+    }
   }
 
   async function add(event: SubmitEvent): Promise<void> {
@@ -117,7 +126,7 @@
             <label class="tick">
               <input
                 type="checkbox"
-                checked={pendingTick(app, entry) ?? entry.done}
+                checked={pendingTick(app, entry) ?? (ticking?.id === entry.id ? ticking.done : entry.done)}
                 disabled={app.busy || !canChange}
                 onchange={(e) => void tick(entry, e.currentTarget)}
                 data-entry={entry.id}

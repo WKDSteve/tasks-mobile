@@ -33,6 +33,35 @@ test('an entry is added, ticked and shown again from the hub', async ({ page }) 
   expect(scan.violations).toEqual([]);
 });
 
+test('a tick stays while the list is read again, however slow the hub is', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('open-lists').click();
+  await page.locator('[data-list="_list-einkauf"]').click();
+  const box = page.locator('input[data-entry]:not(:checked)').first();
+  const entry = await box.getAttribute('data-entry');
+  // What the box shows in every frame from the tick on, until the slow list was read again.
+  const seen = await page.evaluate(async (id) => {
+    const hub = (window as unknown as { __fakeHub: { list(id: string): Promise<unknown> } }).__fakeHub;
+    const read = hub.list.bind(hub);
+    let done = false;
+    hub.list = async (list) => {
+      await new Promise((go) => setTimeout(go, 400));
+      const answer = await read(list);
+      setTimeout(() => (done = true), 100);
+      return answer;
+    };
+    const input = () => document.querySelector<HTMLInputElement>(`input[data-entry="${id}"]`);
+    input()!.click();
+    const states = new Set<boolean>();
+    while (!done) {
+      await new Promise((go) => requestAnimationFrame(go));
+      states.add(input()!.checked);
+    }
+    return [...states];
+  }, entry);
+  expect(seen).toEqual([true]);
+});
+
 test('without the PC an entry and a tick wait in sight and go out when it is back', async ({ page }) => {
   await open(page, '/', 'start');
   await page.getByTestId('open-lists').click();
