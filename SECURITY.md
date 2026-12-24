@@ -20,8 +20,10 @@ keys first (appkit, plan "Mobile Basis").
   answered the same way, without the pairing screen. The session token lives in memory only, never in storage, a
   cookie, the address or a log.
 - The PC revokes a device (control secret); the page then shows the pairing screen and says the device was
-  disconnected. "Disconnect and delete the data" on the phone forgets the key there; the PC keeps the device in its
-  list until it is revoked there.
+  disconnected. "Disconnect and delete the data" on the phone (under "Waiting", behind a question) is its way to sign
+  out: the hub ends the session at once (`POST /api/session/logout`), and the key and the data on the phone go whether
+  the hub answers or not. The PC keeps the device in its list until it is revoked there.
+- A session has no idle limit: it ends with that sign-out, when the device is revoked, or when the hub restarts.
 - A hub that does not know devices yet takes the code the old way (`/auth/exchange`): the session then ends with the
   page.
 - Every request carries the token as a bearer header; no cookie, no cache, no referrer.

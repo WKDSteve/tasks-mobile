@@ -248,8 +248,11 @@ export class HubSource implements DataSource {
     return pushKey(await this.read('/api/push/key'));
   }
 
-  /** A change of the subscription is said again on the next turn-on; a lost answer is a failure the page says. */
-  private async pushPost(path: string, body: unknown): Promise<void> {
+  /**
+   * A small POST whose answer says nothing but that it was taken. A change of the subscription is said again on the next
+   * turn-on; a lost answer is a failure the page says.
+   */
+  private async post(path: string, body: unknown): Promise<void> {
     let response: Response;
     try {
       response = await this.client.request(path, {
@@ -265,11 +268,15 @@ export class HubSource implements DataSource {
   }
 
   pushSubscribe(body: PushSubscriptionBody): Promise<void> {
-    return this.pushPost('/api/push/subscribe', body);
+    return this.post('/api/push/subscribe', body);
   }
 
   pushUnsubscribe(): Promise<void> {
-    return this.pushPost('/api/push/unsubscribe', {});
+    return this.post('/api/push/unsubscribe', {});
+  }
+
+  signOut(): Promise<void> {
+    return this.post('/api/session/logout', {});
   }
 
   async testingSheets(id: string): Promise<string[] | null> {

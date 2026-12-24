@@ -124,4 +124,6 @@ export interface DataSource {
   pushSubscribe(body: PushSubscriptionBody): Promise<void>;
   /** Unsubscribe this device from every notice. */
   pushUnsubscribe(): Promise<void>;
+  /** The hub ends the session of this source: its token is dead at once, not only when the hub restarts. */
+  signOut(): Promise<void>;
 }

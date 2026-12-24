@@ -1609,6 +1609,9 @@ export class App {
   async forget(): Promise<void> {
     this.deviceEpoch += 1;
     if (this.pushState === 'on') await this.disablePush(false);
+    // The hub ends the session too, else its token would live on there until a restart. Not waited for: what is on this
+    // phone goes whether the hub answers or not.
+    this.source?.signOut().catch(() => {});
     await this.deps.device.forget();
     if (this.notice?.op !== undefined) this.notice = null;
     this.token = null;

@@ -609,6 +609,14 @@ export class FakeSource implements DataSource, FakeControls {
     this.pushed = null;
   }
 
+  /** How often a session was ended. */
+  signedOut = 0;
+
+  async signOut(): Promise<void> {
+    this.reachable();
+    this.signedOut += 1;
+  }
+
   private entry(t: FakeTask): Record<string, unknown> {
     const open = (t.questions ?? []).filter((q) => q.chosen === undefined).length;
     return {

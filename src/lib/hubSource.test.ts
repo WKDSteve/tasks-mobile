@@ -72,6 +72,13 @@ describe('HubSource', () => {
     }
   });
 
+  it('ends its own session with a POST that names nothing', async () => {
+    const h = hub({ '/api/session/logout': () => json({}) });
+    await new HubSource(h.fetch, TOKEN).signOut();
+    expect(h.calls.map((c) => [c.init.method, c.url, c.init.body])).toEqual([['POST', '/api/session/logout', '{}']]);
+    expect(new Headers(h.calls[0]!.init.headers).get('Authorization')).toBe(`Bearer ${TOKEN}`);
+  });
+
   it('reads the classes before the snapshot and shows only what may be shown (MOB-02)', async () => {
     const h = hub(vaultRoutes);
     const view = await new HubSource(h.fetch, TOKEN).vault();

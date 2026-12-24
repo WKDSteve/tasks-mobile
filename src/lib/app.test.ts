@@ -95,6 +95,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       pushKey: () => gate(() => fake.pushKey()),
       pushSubscribe: (body) => gate(() => fake.pushSubscribe(body)),
       pushUnsubscribe: () => gate(() => fake.pushUnsubscribe()),
+      signOut: () => gate(() => fake.signOut()),
     };
   };
 }
@@ -990,6 +991,30 @@ describe('pairing', () => {
     await app.forget();
     expect(device.paired).toBe(false);
     expect(app.screen).toBe('pair');
+  });
+
+  it('ends the session at the hub when it is disconnected', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { fake: false, device: fakeDevice(true) }));
+    await app.start(null);
+    expect(fake.signedOut).toBe(0);
+    await app.forget();
+    expect(fake.signedOut).toBe(1);
+  });
+
+  it('deletes everything on this phone without waiting for a hub that does not answer the sign-out', async () => {
+    for (const answer of [() => new Promise<void>(() => {}), () => Promise.reject(new Unreachable(null))]) {
+      const fake = new FakeSource();
+      fake.signOut = answer;
+      const device = fakeDevice(true);
+      const d = deps(fake, { fake: false, device });
+      const app = new App(d);
+      await app.start(null);
+      await app.forget();
+      expect(device.paired).toBe(false);
+      expect(d.views.value).toBeNull();
+      expect(app.screen).toBe('pair');
+    }
   });
 });
 

@@ -91,6 +91,7 @@ function source(answers: ((op: QueueOp) => OpOutcome | Error)[]): DataSource & {
     pushKey: async () => 'unused',
     pushSubscribe: async () => {},
     pushUnsubscribe: async () => {},
+    signOut: async () => {},
     upload: async (id, file, name, kind) => {
       calls.push(`upload ${id} ${name} ${file.size}${kind ? ` ${kind}` : ''}`);
       const next = answers.shift();
