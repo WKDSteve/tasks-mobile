@@ -141,6 +141,25 @@ test('after a restart without the PC the titles of the lists are there, and an e
   await open(page, '/', 'start');
   await page.getByTestId('open-lists').click();
   await expect(page.locator('[data-list="_list-einkauf"]')).toBeVisible();
+  // The list is shown before its copy is written: the restart comes after that.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string>((resolve) => {
+            const open = indexedDB.open('tasks-mobile-lists', 1);
+            open.onupgradeneeded = () => open.result.createObjectStore('lists');
+            open.onsuccess = () => {
+              const get = open.result.transaction('lists', 'readonly').objectStore('lists').get('last');
+              get.onsuccess = () => {
+                open.result.close();
+                resolve(JSON.stringify(get.result ?? null));
+              };
+            };
+          }),
+      ),
+    )
+    .toContain('_list-einkauf');
   await page.evaluate(() => sessionStorage.setItem('away', '1'));
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');

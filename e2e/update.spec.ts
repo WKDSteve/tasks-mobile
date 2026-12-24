@@ -18,8 +18,8 @@ class Hub {
   down = false;
   /** The page itself still comes in its old version, only the look at it says there is a newer one. */
   stuck = false;
-  /** The look at the page is answered only after this time. */
-  slow = 0;
+  /** The look at the page is answered only once this is done (`hold`). */
+  private held: Promise<void> = Promise.resolve();
   /** How often the page asked for a newer version since it was loaded. */
   looks = 0;
   private server: Server;
@@ -39,7 +39,7 @@ class Hub {
       const headers = { 'Content-Security-Policy': POLICY, 'Permissions-Policy': PERMISSIONS, 'Cache-Control': 'no-store', 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' };
       try {
         const body = this.stuck && asked !== '/index.html' ? readFileSync(join('dist-fake', path)) : this.file(path);
-        setTimeout(() => response.writeHead(200, headers).end(body), asked === '/index.html' ? this.slow : 0);
+        void (asked === '/index.html' ? this.held : Promise.resolve()).then(() => response.writeHead(200, headers).end(body));
       } catch {
         response.writeHead(404, headers).end();
       }
@@ -59,6 +59,12 @@ class Hub {
     }
     if (!/\.(html|js)$/.test(path)) return read(path);
     return old.reduce((text, name) => text.replaceAll(name, renamed(name)), read(path).toString('utf8'));
+  }
+  /** Looks at the page wait for their answer from here on, until the returned function is called. */
+  hold(): () => void {
+    let answer = (): void => {};
+    this.held = new Promise((done) => (answer = done));
+    return answer;
   }
   async start(): Promise<string> {
     await new Promise<void>((done) => this.server.listen(0, '127.0.0.1', done));
@@ -314,10 +320,13 @@ test('with the choice a tap before the answer of the hub keeps the page: the bar
   await opened(page, hub, url);
   await chooseAuto(page);
   hub.newer = true;
-  hub.slow = 800;
+  const answer = hub.hold();
   const before = await script(page);
   await backToFront(page);
+  // The hub was asked, and does not answer before the tap.
+  await expect.poll(() => hub.looks).toBe(2);
   await page.getByRole('heading', { level: 1 }).click();
+  answer();
   await expect(page.getByTestId('update-reload')).toBeVisible();
   await page.clock.fastForward(5_000);
   expect(await script(page)).toBe(before);
