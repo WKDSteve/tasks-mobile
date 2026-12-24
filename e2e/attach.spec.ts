@@ -1,4 +1,4 @@
-import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // A capture with a photo or a voice note: shown before the task is made, kept with it offline, sent to the id the
@@ -94,8 +94,7 @@ test('offline the file waits with the task and is sent after it (MOB-08)', async
   await page.getByRole('button', { name: /Waiting/ }).click();
   await expect(page.getByTestId('queue')).toContainText('New: Seeds offline, with 1 attachments');
   expect(await uploads(page)).toEqual([]);
-  await fakeHub(page, { offline: false });
-  await page.getByRole('button', { name: 'Send now' }).click();
+  await hubBackAndSend(page);
   await expect(page.getByText('Nothing waits.')).toBeVisible();
   expect((await uploads(page)).map((u) => u.id)).toEqual(['garden/seeds-offline']);
   // The file is gone from the phone once it was taken.

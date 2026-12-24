@@ -114,3 +114,16 @@ export async function recorderGivesDataAtOnce(page: Page): Promise<void> {
     };
   });
 }
+
+/**
+ * The hub is back at the very moment "Send now" is pressed (the page shows what waits). A page without its hub asks
+ * again by itself after 5 s, 15 s and 60 s and sends then: between "the hub is back" and a press of its own, the button
+ * may be gone.
+ */
+export async function hubBackAndSend(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Send now' }).evaluate(async (button: HTMLButtonElement) => {
+    while (button.disabled) await new Promise((next) => setTimeout(next, 10));
+    (window as unknown as { __fakeHub: { offline: boolean } }).__fakeHub.offline = false;
+    button.click();
+  });
+}

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, test } from './fixtures';
 
 test('shows only the areas that may leave the PC, says it is a part, and keeps nothing else (MOB-02, MUI-06)', async ({ page }) => {
   await open(page);
@@ -73,9 +73,8 @@ test('keeps a capture offline, then sends it (MOB-08)', async ({ page }) => {
   await page.getByLabel('Title').fill('Call the plumber');
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('queue-count')).toHaveText('1');
-  await fakeHub(page, { offline: false });
   await page.getByRole('button', { name: /Waiting/ }).click();
-  await page.getByRole('button', { name: 'Send now' }).click();
+  await hubBackAndSend(page);
   await expect(page.getByText('Nothing waits.')).toBeVisible();
   await page.getByRole('button', { name: 'List' }).click();
   await expect(page.locator('[data-id="garden/call-the-plumber"]')).toBeVisible();

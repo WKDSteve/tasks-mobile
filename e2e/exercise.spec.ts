@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, test } from './fixtures';
 
 // The exercise of a learning point (rule LP-21) on the phone: the point shows its title and a button instead of its raw
 // block; a tap opens a sheet with the task, "done when" and the proof, each named, code as code and no `**` left. Its
@@ -115,9 +115,8 @@ test('offline, the result of an exercise waits in the queue with its tick and is
   await expect(page.getByTestId('queue-count')).toHaveText('1');
   expect(await writes(page)).toEqual([]);
 
-  await fakeHub(page, { offline: false });
   await page.getByRole('button', { name: /Waiting/ }).click();
-  await page.getByRole('button', { name: 'Send now' }).click();
+  await hubBackAndSend(page);
   await expect(page.getByText('Nothing waits.')).toBeVisible();
   expect(await writes(page)).toEqual([
     { op: 'node_set', id: 'garden/lernpfad-rust', point: 'borrow', state: 'learned', result: 'cargo test grün', if_match: 'e1' },

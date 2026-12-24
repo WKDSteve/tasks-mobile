@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, test } from './fixtures';
 
 // The lists on the phone: only the lists the hub releases are there (a private one, and one whose class is no known word,
 // are in no part of the page), an entry is added and ticked at once, and the page is free of axe violations.
@@ -80,10 +80,9 @@ test('without the PC an entry and a tick wait in sight and go out when it is bac
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
 
-  await fakeHub(page, { offline: false });
   await waiting.getByRole('button').click();
-  await page.getByTestId('queue').locator('li').first().waitFor();
-  await page.locator('main button.primary').first().click();
+  await expect(page.getByTestId('queue').locator('li')).toHaveCount(2);
+  await hubBackAndSend(page);
   await expect(page.getByTestId('queue')).toHaveCount(0);
 });
 
