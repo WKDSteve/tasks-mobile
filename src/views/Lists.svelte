@@ -42,11 +42,11 @@
     return item.op.op === 'upload' ? `${item.label}: ${lt('photo')}` : item.label;
   }
 
-  /** A tick that was not taken (no right, a full queue) goes back in the box too. */
   // The tick on its way: once it is sent it waits no more, and the list is not read again yet. Without this the box would
   // jump back to its old state in between.
   let ticking = $state.raw<{ id: string; done: boolean } | null>(null);
 
+  /** A tick that was not taken (no right, a full queue) goes back in the box too. */
   async function tick(entry: ListEntry, box: HTMLInputElement): Promise<void> {
     ticking = { id: entry.id, done: box.checked };
     try {

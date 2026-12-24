@@ -55,8 +55,11 @@ export function fetchWorker(): void {
     .catch(() => {});
 }
 
-/** Lets the waiting service worker take over (it does so only when asked, `public/sw.js`), then reloads the page. */
-export async function reloadPage(): Promise<void> {
+/**
+ * Lets the waiting service worker take over (it does so only when asked, `public/sw.js`), then reloads the page, unless
+ * `still` says no by then: the worker may take a moment.
+ */
+export async function reloadPage(still: () => boolean = () => true): Promise<void> {
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined;
   const waiting = (await workers?.getRegistration().catch(() => undefined))?.waiting;
   if (workers && waiting) {
@@ -66,7 +69,7 @@ export async function reloadPage(): Promise<void> {
       waiting.postMessage('take');
     });
   }
-  location.reload();
+  if (still()) location.reload();
 }
 
 export function startUpdateNotice(app: App, lang: Lang): void {

@@ -43,16 +43,21 @@
   let taken = $state(justTaken(runningFiles()));
   const shown = $derived(newer !== '' && !later);
 
-  // A touch or a key since the page was opened or came to the front: the person is at work here.
+  // A touch or a key since the page was opened, left or came to the front: the person is at work here.
   let touched = false;
+
+  /** Nobody is at work here and nothing would be lost. */
+  function calm(): boolean {
+    const going = document.querySelector('.recording, dialog[open]') !== null || [...typedInto].some((f) => f.isConnected && f.value.trim() !== '');
+    return !touched && atRest(app, typedNow(), going);
+  }
 
   /** Takes the newer page without a tap where that was chosen and nothing is in the way; else the bar stays. */
   async function byItself(): Promise<void> {
-    if (!newer || reloading || !isAuto() || app.connection !== 'live') return;
-    const going = document.querySelector('.recording, dialog[open]') !== null || [...typedInto].some((f) => f.isConnected && f.value.trim() !== '');
-    if (!atRest(app, typedNow(), going) || !mayTry(newer)) return;
+    if (!newer || reloading || !isAuto() || app.connection !== 'live' || !calm() || !mayTry(newer)) return;
     reloading = true;
-    await reloadPage();
+    await reloadPage(calm);
+    reloading = false;
   }
 
   let lookedAt = -GAP_MS;
@@ -70,7 +75,7 @@
     newer = other;
     if (!other) return;
     fetchWorker();
-    if (!touched) await byItself();
+    await byItself();
   }
 
   // The hub answers (again): after its restart it may serve a newer page. The return to the front reads again too.
@@ -84,11 +89,11 @@
   });
 
   function visible(): void {
+    touched = false;
     if (document.visibilityState !== 'visible') {
       void byItself();
       return;
     }
-    touched = false;
     later = false;
     if (newer) void byItself();
     else void check();

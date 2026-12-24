@@ -323,6 +323,26 @@ test('with the choice a tap before the answer of the hub keeps the page: the bar
   expect(await script(page)).toBe(before);
 });
 
+test('with the choice a text begun while the new worker takes over is not lost', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  await chooseAuto(page);
+  // A worker that waits and takes its time: the page asks it, and goes on after a while without its answer.
+  await page.evaluate(() => {
+    const slow = { waiting: { postMessage: () => document.body.setAttribute('data-asked', '') }, update: () => Promise.resolve() };
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', { value: () => Promise.resolve(slow) });
+  });
+  hub.newer = true;
+  const before = await script(page);
+  await backToFront(page);
+  await expect(page.locator('body[data-asked]')).toBeAttached();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByLabel('Title').fill('Half a thought');
+  await page.clock.fastForward(5_000);
+  await expect(page.getByTestId('update-reload')).toBeEnabled();
+  expect(await script(page)).toBe(before);
+  await expect(page.getByLabel('Title')).toHaveValue('Half a thought');
+});
+
 test('a new version that does not arrive is tried once by itself, then the bar asks', async ({ page, hub, url }) => {
   await opened(page, hub, url);
   await chooseAuto(page);
