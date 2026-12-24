@@ -9,6 +9,7 @@ import { isAreaName, isListId, isTaskId, MAX_LISTS, MAX_NEXT, statusCounts, task
 import type { QueueStore } from './queue';
 import type { AreaInfo, NextPick, Status, TaskBrief, VaultView } from './types';
 import { STATUSES } from './types';
+import { heldClaim } from './claims';
 import { isRemindTime } from './remind';
 
 const DB = 'tasks-mobile';
@@ -40,6 +41,7 @@ function brief(value: unknown): TaskBrief | null {
     openQuestions: Number.isInteger(v['openQuestions']) && (v['openQuestions'] as number) > 0 ? (v['openQuestions'] as number) : 0,
     // An acceptance list stays one offline: the switch of the list hides it in the kept copy too.
     ...(v['acceptanceList'] === true ? { acceptanceList: true as const } : {}),
+    ...heldClaim(v['claim']),
     etag: typeof v['etag'] === 'string' ? v['etag'].slice(0, 200) : null,
   };
 }

@@ -55,6 +55,11 @@ export interface TaskBrief {
    * the hub sends, no rule of the engine; absent: not tagged, or a hub that sends no tags.
    */
   acceptanceList?: true;
+  /**
+   * Somebody works on it now: the claim while it holds, its parts unread (`claims.ts`, `claimWords.ts`); absent: free,
+   * run out, or a hub that does not send it.
+   */
+  claim?: Record<string, unknown>;
   /** The version the engine read: every change sends it back (`if_match`), so a newer file is never overwritten. */
   etag: string | null;
 }

@@ -34,13 +34,12 @@ self.addEventListener('activate', (event) => {
 // Notices of the hub (Web Push): the kind and at most an id, never a title or text (PWA-06). Anything else that arrives
 // is not shown. Same checks as `readNotice` in `src/lib/push.ts`.
 const KINDS = ['remind', 'decision', 'meeting', 'meeting_end', 'milestone'];
-// The kinds whose id is a meeting.
 const MEETING_KINDS = ['meeting', 'meeting_end'];
 const TASK_ID = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const WORDS = {
   de: {
     remind: 'Eine Erinnerung ist fällig.',
-    // the hub's notice of the day (tasks-desktop b171dff): no id, the page opens on Today
+    // the notice of the day: no id
     remind_day: 'Heute sind Erinnerungen fällig.',
     decision: 'Eine Task wartet auf deine Entscheidung.',
     meeting: 'Ein Meeting beginnt bald.',
@@ -94,11 +93,10 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  // Read again like a notice that arrives: a kind of this app and the id of a task or meeting, nothing else.
+  // Checked again, like a notice that arrives.
   const notice = readNotice({ kind: KINDS.includes(data.kind) ? data.kind : KINDS[0], id: data.id });
   const id = notice?.id ?? null;
   const meeting = notice !== null && MEETING_KINDS.includes(notice.kind);
-  // A milestone (`<area>/ROADMAP/milestones/<slug>.md`): a tap opens it with its congratulation.
   const milestone = notice !== null && notice.kind === 'milestone';
   const param = meeting ? 'meeting' : milestone ? 'milestone' : 'task';
   const target = new URL(self.registration.scope);
@@ -121,33 +119,19 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || request.cache === 'no-store') return;
   const url = new URL(request.url);
   if (!isShell(url)) return;
-  // The share target opens the page with the shared text in the query: the page is the same, the query is not kept.
+  // Without the query: a share carries its text there.
   const key = new Request(url.origin + url.pathname);
-  if (HASHED.test(url.pathname)) {
-    event.respondWith(
-      caches.match(key).then(
-        (hit) =>
-          hit ??
-          fetch(request).then((response) => {
-            if (response.ok && response.type === 'basic') {
-              const copy = response.clone();
-              caches.open(CACHE).then((cache) => cache.put(key, copy));
-            }
-            return response;
-          }),
-      ),
-    );
-    return;
-  }
+  const load = (/** @type {RequestInit=} */ init) =>
+    fetch(request, init).then((response) => {
+      if (response.ok && response.type === 'basic') {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(key, copy));
+      }
+      return response;
+    });
   event.respondWith(
-    fetch(request, { cache: 'no-store' })
-      .then((response) => {
-        if (response.ok && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(key, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(key).then((hit) => hit ?? Response.error())),
+    HASHED.test(url.pathname)
+      ? caches.match(key).then((hit) => hit ?? load())
+      : load({ cache: 'no-store' }).catch(() => caches.match(key).then((hit) => hit ?? Response.error())),
   );
 });

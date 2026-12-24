@@ -61,6 +61,10 @@ What the device may do is set on the PC (`tasks-hub devices level <id> read|crea
 `change`). The app asks for it at each load and offers only that: at `read` no status, no finishing and no new task,
 at `create` new tasks and answers but no photos or voice notes; it says why where a button is missing.
 
+A task somebody works on right now (a claim: a session, an agent, a person) shows as "doing" in the list and in the
+counts. Opened, it says who, on which machine, where and until when. Its own status stays what it was, and that is the
+one you change here.
+
 ## 3. Install
 
 In Chrome on Android: menu > **Install app** (or **Add to home screen**). The app then appears among the targets when

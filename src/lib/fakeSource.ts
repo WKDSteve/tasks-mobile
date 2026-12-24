@@ -53,6 +53,8 @@ export interface FakeControls {
   releaseTasks(): void;
   /** Change a task as another program would: its version moves on. */
   touch(id: string): void;
+  /** Somebody claims the task, as the hub sends a claim; `null`: given back. The status of the file stays. */
+  claim(id: string, claim: Record<string, unknown> | null): void;
   /** The writes the fake received, in order. */
   readonly writes: { clientOpId: string; op: Op }[];
   /** The files the fake took, by task: name, type and size. */
@@ -628,8 +630,17 @@ export class FakeSource implements DataSource, FakeControls {
       ...(t.tags !== undefined ? { tags: t.tags } : {}),
       ...(open > 0 ? { open_questions: open } : {}),
       ...(this.code[t.id] ? { code: this.code[t.id]!.map((p) => p['place']) } : {}),
+      ...(this.claims.has(t.id) ? { claim: this.claims.get(t.id) } : {}),
       etag: `e${t.etag}`,
     };
+  }
+
+  private readonly claims = new Map<string, Record<string, unknown>>();
+
+  claim(id: string, claim: Record<string, unknown> | null): void {
+    if (claim) this.claims.set(id, claim);
+    else this.claims.delete(id);
+    this.rev += 1;
   }
 
   touch(id: string): void {

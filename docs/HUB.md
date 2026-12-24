@@ -35,6 +35,8 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   `/api/tasks/code` (the places in code of a task that names some, its section "Betrifft", read only: by repo, with
   the repository and the file on GitHub; an address that is not `https://github.com/` is not shown, and a hub without the
   route leaves the section out),
+  the `claim` of a task in the snapshot and in `task` (who works on it now, capability `claims`; `by`, `until`, `expired`,
+  `host`, `role`, `on`, `where`, the title of the chat; a hub whose cut leaves it out shows the status of the file),
   `/api/tasks/paths`, `/api/tasks/path` (the learning paths, cut by the hub; the competence map asks `paths` with
   `include_done=1` where `hello` names the capability `requires`, and reads `stage`, `project`, `requires`,
   `waiting_on` of each path and `requires_cycles`, `done_projects` of the list, each id only of a released area; a hub

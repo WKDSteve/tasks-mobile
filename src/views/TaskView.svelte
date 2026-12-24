@@ -3,6 +3,7 @@
   // finishing it after the engine said what that sets off (MUI-01: a consequential step is confirmed).
   import { untrack } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
+  import { shownStatus } from '../lib/claims';
   import type { App } from '../lib/app.svelte';
   import { modal } from '../lib/modal';
   import { reason, type Translate, type TextKey } from '../lib/i18n';
@@ -79,7 +80,8 @@
 {#if task}
   <article>
     <h2 class="untrusted" data-testid="task-title">{markHidden(task.title)}</h2>
-    <p class="muted">{task.area}{#if task.status} · {t(`status.${task.status}` as TextKey)}{/if}</p>
+    <p class="muted">{task.area}{#if task.status} · {t(`status.${shownStatus(task)}` as TextKey)}{/if}</p>
+    {#if task.claim}{#await import('./ClaimLine.svelte') then line}<line.default claim={task.claim} />{:catch}{/await}{/if}
     {#if touched.length > 0}
       <p class="muted untrusted" data-testid="task-touches">{t('task.touches', { plans: markHidden(touched.join(', ')) })}</p>
     {/if}

@@ -43,6 +43,7 @@ import type {
   LearnStep,
 } from './types';
 import { STATUSES } from './types';
+import { heldClaim } from './claims';
 import { isRemindTime } from './remind';
 import { LEVELS, type Right } from './rights';
 import { localized } from './zones';
@@ -165,6 +166,7 @@ export function taskBrief(value: unknown): TaskBrief | null {
     ...(after !== null ? { repeatAfter: after } : {}),
     ...(Array.isArray(value['code']) && value['code'].some((c) => typeof c === 'string' && c !== '') ? { hasCode: true as const } : {}),
     ...(Array.isArray(value['tags']) && value['tags'].includes(ACCEPTANCE_TAG) ? { acceptanceList: true as const } : {}),
+    ...heldClaim(value['claim']),
     etag: str(value['etag'], 200),
   };
 }

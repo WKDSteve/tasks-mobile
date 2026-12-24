@@ -3,6 +3,7 @@
 // the counts are the engine's; whether a `due:` or `remind:` day has come is for the reader to say (the contract
 // gives the date only), so that is the one comparison made here, against the phone's own day.
 
+import { shownCounts } from './claims';
 import type { Status, StatusCounts, TaskBrief, VaultView } from './types';
 import { STATUSES } from './types';
 
@@ -51,6 +52,6 @@ export function todayOf(view: VaultView | null, today: string) {
     next: view?.next ?? [],
     questions: questionTasks(tasks),
     due: dueTasks(tasks, today),
-    counts: countRows(view?.counts ?? {}),
+    counts: countRows(shownCounts(view?.counts ?? {}, tasks)),
   };
 }
