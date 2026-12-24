@@ -16,6 +16,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 class Hub {
   newer = false;
   down = false;
+  /** How often the page asked for a newer version since it was loaded. */
   looks = 0;
   private server: Server;
   constructor() {
@@ -26,7 +27,10 @@ class Hub {
       }
       let path = new URL(request.url ?? '/', 'http://x').pathname;
       if (path === '/index.html') this.looks += 1;
-      if (path === '/') path = '/index.html';
+      if (path === '/') {
+        this.looks = 0;
+        path = '/index.html';
+      }
       const headers = { 'Content-Security-Policy': POLICY, 'Permissions-Policy': PERMISSIONS, 'Cache-Control': 'no-store', 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' };
       try {
         const body = this.file(path);
@@ -80,17 +84,18 @@ const test = base.extend<{ hub: Hub; url: string; problems: string[] }>({
 
 /** The page is open, its worker runs it, and it has looked once (the same version: no notice). */
 async function opened(page: Page, hub: Hub, url: string): Promise<void> {
+  // Each page has looked before the next one is loaded: a look still on its way would count for the next.
+  const looked = () => expect.poll(() => hub.looks).toBe(1);
   await page.clock.install();
   await open(page, url, 'start');
+  await looked();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) await new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }));
   });
   // From here on the page and its parts come through the worker.
   await open(page, url, 'start');
-  hub.looks = 0;
-  await page.reload();
-  await expect.poll(() => hub.looks).toBe(1);
+  await looked();
   await expect(page.getByTestId('update')).toBeEmpty();
   // The parts loaded ahead are all there (the last of the list in App.svelte is kept): none is fetched from here on.
   await expect
