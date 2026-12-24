@@ -1,12 +1,13 @@
 # CI of tasks-mobile.
 #
-# Runs on the maintainer's self-hosted Windows runner (`runs-on: [self-hosted, windows]`), like tasks-desktop. Only
-# pushes to main of this repository start it: there is no `pull_request` trigger on purpose, because a pull request
-# (from a fork, too) would run its own workflow with the maintainer's rights on that machine. Without a running runner a
-# push stays "Queued".
+# Runs on a GitHub-hosted Windows runner: the repository is public, and so is everything it fetches, so the job needs no
+# secret and not the maintainer's machine (there the run waited for, and shared the CPU with, everything else; two runs
+# ended at the time limit, run 51621130996). Pushes to main start it, and a run by hand (also on a branch); there is no
+# `pull_request` trigger.
 #
-# Tools (node, pnpm, python, Chrome) are expected on the PATH and not pinned here; the job prints their versions. The
-# browser tests use the system's Chrome (`channel: 'chrome'`), nothing is downloaded.
+# Tools: Python and Chrome are the hosted image's own; Node and pnpm are pinned below by their version. The job prints
+# the versions. The browser tests use the system's Chrome (`channel: 'chrome'`), no browser is downloaded. Actions are
+# pinned by commit; the comment names the tag.
 
 name: ci
 
@@ -24,21 +25,28 @@ concurrency:
   # one newer run waiting and drops the older waiting ones. Other refs still cancel the run they replace.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# `shell: bash` resolves to the WSL launcher on this machine; Git Bash is named explicitly, in 8.3 form because the
-# shell string is split at spaces.
+env:
+  NODE_VERSION: "26"
+  PNPM_VERSION: "10.29.2"
+
+# Git Bash on the Windows images, with -e -o pipefail.
 defaults:
   run:
-    shell: C:\PROGRA~1\Git\bin\bash.exe --noprofile --norc -e -o pipefail {0}
+    shell: bash
 
 jobs:
   page:
-    runs-on: [self-hosted, windows]
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
-      # Actions are pinned by commit; the comment names the tag.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 (node24)
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: pnpm
+        run: npm install --global "pnpm@${PNPM_VERSION}"
       - run: node --version && pnpm --version && python --version
       - name: Install (frozen lockfile, the quarantine of pnpm-workspace.yaml)
         run: pnpm install --frozen-lockfile
