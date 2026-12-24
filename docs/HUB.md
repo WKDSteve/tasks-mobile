@@ -26,6 +26,9 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   of the network once (`public/sw.js`); the page, the manifest and the icons stay network first. The start of the page
   has a size budget (`tools/check-bundle-size.mjs`, 85 kB gzip), because nothing but the worker's copy spares the
   tunnel its bytes.
+- `index.html` below the page's path answers like the path itself: the open page asks it (`src/lib/update.ts`) whether
+  the hub serves a newer version, past the service worker, which keeps no answer to it. A new worker waits until the
+  person reloads for the new version or opens the app again.
 - The routes the page uses: `GET /api/tasks/hello`, `/api/tasks/areas`, `/api/tasks/snapshot`, `/api/tasks/next`,
   `/api/tasks/task`, `/api/tasks/done_preview`, `/api/tasks/device` (the level of this device now; a hub without it
   leaves the page at read, create and change), `/api/tasks/testing_sheets`, `/api/tasks/testing_run`,

@@ -86,6 +86,13 @@ already. The phone keeps a file only until the PC took it, and deletes every fil
 What you type under **New** (and the photos and voice notes there) stays when you look at another view, and also when
 Android ends the app in the background: it is back on the next start, until you create the task or **Discard** it.
 
+**A new version**: when the PC serves a newer page than the one that is open, a bar above the navigation says so. The app
+looks when it comes to the front, when the PC answers again, every half hour while it stays open, and when a view cannot
+be loaded; without the PC it stays quiet. It never reloads by itself: **Update** does, **Later** hides the bar until you
+come back to the app. What waits, the new task, a new contact and the line for a list, a meeting or a learning point are
+kept over the reload (open the form again to see them). Where something else is typed and not sent, such as a changed
+contact, a reminder or a running voice note, the bar says that it would be lost and asks once more.
+
 The microphone is asked for only when you press **Voice note**, and a recording stops when the app goes to the
 background or after five minutes.
 

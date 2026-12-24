@@ -24,6 +24,7 @@
     if (app.connection !== 'live' || preloaded) return;
     preloaded = true;
     preloadViews([
+      () => import('./lib/update').then((m) => m.startUpdateNotice(app, lang)),
       () => import('./views/ContactList.svelte'),
       () => import('./views/ContactView.svelte'),
       () => import('./views/ContactForm.svelte'),

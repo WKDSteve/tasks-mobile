@@ -5,15 +5,20 @@
   import type { App } from '../lib/app.svelte';
   import { emptyForm, formOf, type ContactForm, type ContactProblem } from '../lib/contactForm';
   import type { Translate, TextKey } from '../lib/i18n';
+  import { keepsForm, takeKept } from '../lib/keptTyped';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
   const editing = $derived(app.editingContact);
   // svelte-ignore state_referenced_locally
-  let form = $state<ContactForm>(editing ? formOf(editing) : emptyForm(app.areas[0] ?? ''));
+  let form = $state<ContactForm>(editing ? formOf(editing) : takeKept('contact', emptyForm(app.areas[0] ?? '')));
   let problems = $state<ContactProblem[]>([]);
   // A new contact asks for its addresses and numbers; an edited one only when the hub gave them.
   const reach = $derived(editing === null || editing.data);
+
+  // A new contact is carried over the reload of a new version. An opened one is not: its addresses are the PC's, and
+  // they are not put into the storage of the phone (the notice of the new version warns instead).
+  $effect(() => (editing === null ? keepsForm('contact', () => form) : undefined));
 
   async function submit(event: Event): Promise<void> {
     event.preventDefault();

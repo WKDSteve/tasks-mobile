@@ -185,3 +185,37 @@ describe('the service worker answers files of the page', () => {
     expect(w.network).toEqual(['/m/', '/m/', '/m/icon-192.png', '/m/icon-192.png']);
   });
 });
+
+describe('a new service worker (PWA-04)', () => {
+  /** The worker with a `skipWaiting` that is counted, and what it answers. */
+  function fresh() {
+    const listeners = new Map<string, (event: unknown) => void>();
+    const seen = { skipped: 0 };
+    const self = {
+      navigator: { language: 'de' },
+      registration: { scope: 'https://pc.example.ts.net/m/' },
+      addEventListener: (type: string, run: (event: unknown) => void) => listeners.set(type, run),
+      skipWaiting: () => (seen.skipped += 1),
+    };
+    runInNewContext(readFileSync('public/sw.js', 'utf8'), { self, URL, caches: {}, fetch, Request, Response });
+    return { seen, fire: (type: string, event: unknown) => listeners.get(type)?.(event) };
+  }
+
+  it('waits after its install and takes over only when the page says so', () => {
+    const w = fresh();
+    w.fire('install', {});
+    expect(w.seen.skipped).toBe(0);
+    w.fire('message', { data: { open: 'garden/x' } });
+    expect(w.seen.skipped).toBe(0);
+    w.fire('message', { data: 'take' });
+    expect(w.seen.skipped).toBe(1);
+  });
+
+  it('lets the look for a newer version pass: it neither answers nor keeps it', () => {
+    const w = fresh();
+    let answered = false;
+    const request = new Request('https://pc.example.ts.net/m/index.html', { cache: 'no-store' });
+    w.fire('fetch', { request, respondWith: () => (answered = true) });
+    expect(answered).toBe(false);
+  });
+});

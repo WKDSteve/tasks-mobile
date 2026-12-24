@@ -1,16 +1,11 @@
-// The service worker of tasks-mobile: it keeps the page itself (its HTML, script, style, icons) so the app opens
-// without a connection. It keeps nothing of the vault (PWA-02): the routes of the hub (`/api/`, `/auth/`) are never
-// answered from here and never stored, and nothing outside the scope of this worker is touched. The copy of the vault
-// is the page's own (IndexedDB, only the classes that may stay on the phone).
-//
-// Network first: a newer page is taken as soon as the hub serves it; the kept one is only the fallback offline. The
-// exception is a file under `assets/` with its hash in the name (`index-D3f9kQ2x.js`): the name changes with the
-// content, so a kept copy is never stale, and it is taken from the cache first (the page then starts without waiting
-// for the tunnel to bring its scripts again).
+// The service worker of tasks-mobile: keeps the page itself (HTML, script, style, icons), so the app opens offline.
+// Nothing of the vault (PWA-02): the hub's routes (`/api/`, `/auth/`) are never answered from here and never stored.
+// Network first, the kept file is the fallback; a file with its hash in the name never changes: cache first.
+// This file is sent as it is written, comments too (tools/check-bundle-size.mjs): keep them short.
 
 const CACHE = 'tasks-mobile-shell-v1';
 
-/** A built file with the hash of its content in the name: `assets/<name>-<hash>.<ext>` (the bundler's default). */
+/** `assets/<name>-<hash>.<ext>`. */
 const HASHED = /\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/;
 
 /** @param {URL} url */
@@ -18,12 +13,13 @@ function isShell(url) {
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin) return false;
   if (!url.pathname.startsWith(scope.pathname)) return false;
-  // Belt and braces: the hub's routes are not below the page's path, but if one ever were, it is not the shell.
   return !/\/(api|auth)\//.test(url.pathname);
 }
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+// A new worker waits until the app is opened again, or the person reloads for the new version ('take',
+// src/lib/update.ts): never under a running page (PWA-04).
+self.addEventListener('message', (event) => {
+  if (event.data === 'take') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -35,12 +31,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Notices of the hub (Web Push). The hub sends the kind and at most the id of a task of a released area (PWA-06), never
-// its title or text: the notice says only what kind of thing waits, the task is read over the paired way when it is
-// tapped. Anything else that arrives is not shown. Same checks as `readNotice` in `src/lib/push.ts`.
+// Notices of the hub (Web Push): the kind and at most an id, never a title or text (PWA-06). Anything else that arrives
+// is not shown. Same checks as `readNotice` in `src/lib/push.ts`.
 const KINDS = ['remind', 'decision', 'meeting', 'meeting_end', 'milestone'];
-// The kinds whose id is a meeting (the scheduler of the hub): a tap opens the meeting. `milestone`: a milestone was
-// reached (once per milestone, the hub remembers it); a tap opens it.
+// The kinds whose id is a meeting.
 const MEETING_KINDS = ['meeting', 'meeting_end'];
 const TASK_ID = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const WORDS = {
@@ -123,7 +117,8 @@ self.addEventListener('notificationclick', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.method !== 'GET') return;
+  // `no-store` is the page's look for a newer version: kept, it would open offline without its scripts.
+  if (request.method !== 'GET' || request.cache === 'no-store') return;
   const url = new URL(request.url);
   if (!isShell(url)) return;
   // The share target opens the page with the shared text in the query: the page is the same, the query is not kept.

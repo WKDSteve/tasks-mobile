@@ -4,11 +4,13 @@
   // writes only an entry (a new one, ticked or opened again, a photo): never the class of a list. Lists are read
   // while the PC can be reached; a write waits in the queue when it cannot, and the list says so. All text is shown as
   // text, hidden characters made visible (MSEC-05).
+  import { untrack } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import type { Lang, Translate } from '../lib/i18n';
   import { MAX_FILE_BYTES, sizeText } from '../lib/attach';
   import type { TextKey } from '../lib/i18n';
+  import { keepsForm, takeKept } from '../lib/keptTyped';
   import { listTranslator } from '../lib/listsTexts';
   import { addEntry, entryPhoto, pendingTick, tickEntry, waitingFor } from '../lib/listWrites';
   import { shrinkPhoto } from '../lib/photo';
@@ -22,6 +24,15 @@
   let photoFor: ListEntry | null = null;
 
   const detail = $derived(app.listView);
+  // The line typed for a list is carried over the reload of a new version, to the same list.
+  $effect(() => {
+    if (app.screen !== 'checklist' || detail === null) return;
+    const name = `list:${detail.list.id}`;
+    untrack(() => {
+      if (line === '') line = takeKept(name, { text: '' }).text;
+    });
+    return keepsForm(name, () => ({ text: line }));
+  });
   const canAdd = $derived(app.may('create') && !app.fromFile);
   const canChange = $derived(app.may('change') && !app.fromFile);
   const waiting = $derived(detail === null ? [] : waitingFor(app, detail.list.id));

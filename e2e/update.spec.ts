@@ -1,0 +1,217 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { test as base, type Page } from '@playwright/test';
+import { PERMISSIONS, POLICY } from '../tools/csp.mjs';
+import { expect, fakeHub, open } from './fixtures';
+
+// "A new version is there": a hub that is updated while the page is open. The server of this file serves the built page
+// and, from `update()` on, a newer one: its script has another name, its worker other bytes, and the script and the
+// parts of the old page are gone (404), as after an update of the hub. The service worker is the real one.
+
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+
+class Hub {
+  newer = false;
+  down = false;
+  looks = 0;
+  private server: Server;
+  constructor() {
+    this.server = createServer((request, response) => {
+      if (this.down) {
+        request.socket.destroy();
+        return;
+      }
+      let path = new URL(request.url ?? '/', 'http://x').pathname;
+      if (path === '/index.html') this.looks += 1;
+      if (path === '/') path = '/index.html';
+      const headers = { 'Content-Security-Policy': POLICY, 'Permissions-Policy': PERMISSIONS, 'Cache-Control': 'no-store', 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' };
+      try {
+        const body = this.file(path);
+        response.writeHead(200, headers).end(body);
+      } catch {
+        response.writeHead(404, headers).end();
+      }
+    });
+  }
+  /** The newer page: every built file has another name (`_N` at the end of its hash), in all that names it. */
+  private file(path: string): Buffer | string {
+    const read = (p: string) => readFileSync(join('dist-fake', p));
+    if (!this.newer) return read(path);
+    const old = readdirSync('dist-fake/assets');
+    const renamed = (name: string) => name.replace(/..(\.\w+)$/, '_N$1');
+    if (path === '/sw.js') return `${read(path).toString('utf8')}\n// newer\n`;
+    if (path.startsWith('/assets/')) {
+      const name = old.find((n) => path === `/assets/${renamed(n)}`);
+      if (!name) throw new Error('gone');
+      path = `/assets/${name}`;
+    }
+    if (!/\.(html|js)$/.test(path)) return read(path);
+    return old.reduce((text, name) => text.replaceAll(name, renamed(name)), read(path).toString('utf8'));
+  }
+  async start(): Promise<string> {
+    await new Promise<void>((done) => this.server.listen(0, '127.0.0.1', done));
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}/`;
+  }
+  stop(): void {
+    this.server.closeAllConnections();
+    this.server.close();
+  }
+}
+
+const test = base.extend<{ hub: Hub; url: string; problems: string[] }>({
+  hub: async ({}, use) => {
+    const hub = new Hub();
+    await use(hub);
+    hub.stop();
+  },
+  url: async ({ hub }, use) => use(await hub.start()),
+  problems: async ({ page }, use) => {
+    const problems: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text());
+    });
+    page.on('pageerror', (e) => problems.push(e.message));
+    await use(problems);
+  },
+});
+
+/** The page is open, its worker runs it, and it has looked once (the same version: no notice). */
+async function opened(page: Page, hub: Hub, url: string): Promise<void> {
+  await page.clock.install();
+  await open(page, url, 'start');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }));
+  });
+  // From here on the page and its parts come through the worker.
+  await open(page, url, 'start');
+  hub.looks = 0;
+  await page.reload();
+  await expect.poll(() => hub.looks).toBe(1);
+  await expect(page.getByTestId('update')).toBeEmpty();
+  // The parts loaded ahead are all there (the last of the list in App.svelte is kept): none is fetched from here on.
+  await expect
+    .poll(() => page.evaluate(async () => (await (await caches.open('tasks-mobile-shell-v1')).keys()).some((r) => r.url.includes('/QueueLeft-') && r.url.endsWith('.js'))))
+    .toBe(true);
+}
+
+/** The person comes back to the app after a while. */
+async function backToFront(page: Page): Promise<void> {
+  await page.clock.fastForward(61_000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+const script = (page: Page) => page.locator('script[src]').first().getAttribute('src');
+
+test('says that a new version is there and reloads only on the button; what is typed stays', async ({ page, hub, url, problems }, info) => {
+  await opened(page, hub, url);
+  // A new task half filled in; a new contact half filled in follows below.
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByLabel('Title').fill('Half a thought');
+  hub.newer = true;
+  const before = await script(page);
+  await backToFront(page);
+  const notice = page.getByTestId('update');
+  await expect(notice).toContainText('A new version of the app is there.');
+  // Its own word: "Reload" is the button that reads the data again.
+  await expect(notice.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+  // Nothing reloads by itself, however long it stays.
+  await page.clock.fastForward(3_600_000);
+  expect(await script(page)).toBe(before);
+  await expect(page.getByLabel('Title')).toHaveValue('Half a thought');
+
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`update-${scheme}.png`) });
+  }
+
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByTestId('open-contacts').click();
+  await page.getByTestId('contact-new').click();
+  await page.getByTestId('contact-field-name').fill('Cora Roth');
+
+  // The new worker is installed and waits: it does not take over under the open page.
+  const waiting = () => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state ?? null);
+  await expect.poll(waiting).toBe('installed');
+
+  await page.getByTestId('update-reload').click();
+  await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await expect(notice).toBeEmpty();
+  // The new worker took over with the reload, and none is left waiting.
+  expect(await waiting()).toBeNull();
+
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(page.getByLabel('Title')).toHaveValue('Half a thought');
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByTestId('open-contacts').click();
+  await page.getByTestId('contact-new').click();
+  await expect(page.getByTestId('contact-field-name')).toHaveValue('Cora Roth');
+  expect(problems).toEqual([]);
+});
+
+test('an entry that waits is still there after the reload and is sent', async ({ page, hub, url, problems }) => {
+  await opened(page, hub, url);
+  hub.newer = true;
+  await backToFront(page);
+  await expect(page.getByTestId('update-reload')).toBeVisible();
+  await fakeHub(page, { offline: true });
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByLabel('Title').fill('Waits for the PC');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByTestId('queue-count')).toHaveText('1');
+  await page.getByTestId('update-reload').click();
+  await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+  // The synthetic hub starts anew with the page: the task is there only because the entry outlived the reload.
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.getByText('Waits for the PC')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('"Later" hides it until the app comes back; the look keeps no half new page, so the old one still opens offline', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  hub.newer = true;
+  await backToFront(page);
+  await page.getByTestId('update-later').click();
+  await expect(page.getByTestId('update')).toBeEmpty();
+  await backToFront(page);
+  await expect(page.getByTestId('update-reload')).toBeVisible();
+
+  const before = await script(page);
+  hub.down = true;
+  await page.reload();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live'); // the synthetic hub is in the page
+  expect(await script(page)).toBe(before);
+  await expect(page.getByTestId('update')).toBeEmpty();
+});
+
+test('a screen whose file the hub no longer has: the sentence, and the notice of the new version', async ({ page, hub, url, problems }) => {
+  await opened(page, hub, url);
+  hub.newer = true;
+  await page.getByRole('button', { name: 'Learn' }).click();
+  await page.getByTestId('learn-pathmap').click();
+  await expect(page.getByTestId('screen-load-failed')).toBeVisible();
+  await expect(page.getByTestId('update')).toContainText('A new version of the app is there.');
+  await page.getByTestId('update-reload').click();
+  await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+  for (const p of problems) expect(p).toMatch(/Failed to load resource|dynamically imported module/);
+});
+
+test('says first when a typed text would be lost, and reloads at the second tap', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  await page.getByTestId('today-due').locator('[data-id="garden/water-the-plants"]').click();
+  await page.locator('#remind-day').fill('2027-01-05');
+  hub.newer = true;
+  await backToFront(page);
+  await page.locator('#remind-day').fill('2027-01-06');
+  await page.getByTestId('update-reload').click();
+  await expect(page.getByTestId('update')).toContainText('would be lost');
+  await expect(page.getByTestId('update-reload')).toHaveText('Update anyway');
+  expect(await script(page)).not.toMatch(/_N\.js$/);
+  await page.getByTestId('update-reload').click();
+  await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+});
