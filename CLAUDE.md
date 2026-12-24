@@ -48,7 +48,8 @@ node tools/check-bundle-size.mjs dist   # nach pnpm build: html, css und Skripte
 - Bestätigungen sind native `<dialog>`: `use:modal` aus `src/lib/modal.ts` (`showModal()`, `closedby` nie `any`), der Zustand
   folgt dem `close`-Event; keine eigene Fokusfalle, keine eigene Esc-Logik. Auch die Rückfrage zum Trennen (`forget-confirm` in
   `Queue.svelte`) ist ein solcher Dialog, `e2e/dialogs.spec.ts` prüft alle drei.
-- `legacy-scan` läuft über den Lockfile (exakte devDependency, es gilt die Quarantäne aus `pnpm-workspace.yaml`):
-  `DISABLE_TELEMETRY=1 pnpm exec modern-web-guidance legacy-scan src --json`; die CI führt ihn als Hinweis aus.
+- `pnpm lint:legacy` ist ein Gate der CI: der Scan des gepinnten Scanners (exakte devDependency, es gilt die Quarantäne aus
+  `pnpm-workspace.yaml`) findet nichts außer dem, was in `lint/legacy-scan.baseline.json` steht. Ein neuer Fund wird behoben
+  oder kommt mit Grund dorthin; eine neue Version des Scanners erneuert die Datei im selben Commit.
   `.claude/settings.json` schaltet die Telemetrie ab und erlaubt nur `npx -y modern-web-guidance@latest *`.
 - Git: In einer Cloud-Sitzung (`CLAUDE_CODE_REMOTE` gesetzt) nie auf `main` pushen, nur auf den eigenen Branch `claude/…`; gelandet wird lokal per Rebase, der Geräteschlüssel signiert dabei (`GIT-09`). Das „auf main pushen“ (`GIT-01`) gilt nur lokal.

@@ -13,7 +13,8 @@
     "test": "vitest run",
     "e2e": "pnpm build && pnpm build:fake && playwright test",
     "lint:chars": "python tools/check-control-chars.py",
-    "lint:css": "biome lint && node --test lint/baseline.check.mjs"
+    "lint:css": "biome lint && node --test lint/baseline.check.mjs",
+    "lint:legacy": "node lint/legacy-gate.mjs && node --test lint/legacy-gate.check.mjs"
   },
   "browserslist": [
     "baseline widely available"
