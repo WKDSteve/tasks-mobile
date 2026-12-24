@@ -30,6 +30,7 @@
       () => import('./views/ContactForm.svelte'),
       () => import('./views/PathView.svelte'),
       () => import('./views/Lists.svelte'),
+      () => import('./views/UpdateSetting.svelte'),
       () => import('./views/QueueLeft.svelte'),
     ]);
   });

@@ -1,5 +1,5 @@
 // "A new version is there": the page looks by itself whether the hub serves a newer page than the one that runs, and
-// says so (`views/UpdateNotice.svelte`). It never reloads on its own. Loaded after the start, not with it
+// says so (`views/UpdateNotice.svelte`). It reloads on its own only where that was chosen (`autoUpdate.ts`). Loaded after the start, not with it
 // (tools/check-bundle-size.mjs).
 
 import { mount } from 'svelte';
@@ -27,19 +27,21 @@ export function isOther(html: string, running: readonly string[]): boolean {
   return running.length > 0 && builtFiles(html).some((name) => !running.includes(name));
 }
 
-function runningFiles(): string[] {
+export function runningFiles(): string[] {
   return builtFiles([...document.querySelectorAll('script[src], link[href]')].map((e) => e.getAttribute('src') ?? e.getAttribute('href')).join(' '));
 }
 
 /**
- * Whether the hub serves another page than this one; null when it did not say. Asked with `no-store`, which the
+ * The built files of the page the hub serves when it is another one than this, '' for the same; null: it did not say. Asked with `no-store`, which the
  * service worker lets pass without keeping the answer: a kept new page whose scripts are not kept would not open
  * offline. `index.html` and not `./`, so that a worker from before that rule does not replace its kept page either.
  */
-export async function look(fetchFn: typeof fetch = fetch): Promise<boolean | null> {
+export async function look(fetchFn: typeof fetch = fetch): Promise<string | null> {
   try {
     const response = await fetchFn('./index.html', { cache: 'no-store', signal: AbortSignal.timeout(ANSWER_MS) });
-    return response.ok ? isOther(await response.text(), runningFiles()) : null;
+    if (!response.ok) return null;
+    const html = await response.text();
+    return isOther(html, runningFiles()) ? builtFiles(html).join(' ') : '';
   } catch {
     return null;
   }

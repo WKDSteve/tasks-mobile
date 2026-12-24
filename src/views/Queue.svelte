@@ -110,6 +110,8 @@
   {/if}
 </section>
 
+{#await import('./UpdateSetting.svelte') then setting}<setting.default {lang} />{:catch}<!-- the choice of updates is not there without its file -->{/await}
+
 <section class="forget">
   <button onclick={() => (forgetting = true)}>{t('pair.forget')}</button>
   {#if forgetting}

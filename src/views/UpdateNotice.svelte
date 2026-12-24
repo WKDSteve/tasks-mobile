@@ -1,10 +1,12 @@
 <script lang="ts">
-  // "A new version is there", with a button that reloads. The page never reloads by itself: what is typed is kept over
-  // the reload (keptTyped.ts, the draft of the new task), and when something would be lost it says so first.
+  // "A new version is there", with a button that reloads: what is typed is kept over the reload (keptTyped.ts, the draft
+  // of the new task), and when something would be lost it says so first. The page reloads by itself only where the
+  // person chose it (autoUpdate.ts), and then only when it is opened or left and nothing is going on.
   import type { App } from '../lib/app.svelte';
+  import { atRest, hintDue, hintSeen, isAuto, justTaken, mayTry } from '../lib/autoUpdate';
   import type { Lang } from '../lib/i18n';
   import { keepTyped, typedNow, wouldLose } from '../lib/keptTyped';
-  import { EVERY_MS, GAP_MS, fetchWorker, look, reloadPage } from '../lib/update';
+  import { EVERY_MS, GAP_MS, fetchWorker, look, reloadPage, runningFiles } from '../lib/update';
 
   let { app, lang }: { app: App; lang: Lang } = $props();
 
@@ -16,6 +18,9 @@
           reload: 'Aktualisieren',
           anyway: 'Trotzdem aktualisieren',
           later: 'Später',
+          hint: 'Die App kann das von selbst: unter „Wartet“, „Automatisch aktualisieren“.',
+          taken: 'Die App hat sich aktualisiert.',
+          ok: 'OK',
         }
       : {
           there: 'A new version of the app is there.',
@@ -23,14 +28,32 @@
           reload: 'Update',
           anyway: 'Update anyway',
           later: 'Later',
+          hint: 'The app can do this by itself: under Waiting, Update automatically.',
+          taken: 'The app has updated itself.',
+          ok: 'OK',
         },
   );
 
-  let newer = $state(false);
+  /** The built files of the newer page; '': there is none. */
+  let newer = $state('');
   let later = $state(false);
   let losing = $state(false);
   let reloading = $state(false);
-  const shown = $derived(newer && !later);
+  let hint = $state(hintDue());
+  let taken = $state(justTaken(runningFiles()));
+  const shown = $derived(newer !== '' && !later);
+
+  // A touch or a key since the page was opened or came to the front: the person is at work here.
+  let touched = false;
+
+  /** Takes the newer page without a tap where that was chosen and nothing is in the way; else the bar stays. */
+  async function byItself(): Promise<void> {
+    if (!newer || reloading || !isAuto() || app.connection !== 'live') return;
+    const going = document.querySelector('.recording, dialog[open]') !== null || [...typedInto].some((f) => f.isConnected && f.value.trim() !== '');
+    if (!atRest(app, typedNow(), going) || !mayTry(newer)) return;
+    reloading = true;
+    await reloadPage();
+  }
 
   let lookedAt = -GAP_MS;
   let looking = false;
@@ -45,7 +68,9 @@
     if (other === null) return;
     lookedAt = performance.now();
     newer = other;
-    if (other) fetchWorker();
+    if (!other) return;
+    fetchWorker();
+    if (!touched) await byItself();
   }
 
   // The hub answers (again): after its restart it may serve a newer page. The return to the front reads again too.
@@ -59,9 +84,14 @@
   });
 
   function visible(): void {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') {
+      void byItself();
+      return;
+    }
+    touched = false;
     later = false;
-    void check();
+    if (newer) void byItself();
+    else void check();
   }
 
   // A screen that could not be loaded: the hub may not have its file any more. Said at once, also after "Later".
@@ -84,7 +114,13 @@
     losing = false;
   }
 
+  function answered(): void {
+    hintSeen();
+    hint = false;
+  }
+
   async function reload(): Promise<void> {
+    answered();
     const kept = typedNow();
     const taken = keepTyped(kept);
     const texts = taken ? Object.values(kept).flatMap((form) => Object.values(form).map(String)) : [];
@@ -99,16 +135,19 @@
   }
 </script>
 
-<svelte:document onvisibilitychange={visible} oninput={typed} />
+<svelte:document onvisibilitychange={visible} oninput={typed} onpointerdown={() => (touched = true)} onkeydown={() => (touched = true)} />
 
 <!-- The live region is there before its text, so that a screen reader says it. -->
-<div class="update" class:shown role="status" data-testid="update">
+<div class="update" class:shown={shown || taken} role="status" data-testid="update">
   {#if shown}
-    <p>{losing ? texts.lose : texts.there}</p>
+    <p>{losing ? texts.lose : texts.there}{#if hint && !losing}{' '}<span data-testid="update-hint">{texts.hint}</span>{/if}</p>
     <div>
       <button class="primary" onclick={() => void reload()} disabled={reloading} data-testid="update-reload">{losing ? texts.anyway : texts.reload}</button>
-      <button onclick={() => (later = true)} disabled={reloading} data-testid="update-later">{texts.later}</button>
+      <button onclick={() => { answered(); later = true; }} disabled={reloading} data-testid="update-later">{texts.later}</button>
     </div>
+  {:else if taken}
+    <p data-testid="update-taken">{texts.taken}</p>
+    <div><button onclick={() => (taken = false)}>{texts.ok}</button></div>
   {/if}
 </div>
 

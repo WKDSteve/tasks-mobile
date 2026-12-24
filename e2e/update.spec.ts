@@ -16,6 +16,10 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 class Hub {
   newer = false;
   down = false;
+  /** The page itself still comes in its old version, only the look at it says there is a newer one. */
+  stuck = false;
+  /** The look at the page is answered only after this time. */
+  slow = 0;
   /** How often the page asked for a newer version since it was loaded. */
   looks = 0;
   private server: Server;
@@ -26,6 +30,7 @@ class Hub {
         return;
       }
       let path = new URL(request.url ?? '/', 'http://x').pathname;
+      const asked = path;
       if (path === '/index.html') this.looks += 1;
       if (path === '/') {
         this.looks = 0;
@@ -33,8 +38,8 @@ class Hub {
       }
       const headers = { 'Content-Security-Policy': POLICY, 'Permissions-Policy': PERMISSIONS, 'Cache-Control': 'no-store', 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' };
       try {
-        const body = this.file(path);
-        response.writeHead(200, headers).end(body);
+        const body = this.stuck && asked !== '/index.html' ? readFileSync(join('dist-fake', path)) : this.file(path);
+        setTimeout(() => response.writeHead(200, headers).end(body), asked === '/index.html' ? this.slow : 0);
       } catch {
         response.writeHead(404, headers).end();
       }
@@ -123,6 +128,8 @@ test('says that a new version is there and reloads only on the button; what is t
   await expect(notice).toContainText('A new version of the app is there.');
   // Its own word: "Reload" is the button that reads the data again.
   await expect(notice.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+  // The first time it also says that the app can do it by itself.
+  await expect(page.getByTestId('update-hint')).toContainText('Update automatically');
   // Nothing reloads by itself, however long it stays.
   await page.clock.fastForward(3_600_000);
   expect(await script(page)).toBe(before);
@@ -185,6 +192,7 @@ test('"Later" hides it until the app comes back; the look keeps no half new page
   await expect(page.getByTestId('update')).toBeEmpty();
   await backToFront(page);
   await expect(page.getByTestId('update-reload')).toBeVisible();
+  await expect(page.getByTestId('update-hint')).toHaveCount(0); // said once, answered with "Later"
 
   const before = await script(page);
   hub.down = true;
@@ -219,4 +227,114 @@ test('says first when a typed text would be lost, and reloads at the second tap'
   expect(await script(page)).not.toMatch(/_N\.js$/);
   await page.getByTestId('update-reload').click();
   await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+});
+
+/** The choice under Waiting, then back to Today. */
+async function chooseAuto(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByLabel('Update automatically').check();
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+}
+
+/** The person leaves the app: the page is hidden. */
+async function leave(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
+test('the choice "Update automatically" is off at first, is kept, and passes axe', async ({ page, hub, url }, info) => {
+  await opened(page, hub, url);
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  const box = page.getByLabel('Update automatically');
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await page.reload();
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await expect(box).toBeChecked();
+  await box.scrollIntoViewIfNeeded();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`auto-${scheme}.png`) });
+  }
+  await box.uncheck();
+  await page.reload();
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await expect(box).not.toBeChecked();
+});
+
+test('with the choice the app takes a new version by itself when it is opened again, and says so once', async ({ page, hub, url, problems }, info) => {
+  await opened(page, hub, url);
+  await chooseAuto(page);
+  hub.newer = true;
+  await backToFront(page);
+  await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+  await expect(page.getByTestId('update-taken')).toHaveText('The app has updated itself.');
+  await page.screenshot({ path: info.outputPath('auto-taken.png') });
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.getByTestId('update')).toBeEmpty();
+  await page.reload();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await expect.poll(() => hub.looks).toBe(1);
+  await expect(page.getByTestId('update')).toBeEmpty();
+  expect(problems).toEqual([]);
+});
+
+test('with the choice nothing is taken in the middle of something: not on another view, not over a typed text; leaving Today does it', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  await chooseAuto(page);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByLabel('Title').fill('Half a thought');
+  hub.newer = true;
+  const before = await script(page);
+  await backToFront(page);
+  await expect(page.getByTestId('update-reload')).toBeVisible();
+  // On Today, but the new task is half filled in.
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await leave(page);
+  await page.clock.fastForward(5_000);
+  expect(await script(page)).toBe(before);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByLabel('Title').fill('');
+  // Nothing is typed any more, but this is not Today.
+  await leave(page);
+  await page.clock.fastForward(5_000);
+  expect(await script(page)).toBe(before);
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  // A tap does not reload; leaving the app does.
+  await page.clock.fastForward(5_000);
+  expect(await script(page)).toBe(before);
+  await leave(page);
+  await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+});
+
+test('with the choice a tap before the answer of the hub keeps the page: the bar asks', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  await chooseAuto(page);
+  hub.newer = true;
+  hub.slow = 800;
+  const before = await script(page);
+  await backToFront(page);
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(page.getByTestId('update-reload')).toBeVisible();
+  await page.clock.fastForward(5_000);
+  expect(await script(page)).toBe(before);
+});
+
+test('a new version that does not arrive is tried once by itself, then the bar asks', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  await chooseAuto(page);
+  hub.newer = true;
+  hub.stuck = true;
+  let loads = 0;
+  page.on('load', () => (loads += 1));
+  await backToFront(page);
+  await expect.poll(() => loads).toBe(1);
+  await expect(page.getByTestId('update-reload')).toBeVisible();
+  await backToFront(page);
+  await page.clock.fastForward(5_000);
+  await expect(page.getByTestId('update-reload')).toBeVisible();
+  expect(loads).toBe(1);
 });

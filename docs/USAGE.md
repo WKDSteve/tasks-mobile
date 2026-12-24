@@ -92,10 +92,16 @@ Android ends the app in the background: it is back on the next start, until you 
 
 **A new version**: when the PC serves a newer page than the one that is open, a bar above the navigation says so. The app
 looks when it comes to the front, when the PC answers again, every half hour while it stays open, and when a view cannot
-be loaded; without the PC it stays quiet. It never reloads by itself: **Update** does, **Later** hides the bar until you
+be loaded; without the PC it stays quiet. It does not reload by itself unless you chose that: **Update** does, **Later** hides the bar until you
 come back to the app. What waits, the new task, a new contact and the line for a list, a meeting or a learning point are
 kept over the reload (open the form again to see them). Where something else is typed and not sent, such as a changed
 contact, a reminder or a running voice note, the bar says that it would be lost and asks once more.
+
+**Update automatically** (under **Waiting**, off at first; the bar names it once) lets the app take the newer page without
+a tap: when you open it, come back to it or leave it, only on **Today**, and only while nothing is typed, sent or
+recorded and no dialog is open. Otherwise the bar asks as before. Afterwards the app says that it has updated itself. Each
+version is tried once: if it does not arrive, the bar asks. The choice is kept on this phone. It takes what the PC serves; the
+hub on the PC is updated there.
 
 The microphone is asked for only when you press **Voice note**, and a recording stops when the app goes to the
 background or after five minutes.
