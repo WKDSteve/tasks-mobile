@@ -243,6 +243,17 @@ function scopeOf(entry: unknown): unknown {
 }
 
 /**
+ * A file for a task whose area may not be shown any more (MOB-02): the file is the person's own and stays, to be saved
+ * or dropped; the title and the id of the task go. Anything else is given back as it is.
+ */
+function withoutTask(entry: unknown, shownAreas: ReadonlySet<string> | null): unknown {
+  const scope = scopeOf(entry);
+  const op = (entry as { op?: UploadOp } | null)?.op;
+  if (!shownAreas || !isAreaName(scope) || isListId(scope) || shownAreas.has(scope) || op?.op !== 'upload' || !String(op.id).startsWith(`${scope}/`)) return entry;
+  return { ...(entry as Pending), op: { ...op, id: `${scope}/unknown` }, label: '–', state: 'refused', code: 'not_found', message: '' };
+}
+
+/**
  * What was read back from the phone's storage, checked like a document of the hub (MSEC-13). A list is no area: what
  * waits for one stays whatever areas are shown (the hub judges the list when it is sent).
  */
@@ -255,9 +266,13 @@ export function restore(raw: unknown, shownAreas: ReadonlySet<string> | null): P
     newId: () => '',
     now: () => new Date(0),
   });
-  const entries = Array.isArray(raw) ? raw.map(migrate) : [];
-  const shown = shownAreas && new Set([...shownAreas, ...entries.map(scopeOf).filter(isListId)]);
-  return settle(kit.restore(entries, shown));
+  const entries = Array.isArray(raw) ? raw.map((e) => withoutTask(migrate(e), shownAreas)) : [];
+  // The areas are held to here, not in the kit: a file stays (`withoutTask`), any other write of a hidden area goes.
+  const kept = entries.filter((e) => {
+    const scope = scopeOf(e);
+    return !shownAreas || !isAreaName(scope) || isListId(scope) || shownAreas.has(scope) || (e as Pending).op?.op === 'upload';
+  });
+  return settle(kit.restore(kept, null));
 }
 
 /** The entries read back that are no write this page knows; not those of an area that may not be shown now (MOB-02). */
@@ -369,9 +384,9 @@ export class WriteQueue {
     return this.kit.items.reduce((sum, { op }) => sum + (op.op === 'upload' || op.op === 'meeting_file' ? op.file.size : op.op === 'new' ? (op.files ?? []).reduce((n, f) => n + f.size, 0) : 0), 0);
   }
 
-  /** The photo of an entry of a list (kept in the `FileStore` already). */
-  async addEntryFile(id: string, list: string, label: string, file: AttachmentRef): Promise<Pending> {
-    return this.kit.add({ op: 'upload', id, file }, list, label);
+  /** A file for a task that is there (`scope`: its area) or an entry of a list (its list), in the `FileStore` already. */
+  async addUpload(id: string, scope: string, label: string, file: AttachmentRef): Promise<Pending> {
+    return this.kit.add({ op: 'upload', id, file }, scope, label);
   }
 
   /** What the hub's answer to a write to a list comes to: gone, changed meanwhile, or done already. */
@@ -398,7 +413,17 @@ export class WriteQueue {
    */
   async add(op: Op, area: string, label: string, files: AttachmentRef[] = []): Promise<Pending> {
     const queued: QueueOp = op.op === 'new' && files.length > 0 ? { ...op, files } : op;
-    return this.kit.add(queued, area, label);
+    const item = await this.kit.add(queued, area, label);
+    // A file changes the version of its task: one that waits goes after the change that names the version the person saw,
+    // else the page's own file would make that change a conflict.
+    const isLater = (i: Pending) => needsIfMatch(op) && i.state === 'waiting' && i.op.op === 'upload' && 'id' in op && i.op.id === op.id;
+    const later = this.kit.items.filter(isLater);
+    if (later.length > 0) {
+      this.kit.items = [...this.kit.items.filter((i) => !later.includes(i)), ...later];
+      this.changed();
+      await this.store.save([...this.kit.items, ...this.unread]);
+    }
+    return item;
   }
 
   /**

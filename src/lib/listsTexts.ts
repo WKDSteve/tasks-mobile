@@ -25,7 +25,6 @@ const de = {
   'copy': 'Text kopieren',
   'copied': 'Kopiert.',
   'copy_failed': 'Kopieren ging nicht. Der Text lässt sich markieren.',
-  'save_photo': 'Foto sichern',
   'unread_kept': 'Nicht lesbar: {n}. Sie liegen noch auf diesem Gerät und werden nicht gesendet.',
   'unread_drop': 'Nicht Lesbares verwerfen',
 } as const;
@@ -51,7 +50,6 @@ const en = {
   'copy': 'Copy the text',
   'copied': 'Copied.',
   'copy_failed': 'Copying failed. The text can be selected.',
-  'save_photo': 'Save the photo',
   'unread_kept': 'Not readable: {n}. They are still on this device and are not sent.',
   'unread_drop': 'Drop what is not readable',
 } as const;

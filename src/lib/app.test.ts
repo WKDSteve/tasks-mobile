@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App, pairingCodeOf, type AppDeps, type DeviceAccess, type DeviceLogin } from './app.svelte';
 import { FakeSource } from './fakeSource';
 import { pointResult } from './typed.svelte';
-import { MAX_WAITING_BYTES, memoryFileStore } from './attach';
+import { MAX_FILE_BYTES, MAX_WAITING_BYTES, memoryFileStore } from './attach';
 import { restoreDraft, type KeptDraft } from './capture';
 import { memoryStore, restoreLists } from './storage';
 import type { KeptLists, KeptView } from './storage';
@@ -10,6 +10,7 @@ import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
 import { loginAt } from './device';
+import { attachToTask, filesFor } from './attachTask';
 import { addEntry, entryPhoto, pendingTick, tickEntry, waitingFor } from './listWrites';
 import { GONE } from './queue';
 import { listDetail, listList, meetingList } from './parse';
@@ -2418,7 +2419,7 @@ describe('the lists without the PC: what is written waits', () => {
     free = null; // a phone that does not say
     expect(await entryPhoto(app, brot, jpeg())).toBe(true);
     // The rest up to the limit, as one write that waits.
-    await app.queue.addEntryFile(brot.id, '_list-einkauf', 'Brot', { key: 'file-0001', name: 'a.jpg', type: 'image/jpeg', size: MAX_WAITING_BYTES - 7, kind: 'photo' });
+    await app.queue.addUpload(brot.id, '_list-einkauf', 'Brot', { key: 'file-0001', name: 'a.jpg', type: 'image/jpeg', size: MAX_WAITING_BYTES - 7, kind: 'photo' });
     expect(app.checkFile(jpeg(3), 0)).toBeNull();
     expect(app.checkFile(jpeg(4), 0)).toBe('full');
     expect(await entryPhoto(app, brot, jpeg())).toBe(false);
@@ -2557,5 +2558,134 @@ describe('the lists without the PC: what is written waits', () => {
     const at = '2026-01-01T00:00:00Z';
     expect(restoreLists({ at, lists: [{ id: '_list-a', title: 'A', more: 1 }, { id: 'garden', title: 'x' }, { id: '_list-b', title: 5 }, null] })).toEqual({ at, lists: [{ id: '_list-a', title: 'A' }] });
     for (const bad of [null, 'x', {}, { at }, { at: 5, lists: [] }]) expect(restoreLists(bad)).toBeNull();
+  });
+});
+
+describe('a photo or a voice note at a task that is there', () => {
+  const PLANTS = 'garden/water-the-plants';
+  const photo = (bytes = 3) => ({ blob: new Blob(['x'.repeat(bytes)], { type: 'image/jpeg' }), kind: 'photo' as const });
+  const voice = () => ({ blob: new Blob(['sound'], { type: 'audio/webm' }), kind: 'voice' as const });
+
+  async function opened(over: Partial<AppDeps> = {}) {
+    const fake = new FakeSource();
+    const files = memoryFileStore();
+    const queue = memoryStore<unknown[]>();
+    const view = memoryStore<KeptView>();
+    const all: Partial<AppDeps> = { fileStore: files, viewStore: view, queueStore: { load: () => queue.load(), save: (v) => queue.save(v), clear: () => queue.clear() }, ...over };
+    const app = new App(deps(fake, all));
+    await app.start(null);
+    const task = app.view!.tasks.find((t) => t.id === PLANTS)!;
+    await app.openTask(task);
+    return { fake, files, queue, view, app, task, all };
+  }
+
+  it('goes to the task at once, and the opened task has its new version', async () => {
+    const { fake, files, app, task } = await opened();
+    expect(await attachToTask(app, task, photo())).toBe(true);
+    expect(await attachToTask(app, task, voice())).toBe(true);
+    expect(fake.uploads.map((u) => [u.id, u.type, u.kind])).toEqual([[PLANTS, 'image/jpeg', undefined], [PLANTS, 'audio/webm', undefined]]);
+    expect(app.pending).toEqual([]);
+    expect(files.files.size).toBe(0);
+    expect(app.notice).toMatchObject({ key: 'task.file_attached', params: { title: 'Water the plants' }, tone: 'info' });
+    // A change after it names the version the file left, so it is no conflict.
+    await app.setStatus(app.detail!.task, 'doing');
+    expect(app.pending).toEqual([]);
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it('two photos of one minute are two files', async () => {
+    const { fake, app, task } = await opened();
+    await attachToTask(app, task, photo());
+    await attachToTask(app, task, photo());
+    expect(new Set(fake.uploads.map((u) => u.name)).size).toBe(2);
+  });
+
+  it('offline it waits, outlives an end of the app and is sent later', async () => {
+    const { fake, app, task, all } = await opened();
+    fake.offline = true;
+    await app.refresh();
+    expect(await attachToTask(app, task, photo())).toBe(true);
+    expect(app.notice).toMatchObject({ key: 'task.file_waits', tone: 'info' });
+    expect(filesFor(app, PLANTS)).toMatchObject([{ state: 'waiting' }]);
+    const again = new App(deps(fake, all));
+    await again.start(null);
+    expect(filesFor(again, PLANTS)).toHaveLength(1);
+    fake.offline = false;
+    await again.refresh();
+    expect(again.pending).toEqual([]);
+    expect(fake.uploads.map((u) => u.id)).toEqual([PLANTS]);
+  });
+
+  it('the notice follows the file that waited', async () => {
+    const { fake, app, task } = await opened();
+    fake.offline = true;
+    await app.refresh();
+    await attachToTask(app, task, photo());
+    fake.offline = false;
+    await app.refresh();
+    expect(app.notice).toMatchObject({ key: 'task.file_attached' });
+  });
+
+  it('a change made after a file that waits is no conflict because of that file', async () => {
+    const { fake, app, task } = await opened();
+    fake.offline = true;
+    await app.refresh();
+    await attachToTask(app, task, photo());
+    await app.setStatus(app.detail!.task, 'doing');
+    expect(app.pending.map((i) => i.op.op)).toEqual(['set', 'upload']);
+    fake.offline = false;
+    await app.refresh();
+    expect(app.pending).toEqual([]);
+    expect(fake.uploads).toHaveLength(1);
+  });
+
+  it('a task finished on the PC meanwhile: the file stays with the reason', async () => {
+    const { fake, files, app, task } = await opened();
+    fake.offline = true;
+    await app.refresh();
+    await attachToTask(app, task, photo());
+    fake.finish(PLANTS);
+    fake.offline = false;
+    await app.refresh();
+    expect(app.pending).toMatchObject([{ state: 'refused', code: 'not_found', op: { op: 'upload', id: PLANTS } }]);
+    expect(files.files.size).toBe(1);
+    expect(fake.uploads).toEqual([]);
+    expect(app.notice).toMatchObject({ key: 'task.file_left', tone: 'error' });
+  });
+
+  it('an area no longer released: the file stays, also after a restart, and then without the title and the id', async () => {
+    const { fake, files, app, task, all, queue } = await opened();
+    fake.offline = true;
+    await app.refresh();
+    await attachToTask(app, task, photo());
+    // Another write of the area goes, as before.
+    await app.setStatus(app.detail!.task, 'doing');
+    fake.withdraw('garden');
+    fake.offline = false;
+    await app.refresh();
+    expect(app.pending.find((i) => i.op.op === 'upload')).toMatchObject({ state: 'refused', code: 'not_found' });
+    const again = new App(deps(fake, all));
+    await again.start(null);
+    expect(again.pending).toMatchObject([{ state: 'refused', code: 'not_found', label: '–', op: { op: 'upload', id: 'garden/unknown' } }]);
+    expect(files.files.size).toBe(1);
+    // "Send again" is refused again, and what is kept names the task no more.
+    await again.retry(again.pending[0]!.clientOpId);
+    expect(again.pending).toMatchObject([{ state: 'refused' }]);
+    expect(JSON.stringify(queue.value)).not.toMatch(/plants/i);
+    await again.drop(again.pending[0]!.clientOpId);
+    expect(files.files.size).toBe(0);
+  });
+
+  it('a file over 25 MB, one of a wrong type and one without the right are not kept', async () => {
+    const { fake, files, app, task } = await opened();
+    expect(await attachToTask(app, task, { blob: { size: MAX_FILE_BYTES + 1, type: 'image/jpeg' } as Blob, kind: 'photo' })).toBe(false);
+    expect(app.fileProblem).toBe('too_big');
+    expect(await attachToTask(app, task, { blob: new Blob(['x'], { type: 'text/html' }), kind: 'photo' })).toBe(false);
+    expect(app.fileProblem).toBe('wrong_type');
+    fake.deviceLevel = 'create';
+    await app.refresh();
+    expect(await attachToTask(app, task, photo())).toBe(false);
+    expect(app.notice).toMatchObject({ key: 'task.not_allowed' });
+    expect([app.pending.length, files.files.size, fake.uploads.length]).toEqual([0, 0, 0]);
   });
 });

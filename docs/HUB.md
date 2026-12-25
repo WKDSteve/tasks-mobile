@@ -73,7 +73,7 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   the routes for a phone answers `not_for_devices`, and the view says so);
   `POST /api/tasks/ops` (one operation per request), `POST /api/tasks/testing_start` (with `x-device-confirm`, the
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
-  `new`; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a
+  `new`, or of an open task; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a
   meeting, followed by its `meeting_capture` with `photo` or `audio` and the asset `assets/images/<name>` or
   `assets/audio/<name>`), `POST /api/push/subscribe` (kinds `remind`, `decision`, `meeting`, `meeting_end`, `milestone`; a notice of
   a meeting opens the page with `?meeting=<id>`, one of a milestone reached with `?milestone=<id>`), `GET

@@ -53,6 +53,10 @@ export interface FakeControls {
   releaseTasks(): void;
   /** Change a task as another program would: its version moves on. */
   touch(id: string): void;
+  /** The PC finishes the task: a phone may write to it no more. */
+  finish(id: string): void;
+  /** The PC takes the release of the area back (its class is `private` now). */
+  withdraw(area: string): void;
   /** Somebody claims the task, as the hub sends a claim; `null`: given back. The status of the file stays. */
   claim(id: string, claim: Record<string, unknown> | null): void;
   /** The writes the fake received, in order. */
@@ -585,7 +589,7 @@ export class FakeSource implements DataSource, FakeControls {
     return {
       ...HEAD,
       kind: 'tasks.areas',
-      areas: Object.entries(CLASSES).map(([name, cls]) => (cls ? { name, data_class: cls } : { name })),
+      areas: Object.entries(CLASSES).map(([name, cls]) => (cls ? { name, data_class: this.withdrawn.has(name) ? 'private' : cls } : { name })),
     };
   }
 
@@ -648,6 +652,19 @@ export class FakeSource implements DataSource, FakeControls {
   claim(id: string, claim: Record<string, unknown> | null): void {
     if (claim) this.claims.set(id, claim);
     else this.claims.delete(id);
+    this.rev += 1;
+  }
+
+  private readonly withdrawn = new Set<string>();
+
+  withdraw(area: string): void {
+    this.withdrawn.add(area);
+    this.rev += 1;
+  }
+
+  finish(id: string): void {
+    const t = this.tasks.find((x) => x.id === id);
+    if (t) t.status = 'done';
     this.rev += 1;
   }
 
@@ -1429,6 +1446,7 @@ export class FakeSource implements DataSource, FakeControls {
       this.refuseNextUpload = false;
       throw new HubRefused(409, 'vault_changed', 'another vault was chosen while the file was on its way: nothing was attached');
     }
+    const area = id.split('/')[0]!;
     // An entry of a list: a photo only, and only of a list the phone may see (the hub's `DeviceTarget::Entry`).
     if (isEntryId(id)) {
       const l = this.checklists.find((x) => id.startsWith(`${x.id}/`));
@@ -1453,7 +1471,9 @@ export class FakeSource implements DataSource, FakeControls {
       }
       return done;
     }
-    const t = this.tasks.find((x) => x.id === id);
+    // As the hub answers a phone: an area that is not released is not there, a finished task is none any more.
+    if (this.withdrawn.has(area)) throw new HubRefused(404, 'not_found', 'no such task');
+    const t = this.tasks.find((x) => x.id === id && x.status !== 'done');
     if (!t) return opOutcome(this.result(false, null, { code: 'not_found', message: 'no such task' }));
     // Like the hub for an upload with `exact=1`, as this page sends it (tasks.nvim b32f653): a name the task has already is `exists`,
     // nothing is attached a second time.

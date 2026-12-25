@@ -538,7 +538,7 @@ describe('writes to a list (they wait like any other, their scope is the list)',
     const q = new WriteQueue(store, ids, clock, () => {}, files);
     const add = await q.add(ADD, '_list-a', 'Einkauf');
     await q.add(TICK, '_list-a', 'Einkauf');
-    await q.addEntryFile('_list-a/milch', '_list-a', 'Milch', PHOTO);
+    await q.addUpload('_list-a/milch', '_list-a', 'Milch', PHOTO);
     const before = q.items.map((i) => i.clientOpId);
 
     const again = new WriteQueue(store, ids, clock, () => {}, files);
@@ -611,7 +611,7 @@ describe('writes to a list (they wait like any other, their scope is the list)',
     await files.put(PHOTO.key, new Blob(['jpeg']));
     const q = new WriteQueue(memory(), ids, clock, () => {}, files);
     await q.add(ADD, '_list-a', 'Einkauf');
-    await q.addEntryFile('_list-a/milch', '_list-a', 'Milch', PHOTO);
+    await q.addUpload('_list-a/milch', '_list-a', 'Milch', PHOTO);
     await q.add(NEW, 'garden', 'A');
     const src = source([() => ({ ok: false, code: 'not_found', message: '', retryable: false }), () => new HubRefused(404, 'not_found', ''), () => ({ ok: true, id: 'garden/a' })]);
     expect((await q.flush(src)).sent).toBe(1); // the others are not held up
@@ -662,7 +662,7 @@ describe('writes to a list (they wait like any other, their scope is the list)',
 
   it('counts the bytes of the files that wait', async () => {
     const q = new WriteQueue(memory(), ids, clock);
-    await q.addEntryFile('_list-a/milch', '_list-a', 'Milch', PHOTO);
+    await q.addUpload('_list-a/milch', '_list-a', 'Milch', PHOTO);
     await q.add(NEW, 'garden', 'A', [{ ...PHOTO, key: 'file-0010', size: 10 }]);
     expect(q.fileBytes).toBe(14);
   });

@@ -64,7 +64,7 @@
         <p class:bad={item.state === 'conflict' || item.state === 'refused' || item.state === 'unknown'}>
           {t(item.current === GONE ? 'lists.gone' : (`queue.state.${item.state}` as TextKey))}{#if item.state !== 'conflict' && reason(t, item.message, item.code)}: <span class="untrusted">{markHidden(reason(t, item.message, item.code))}</span>{/if}
         </p>
-        {#if item.current === GONE || (item.state === 'refused' && item.op.op === 'entry_add')}
+        {#if item.current === GONE || (item.state === 'refused' && (item.op.op === 'entry_add' || item.op.op === 'upload'))}
           {#await import('./QueueLeft.svelte') then left}<left.default {app} {lang} {item} />{:catch}<!-- its words stand above -->{/await}
         {:else if item.message && item.state === 'conflict'}
           <!-- The engine's words name versions by hash: there for whoever wants them, not in the way. -->

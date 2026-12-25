@@ -107,7 +107,7 @@ export async function entryPhoto(app: App, entry: ListEntry, file: NewAttachment
   return busy(app, async () => {
     const ref = (await app.keepFiles([file]))?.[0];
     if (!ref) return null;
-    const item = await app.queue.addEntryFile(entry.id, list.id, entry.title, { ...ref, name: ownName(ref.name, ref.key) });
+    const item = await app.queue.addUpload(entry.id, list.id, entry.title, { ...ref, name: ownName(ref.name, ref.key) });
     await app.sendList();
     return item;
   });

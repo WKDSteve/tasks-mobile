@@ -129,6 +129,9 @@
           {/if}
         </div>
       </form>
+      {#if !app.fromFile}
+        {#await import('./TaskAttach.svelte') then attach}<attach.default {app} {t} {task} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+      {/if}
     {/if}
 
     {#if app.preview}

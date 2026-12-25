@@ -212,8 +212,13 @@ export class App {
    */
   private followQueued(): void {
     const notice = this.notice;
-    if (notice?.key !== 'capture.queued' || notice.op === undefined) return;
+    if ((notice?.key !== 'capture.queued' && notice?.key !== 'task.file_waits') || notice.op === undefined) return;
     const left = this.queue.items.find((i) => i.clientOpId === notice.op);
+    if (notice.key === 'task.file_waits') {
+      if (!left) this.notice = { key: 'task.file_attached', params: notice.params, tone: 'info' };
+      else if (left.state !== 'waiting' && left.state !== 'sending') this.notice = { key: 'task.file_left', params: notice.params, tone: 'error' };
+      return;
+    }
     if (left) {
       if (left.state !== 'waiting' && left.state !== 'sending') {
         this.notice = { key: 'capture.not_taken', params: notice.params, tone: 'error' };
@@ -1450,7 +1455,8 @@ export class App {
     }
   }
 
-  private async reopen(): Promise<void> {
+  /** Read the opened task again (a write of this page changed it). */
+  async reopen(): Promise<void> {
     const brief = this.opened;
     if (!brief || !this.source || this.connection !== 'live') return;
     const fresh = this.view?.tasks.find((t) => t.id === brief.id);

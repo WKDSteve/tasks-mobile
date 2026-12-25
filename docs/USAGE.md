@@ -87,6 +87,12 @@ Attachments of a new task wait with it and are sent after it, to the task the en
 arrive (refused, or its answer lost) stays under **Waiting** on its own as "attachment ..."; the task is there
 already. The phone keeps a file only until the PC took it, and deletes every file when it is disconnected.
 
+**Attach a photo or a voice note** at an open task sends a file to that task (level `change`). A voice note goes out when
+you stop it, also when you leave the task or the app meanwhile. Without the PC the file waits at the task and under
+**Waiting**, also after the app was ended. If the task was finished on the PC meanwhile, or its area is no longer released
+for this phone, the file stays under **Waiting** with that reason: save it there or drop it. Once the area is not released
+any more, the app forgets the title of the task at its next start and keeps only the file.
+
 What you type under **New** (and the photos and voice notes there) stays when you look at another view, and also when
 Android ends the app in the background: it is back on the next start, until you create the task or **Discard** it.
 
