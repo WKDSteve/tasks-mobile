@@ -204,6 +204,17 @@
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
+  /* On a narrow phone the labels do not fit five equal columns: each takes what its word needs, with less padding
+     (the text keeps its size, the targets keep their 48 px). */
+  @media (max-width: 360px) {
+    .bottom {
+      grid-template-columns: repeat(5, auto);
+      gap: 4px;
+    }
+    .bottom button {
+      padding-inline: 4px;
+    }
+  }
   .bottom button[aria-current='page'] {
     background: var(--accent-soft);
     border-color: var(--accent);
