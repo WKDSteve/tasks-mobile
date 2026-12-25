@@ -54,6 +54,9 @@ jobs:
         run: python tools/check-control-chars.py
       - name: The tests of that check
         run: python -m unittest discover -s tools -p "test_*.py"
+      # The copy of the control-character tool (and its test) stays byte for byte appkit's file at this pin; a change of
+      # the tool goes into appkit first.
+      - uses: WKDSteve/appkit/ci-kit/copies@ec89f4d9c8a5ad348e35ce2e93edc2bec93a8fc1 # v0.122.0
       - name: The service worker is valid JavaScript (it is outside the bundler)
         run: node --check public/sw.js
       - name: The CSS stays within the browser target of .mwgrc (Biome useBaseline)
