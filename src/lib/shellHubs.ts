@@ -11,7 +11,7 @@ const CURRENT = 'tasks-mobile-hub';
 const KNOWN = 'tasks-mobile-hubs';
 
 /** The databases of one hub, by the names `main.ts` opens them under. */
-const DATABASES = ['view', 'lists', 'queue', 'draft', 'files', 'draft-files'];
+const DATABASES = ['view', 'lists', 'orders', 'queue', 'draft', 'files', 'draft-files'];
 
 export interface Prefs {
   get(key: string): string | null;

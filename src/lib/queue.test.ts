@@ -53,6 +53,9 @@ function source(answers: ((op: QueueOp) => OpOutcome | Error)[]): DataSource & {
     reports: async () => {
       throw new Error('not read here');
     },
+    workOrder: async () => {
+      throw new Error('not read here');
+    },
     contacts: async () => {
       throw new Error('unused');
     },

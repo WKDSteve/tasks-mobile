@@ -5,7 +5,8 @@ import { pointResult } from './typed.svelte';
 import { MAX_FILE_BYTES, MAX_WAITING_BYTES, memoryFileStore } from './attach';
 import { restoreDraft, type KeptDraft } from './capture';
 import { memoryStore, restoreLists } from './storage';
-import type { KeptLists, KeptView } from './storage';
+import type { KeptLists, KeptOrders, KeptView } from './storage';
+import { keepOrder, workOrder, type WorkOrder } from './workOrder';
 import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource, NotStarted, Blocked } from './source';
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
@@ -84,6 +85,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       contacts: () => gate(() => fake.contacts()),
       finished: (q) => gate(() => fake.finished(q)),
       reports: (id) => gate(() => fake.reports(id)),
+      workOrder: (area, variant) => gate(() => fake.workOrder(area, variant)),
       contact: (id) => gate(() => fake.contact(id)),
       lists: () => gate(() => fake.lists()),
       list: (id) => gate(() => fake.list(id)),
@@ -2732,5 +2734,82 @@ describe('a photo or a voice note at a task that is there', () => {
     expect(await attachToTask(app, task, photo())).toBe(false);
     expect(app.notice).toMatchObject({ key: 'task.not_allowed' });
     expect([app.pending.length, files.files.size, fake.uploads.length]).toEqual([0, 0, 0]);
+  });
+});
+
+describe('the kept working orders', () => {
+  const shown = new Set(['garden', 'kitchen']);
+  const read = (app: App, area: string): Promise<WorkOrder | null> =>
+    app.workOrder(
+      area,
+      'default',
+      (doc) => workOrder(doc, area, 'default', shown),
+      (kept, order) => keepOrder(kept, order, app.now().toISOString()),
+    );
+  const areas = (kept: KeptOrders | null): string[] => (kept?.orders ?? []).map((o) => o.area);
+
+  it('keep what was read, without a task of an area that stays on the PC, and go with a refusal and with the phone', async () => {
+    const orderStore = memoryStore<KeptOrders>();
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { orderStore }));
+    await app.start(null);
+    await read(app, 'garden');
+    await read(app, 'kitchen');
+    expect(areas(orderStore.value)).toEqual(['kitchen', 'garden']);
+    expect(JSON.stringify(orderStore.value)).not.toMatch(/SECRET-MARKER|vault-secret/);
+
+    fake.orderFails = true;
+    await expect(read(app, 'garden')).rejects.toThrow();
+    expect(areas(orderStore.value)).toEqual(['kitchen', 'garden']);
+    fake.orderFails = false;
+    fake.orderRoute = false;
+    await expect(read(app, 'garden')).rejects.toThrow();
+    expect(areas(orderStore.value)).toEqual(['kitchen']);
+
+    await app.forget();
+    expect(orderStore.value).toBeNull();
+  });
+
+  it('an answer that comes after the phone was disconnected is not kept', async () => {
+    const orderStore = memoryStore<KeptOrders>();
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { orderStore }));
+    await app.start(null);
+    let answer = (): void => {};
+    const held = new Promise<void>((done) => (answer = done));
+    const real = fake.workOrder.bind(fake);
+    fake.workOrder = async (area, variant) => {
+      const doc = await real(area, variant);
+      await held;
+      return doc;
+    };
+    const reading = read(app, 'garden');
+    await app.forget();
+    answer();
+    await reading;
+    expect(orderStore.value).toBeNull();
+  });
+
+  it('too old to show are deleted at the start, also without the hub', async () => {
+    const orderStore = memoryStore<KeptOrders>();
+    const kept = (area: string, at: string) => ({ area, variant: 'default', at, doc: {} });
+    const fake = new FakeSource();
+    fake.offline = true;
+    orderStore.value = { orders: [kept('garden', '2025-12-31T00:00:00Z'), kept('kitchen', '2025-12-01T00:00:00Z')] };
+    await new App(deps(fake, { orderStore })).start(null);
+    expect(areas(orderStore.value)).toEqual(['garden']);
+
+    orderStore.value = { orders: [kept('kitchen', '2025-12-01T00:00:00Z')] };
+    await new App(deps(fake, { orderStore })).start(null);
+    expect(orderStore.value).toBeNull();
+  });
+
+  it('of an area not shown any more, and one too old, are gone at the next read of the vault', async () => {
+    const orderStore = memoryStore<KeptOrders>();
+    const kept = (area: string, at: string) => ({ area, variant: 'default', at, doc: {} });
+    orderStore.value = { orders: [kept('garden', '2025-12-31T00:00:00Z'), kept('was-shown', '2025-12-31T00:00:00Z'), kept('kitchen', '2025-12-01T00:00:00Z')] };
+    const app = new App(deps(new FakeSource(), { orderStore }));
+    await app.start(null);
+    expect(areas(orderStore.value)).toEqual(['garden']);
   });
 });

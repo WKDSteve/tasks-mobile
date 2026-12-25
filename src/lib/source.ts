@@ -115,6 +115,8 @@ export interface DataSource {
   finished(query: string): Promise<unknown>;
   /** The reports of the shown areas, or the one with `id`, unchecked like `finished`: their view checks them. */
   reports(id?: string): Promise<unknown>;
+  /** The working order of a shown area (`tasks.work_order`), unchecked like `finished`: its view checks it. */
+  workOrder(area: string, variant: string): Promise<unknown>;
   /** One operation, one request: its own `client_op_id`, so the hub can tell a repeat. */
   write(clientOpId: string, op: Op): Promise<OpOutcome>;
   donePreview(id: string): Promise<DonePreview>;

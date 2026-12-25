@@ -194,6 +194,10 @@ export class HubSource implements DataSource {
     return this.read(id === undefined ? '/api/tasks/reports' : `/api/tasks/report?id=${encodeURIComponent(id)}`);
   }
 
+  workOrder(area: string, variant: string): Promise<unknown> {
+    return this.read(`/api/tasks/work_order?area=${encodeURIComponent(area)}&variant=${encodeURIComponent(variant)}`);
+  }
+
   /** Known before anything is asked: this request cannot leave the phone now. */
   protected cannotLeave(): boolean {
     return typeof navigator !== 'undefined' && navigator.onLine === false;

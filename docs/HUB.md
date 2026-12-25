@@ -72,6 +72,11 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   capability `reports`: the hub cuts the list to the released areas and the references of one report to the tasks and
   reports of released areas; the page checks both again against the areas of the snapshot. A hub that does not release
   the routes for a phone answers `not_for_devices`, and the view says so);
+  `/api/tasks/work_order?area=&variant=` (the working order of one shown area, offered where `hello` names the
+  capability `work_order`: the hub gives the tasks of released areas, for one that cannot be started the code of the
+  reason and what it waits for, and only `hidden` for a task the phone may not know; the page checks the areas again
+  and keeps the last read orders, at most 20 and 14 days, for the time without the PC. A hub that does not release the
+  route answers `not_for_devices`: the view says so and the kept copy goes. Nothing is moved from the phone);
   `POST /api/tasks/ops` (one operation per request), `POST /api/tasks/testing_start` (with `x-device-confirm`, the
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
   `new`, or of an open task; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a

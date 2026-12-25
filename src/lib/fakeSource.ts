@@ -551,6 +551,10 @@ export class FakeSource implements DataSource, FakeControls {
   finishedRoute = true;
   /** Whether this fake hub gives a phone the reports; false: an older hub, which refuses them. */
   reportRoute = true;
+  /** Whether this fake hub gives a phone the working order; false: an older hub, which refuses it. */
+  orderRoute = true;
+  /** Whether the working order fails with an error of the hub that is no refusal (a busy hub). */
+  orderFails = false;
   /** Whether the reports fail with an error of the hub that is neither a refusal nor a missing report (a busy hub). */
   reportFails = false;
   forgetSessionOnFinished = false;
@@ -685,7 +689,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order'],
       },
     });
   }
@@ -1067,6 +1071,38 @@ export class FakeSource implements DataSource, FakeControls {
     const report = fakeReports().find((r) => r.id === id);
     if (!report) throw new HubRefused(404, 'not_found', `no such report: ${id}`);
     return { ...HEAD, kind: 'tasks.report', report: entry(report), text: report.text, refs: report.refs };
+  }
+
+  /**
+   * `tasks.work_order` of an area: a synthetic order (not the engine's rules), with what cannot be started. The entry
+   * and the blocker of the area that stays on the PC would be cut by the hub; they are here so the page is seen to drop
+   * them too.
+   */
+  async workOrder(area: string, variant: string): Promise<unknown> {
+    this.reachable();
+    if (!this.orderRoute) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    if (this.orderFails) throw new HubRefused(503, 'busy', 'the hub is busy');
+    const held: Record<string, Record<string, unknown>> = {
+      'kitchen/check-the-seals': { code: 'blocked', waits_for: ['kitchen/fix-the-tap'] },
+      'kitchen/descale-the-boiler': { code: 'external', waits_for: ['vault-secret/must-not-show'], hidden: true },
+    };
+    const here = this.tasks.filter((t) => t.area === area && t.status !== 'done');
+    const reason = (t: FakeTask): Record<string, unknown> | undefined =>
+      held[t.id] ?? (t.status === 'parked' || t.status === 'decision' ? { code: t.status } : undefined);
+    const free = here.filter((t) => !reason(t)).sort((a, b) => (a.prio ?? 4) - (b.prio ?? 4) || a.id.localeCompare(b.id));
+    if (variant === 'quick') free.reverse();
+    return {
+      ...HEAD,
+      kind: 'tasks.work_order',
+      area,
+      variant,
+      entries: [
+        ...free.map((t) => ({ id: t.id, why: [t.prio ? `prio ${t.prio}` : 'no prio, effort or value', ...(t.due ? [`due ${t.due}`] : []), ...(t.status === 'doing' ? ['in work'] : [])].join(', ') })),
+        { id: 'vault-secret/must-not-show', why: 'SECRET-MARKER' },
+      ],
+      held: here.flatMap((t) => (reason(t) ? [{ id: t.id, ...reason(t) }] : [])),
+      partial: false,
+    };
   }
 
   async contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }> {

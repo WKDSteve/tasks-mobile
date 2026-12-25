@@ -13,7 +13,7 @@ import { HubSource } from './lib/hubSource';
 import { browserPush, meetingFromAddress, milestoneFromAddress, taskFromAddress, withoutTask } from './lib/push';
 import { readShare, withoutShare } from './lib/share';
 import type { DataSource } from './lib/source';
-import { draftStore, listStore, memoryStore, queueStore, viewStore } from './lib/storage';
+import { draftStore, listStore, memoryStore, orderStore, queueStore, viewStore } from './lib/storage';
 import { workerUrl } from './lib/worker';
 import './app.css';
 
@@ -120,6 +120,7 @@ async function main(): Promise<void> {
     ...(__SHELL__ ? { linkOf: shell!.linkOf, scan: shell!.scan, paste: shell!.paste } : {}),
     fake: __FAKE__,
     listStore: db ? listStore(db, suffix) : memoryStore(),
+    orderStore: db ? orderStore(db, suffix) : memoryStore(),
     viewStore: db ? viewStore(db, suffix) : memoryStore(),
     queueStore: db ? queueStore(db, suffix) : memoryStore(),
     fileStore: db ? indexedDbFileStore(db, `tasks-mobile-files${suffix}`) : memoryFileStore(),

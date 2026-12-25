@@ -9,7 +9,7 @@ import { filesOf, WriteQueue, type Pending, type QueueStore } from './queue';
 import { allows, DEFAULT_RIGHTS, rightsOf, type Right } from './rights';
 import { AnswerLost, Blocked, HubBusy, HubRefused, NotStarted, Unpaired, Unreachable, type Blockade, type DataSource } from './source';
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
-import { isFresh, type KeptLists, type KeptView } from './storage';
+import { isFresh, type KeptLists, type KeptOrders, type KeptView } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
 import { addDays } from './dayGrid';
@@ -29,7 +29,7 @@ const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 
-export type Screen = 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports';
+export type Screen = 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -43,6 +43,8 @@ export interface AppDeps {
   queueStore: QueueStore;
   /** The ids and titles of the lists, so that an entry can be written without the PC after a restart. */
   listStore?: CacheStore<KeptLists>;
+  /** The working orders as last read, to be looked at without the PC. */
+  orderStore?: CacheStore<KeptOrders>;
   /** Where the files of a capture wait until they are sent (memory when not given). */
   fileStore?: FileStore;
   /** The bytes this phone still has for the page, if it says (`navigator.storage.estimate`). */
@@ -289,6 +291,8 @@ export class App {
       this.lists = lists.lists.map((l) => ({ ...l, total: 0, open: 0, etag: null }));
       this.listsKept = true;
     } else await this.deps.listStore?.clear();
+    // A kept order that is too old goes now, hub or not; the areas are judged when the vault is read (`pruneOrders`).
+    await this.writeOrders((kept) => kept && { orders: kept.orders.filter((o) => isFresh(o, this.deps.now())) });
     await this.queue.load(kept ? new Set(kept.view.areas.map((a) => a.name)) : null);
     await this.readPush();
     if (this.deps.fake) {
@@ -510,6 +514,7 @@ export class App {
       // taken, a file that waits) stays until the person moves on: it is about the write, not about the hub.
       if (this.notice?.tone === 'error' && this.notice.key.startsWith('error.')) this.notice = null;
       await this.deps.viewStore.save({ view, at: this.viewAt });
+      await this.pruneOrders(view);
       await this.readMeetings(source);
       if (this.listsKept) await this.readLists();
       if (this.screen === 'checklist' && this.openedList) await this.readList(this.openedList);
@@ -546,7 +551,7 @@ export class App {
   }
 
   /** The screen a task was opened from ("Today" or the list): "back" and a finish go there. */
-  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'reports'>('list');
+  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports'>('list');
 
   /** The meetings of the shown areas from today on (`MEETING_DAYS`), as last read; null: not read (offline, or a hub without them). */
   meetings = $state<MeetingBrief[] | null>(null);
@@ -1221,6 +1226,64 @@ export class App {
     return this.unchecked((source) => source.reports(id));
   }
 
+  /** Whether the engine has the working order; not known yet (no hub asked): yes, the kept ones can be looked at. */
+  get hasWorkOrder(): boolean {
+    return this.capabilities?.includes('work_order') ?? true;
+  }
+
+  /**
+   * The working order of an area, read and kept: `check` and `keep` are those of its view (loaded with it). Null: an
+   * answer that is none. A hub that does not give it to this phone (any more): the copy goes, and the refusal is thrown.
+   */
+  async workOrder<T>(
+    area: string,
+    variant: string,
+    check: (doc: unknown) => T | null,
+    keep: (kept: KeptOrders | null, order: T) => KeptOrders,
+  ): Promise<T | null> {
+    const epoch = this.deviceEpoch;
+    try {
+      const order = check(await this.unchecked((source) => source.workOrder(area, variant)));
+      // Disconnected meanwhile: nothing of the answer stays on the phone.
+      if (order !== null) await this.writeOrders((kept) => (epoch === this.deviceEpoch ? keep(kept, order) : kept));
+      return order;
+    } catch (error) {
+      if (error instanceof HubRefused && (error.code === 'not_for_devices' || error.status === 404)) {
+        await this.writeOrders((kept) => kept && { orders: kept.orders.filter((o) => o.area !== area) });
+      }
+      throw error;
+    }
+  }
+
+  async keptOrders(): Promise<KeptOrders | null> {
+    await this.ordersWriting;
+    return (await this.deps.orderStore?.load()) ?? null;
+  }
+
+  private ordersWriting: Promise<void> = Promise.resolve();
+
+  /** Change what is kept, one change after the other (null: nothing is kept). */
+  private writeOrders(change: (kept: KeptOrders | null) => KeptOrders | null): Promise<void> {
+    const store = this.deps.orderStore;
+    if (!store) return Promise.resolve();
+    const run = async (): Promise<void> => {
+      const kept = await store.load();
+      const next = change(kept);
+      if (next === null || next.orders.length === 0) await store.clear();
+      else if (next !== kept) await store.save(next);
+    };
+    this.ordersWriting = this.ordersWriting.then(run).catch(() => {});
+    return this.ordersWriting;
+  }
+
+  /** An order of an area that is not shown any more, or one too old to show, does not stay on the phone (MSEC-12). */
+  private pruneOrders(view: VaultView): Promise<void> {
+    return this.writeOrders((kept) => {
+      const orders = kept?.orders.filter((o) => isFresh(o, this.deps.now()) && view.areas.some((a) => a.name === o.area)) ?? [];
+      return kept && orders.length === kept.orders.length ? kept : { orders };
+    });
+  }
+
   private unchecked(read: (source: DataSource) => Promise<unknown>): Promise<unknown> {
     if (!this.source || this.connection !== 'live') return Promise.reject(new Unreachable());
     // A refused session goes the way of every other read (a new session, or pairing); the view still hears of it.
@@ -1231,7 +1294,7 @@ export class App {
   }
 
   async openTask(brief: TaskBrief): Promise<void> {
-    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'reports') this.returnTo = this.screen;
+    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports') this.returnTo = this.screen;
     this.opened = brief;
     this.detail = null;
     this.preview = null;
@@ -1657,6 +1720,7 @@ export class App {
     await this.deps.viewStore.clear();
     await this.queue.clear();
     await this.deps.listStore?.clear();
+    await this.writeOrders(() => null);
     this.lists = null;
     this.listView = null;
     this.openedList = null;
@@ -1928,6 +1992,10 @@ export class App {
       return;
     }
     await this.openTask(brief);
+  }
+
+  now(): Date {
+    return this.deps.now();
   }
 
   /** The phone's day, against which a `due:` or `remind:` day has come or not. */

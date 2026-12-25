@@ -122,6 +122,37 @@ export function listStore(factory: IDBFactory | undefined, suffix = ''): CacheSt
   return { load: async () => restoreLists(await store.load()), save: (v) => store.save(v), clear: () => store.clear() };
 }
 
+/** One working order as last read: the document as its view checked it, which checks it again (`workOrder.ts`). */
+export interface KeptOrder {
+  area: string;
+  variant: string;
+  at: string;
+  doc: unknown;
+}
+
+/** The working orders as last read, the newest first: only of areas that were shown then. */
+export interface KeptOrders {
+  orders: KeptOrder[];
+}
+
+/** Kept orders read back: each with its area and its time; the document itself is checked by the view that draws it. */
+export function restoreOrders(raw: unknown): KeptOrders | null {
+  const { orders } = (raw ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(orders)) return null;
+  return {
+    orders: orders.flatMap((o) => {
+      const { area, variant, at, doc } = (o ?? {}) as Record<string, unknown>;
+      return isAreaName(area) && typeof variant === 'string' && typeof at === 'string' ? [{ area, variant, at, doc }] : [];
+    }),
+  };
+}
+
+/** The kept working orders in IndexedDB. */
+export function orderStore(factory: IDBFactory | undefined, suffix = ''): CacheStore<KeptOrders> {
+  const store = indexedDbStore<KeptOrders>(factory, { db: `${DB}-orders${suffix}`, store: 'orders', key: 'last', valid: (v): v is KeptOrders => restoreOrders(v) !== null });
+  return { load: async () => restoreOrders(await store.load()), save: (v) => store.save(v), clear: () => store.clear() };
+}
+
 /** How long a kept list is shown without the hub (MOB-08): after that it is deleted, not shown as if it still held. */
 export const MAX_KEPT_MS = 14 * 24 * 60 * 60 * 1000;
 

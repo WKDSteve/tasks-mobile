@@ -52,6 +52,27 @@ function hubs(start: Record<string, string> = {}) {
   return new Hubs({ get: (k) => kept.get(k) ?? null, set: (k, v) => void kept.set(k, v) }, undefined);
 }
 
+describe('what is kept for another hub', () => {
+  it('is deleted in every database of it, the working orders too', async () => {
+    const dropped: string[] = [];
+    const factory = {
+      deleteDatabase: (name: string) => {
+        dropped.push(name);
+        const request = { onsuccess: null as null | (() => void) };
+        queueMicrotask(() => request.onsuccess?.());
+        return request;
+      },
+    } as unknown as IDBFactory;
+    const kept = new Map<string, string>();
+    const h = new Hubs({ get: (k) => kept.get(k) ?? null, set: (k, v) => void kept.set(k, v) }, factory);
+    h.select(A);
+    h.select(B);
+    await h.discardOthers();
+    expect(dropped).toContain(`tasks-mobile-orders@${A}`);
+    expect(dropped.every((name) => name.endsWith(`@${A}`))).toBe(true);
+  });
+});
+
 const op = { op: 'set_status', id: 'garden/a', status: 'open' } as unknown as Op;
 
 describe('the bridge', () => {
@@ -164,6 +185,14 @@ describe('the hub over the bridge', () => {
     for (const kind of ['failed', 'too_large', 'other']) {
       await expect(source(refuse(kind)).source.write('op-1', op), kind).rejects.toBeInstanceOf(AnswerLost);
     }
+  });
+
+  it('asks the working order over the bridge, and a refusal stays a refusal', async () => {
+    const h = source(() => answer({ kind: 'tasks.work_order' }));
+    await h.source.workOrder('garden', 'default');
+    expect(h.sent.map((r) => [r.method, r.path])).toEqual([['GET', '/api/tasks/work_order?area=garden&variant=default']]);
+    const no = source(() => answer({ error: { code: 'not_found' } }, 404));
+    await expect(no.source.workOrder('vault', 'default')).rejects.toBeInstanceOf(HubRefused);
   });
 
   it('does not ask the shell for a write whose time is up already', async () => {

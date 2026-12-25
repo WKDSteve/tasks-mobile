@@ -30,6 +30,9 @@ What is there:
   from the hub's `tasks.finished` while it can be reached and where it gives them to a phone; otherwise a sentence
   says why only the open ones stand there. Read only; the placing is the PC's (`ui/src/lib/taskCalendar.ts` of
   tasks-desktop), the year and a range of one's own stay on the PC.
+- **Working order** (from the list): the open tasks of an area in the order the engine gives, each with its reason, and
+  apart what cannot be started yet. Read only: tasks are moved on the PC. Without the PC it shows the order as last
+  read, with its time.
 - **Capture**: title, area, one sentence of context, and up to three attachments: a **photo** (camera or gallery) or a
   **voice note** (recorded in the app, heard before it is sent; up to 25 MB each). The files are sent to the task once
   the engine made it. Also as a **share target** on Android: share a link or a text from another app to tasks, and the

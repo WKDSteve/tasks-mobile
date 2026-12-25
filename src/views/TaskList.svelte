@@ -9,9 +9,11 @@
 
   let { app, t }: { app: App; t: Translate } = $props();
 
-  // The task calendar is loaded on its own (App.svelte): fetched now, so it opens offline too (open tasks only).
+  // The task calendar and the working order are loaded on their own (App.svelte): fetched now, so they open offline too
+  // (the calendar with the open tasks only, the order as last read).
   $effect(() => {
     void import('./TaskCalendar.svelte').catch(() => {});
+    void import('./WorkOrder.svelte').catch(() => {});
   });
   let area = $state('');
   let words = $state('');
@@ -54,7 +56,8 @@
   </p>
 {/if}
 
-<p><button data-testid="open-calendar" onclick={() => (app.screen = 'taskcalendar')}>{t('calendar.title')}</button></p>
+<p><button data-testid="open-calendar" onclick={() => (app.screen = 'taskcalendar')}>{t('calendar.title')}</button>
+  {#if app.hasWorkOrder}<button data-testid="open-order" onclick={() => (app.screen = 'workorder')}>{t('order.title')}</button>{/if}</p>
 
 {#if tasks.length === 0}
   <p class="muted">{t('list.empty')}</p>

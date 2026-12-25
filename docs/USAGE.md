@@ -273,3 +273,14 @@ sentence says so; a PC whose hub does not give the finished tasks to a phone yet
 only the newest finished tasks (a very large vault), a sentence says that older ones are missing. The calendar is a
 part of the page loaded on its own: the list fetches it in the background, so once the list was open with the PC
 reachable, the calendar opens offline too.
+
+## 11. The working order
+
+**List** › **Working order** shows the open tasks of one area in the order they are due to be worked on, each with the
+reason of its place in the words of tasks.nvim (always English). **Area** chooses the area, **First** what goes first:
+the most important tasks, or quick wins. Under the list stand the tasks that cannot be started yet, with the reason; a
+task it waits for in an area that stays on the PC is not named. A tap opens the task, back returns to the order.
+
+The order is reckoned on the PC. Without it the page shows the order as last read on this phone and says from when it
+is (at most 14 days old); an area never read has none. The phone does not move tasks: that is done on the PC (page
+*Working order*).
