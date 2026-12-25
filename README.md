@@ -12,7 +12,8 @@ reached through the hub of tasks-desktop on your PC; this page shows what the hu
 The hub of tasks-desktop serves this page under `/m/` from its rolling build
 [`latest`](https://github.com/WKDSteve/tasks-desktop/releases/tag/latest) on (the commit of tasks-mobile it carries is
 pinned in its `mobile.lock`); the way in is an SSH tunnel to the PC or Tailscale Serve ([docs/USAGE.md](docs/USAGE.md)).
-Not checked on a real phone yet. What the hub does for the page (the class filter, devices and their levels,
+Tried on an Android phone over
+USB; the SSH tunnel from the phone is not tried yet. What the hub does for the page (the class filter, devices and their levels,
 Tailscale, Web Push) is in [docs/HUB.md](docs/HUB.md). For working on the page, `pnpm dev` runs it on a synthetic
 vault in a browser.
 
@@ -78,10 +79,11 @@ What is there:
 - **An export file** instead of a connection: `tasks-hub phone export <file>` on the PC writes the released areas to a
   file; the page opens it read only, refuses it whole when it holds an area of another class than `public` or
   `internal` (`phoneExport` in `src/lib/parse.ts`), and says that creating and changing need the PC.
-- **Notifications** (turned on under Waiting): a reminder that is due and a task that waits for your decision. The
-  notification names only its kind, never the title or text of a task; tapping it opens the task, which loads over the
-  paired way then. The browser asks for the permission only on the button. Needs a hub that sends Web Push
-  (`appkit-hub::push`, kinds `remind` and `decision`).
+- **Notifications** (turned on under Waiting): a reminder that is due, a task that waits for your decision, a meeting
+  that begins soon or has just ended, and a milestone reached. The notification names only its kind, never a title or
+  text; tapping it opens the task, meeting or milestone, which loads over the paired way then. The browser asks for the
+  permission only on the button. Needs a hub that sends Web Push (`appkit-hub::push`, kinds `remind`, `decision`,
+  `meeting`, `meeting_end`, `milestone`).
 
 What is not there (on purpose): editing the body, plans, anything with AI, deleting.
 

@@ -5,9 +5,9 @@ What the page protects, how, and what it does not protect. Rules: `rulesets/mobi
 ## The way to the vault
 
 The hub of tasks-desktop binds `127.0.0.1` only and stays that way (MOB-01). The phone reaches it through a tunnel:
-today an SSH tunnel with the same port on both ends, so the phone's browser speaks to `http://127.0.0.1:PORT`, which is
-the origin the hub allows. Later also Tailscale Serve; that needs the hub to know the tailnet origin and per-device
-keys first (appkit, plan "Mobile Basis").
+an SSH tunnel with the same port on both ends, so the phone's browser speaks to `http://127.0.0.1:PORT`, which is the
+origin the hub allows; or Tailscale Serve, for which the hub is told the tailnet name (`TASKS_DESKTOP_TAILNET`) and
+answers paired devices only ([docs/USAGE.md](docs/USAGE.md)).
 
 ## Device key and session (MOB-04, PWA-03)
 
@@ -33,18 +33,19 @@ keys first (appkit, plan "Mobile Basis").
 - The page shows and keeps only areas whose class is `public` or `internal`. An area without a class, an unknown class
   word and `private` are left out (fail closed); a task that claims a shown area but whose id belongs to another one is
   dropped.
-- **The hub does not filter for the phone yet.** Until it does (appkit, "Mobile Datenklassen fail closed"), the
-  documents of hidden areas still travel through the tunnel to the page and are dropped there. The page never shows or
-  stores them, but they cross the wire.
-- What is kept on the phone: the last list (shown areas only), the queue of writes and the draft of the capture form
-  (its text and files, until it is created or discarded), in IndexedDB of the page's origin. All are read back as
-  untrusted and checked field by field (MSEC-13). "Disconnect and delete the data" removes the device key, the list,
-  the queue and the draft.
+- The hub cuts what a paired device gets to those areas (tasks-desktop, `device_cut.rs`); the page drops the rest a
+  second time.
+- What is kept on the phone: the last list (shown areas only), the ids and titles of the released checklists (14 days),
+  the queue of writes with the files that wait, and the draft of the capture form (its text and files, until it is
+  created or discarded), in IndexedDB of the page's origin; view choices in `localStorage`. What comes from IndexedDB
+  is read back as untrusted and checked field by field (MSEC-13). "Disconnect and delete the data" removes the device
+  key, the list, the checklist titles, the queue with its files and the draft.
 - The service worker keeps the page itself (HTML, script, style, icons), never a route of the hub (PWA-02).
-- Notifications (Web Push from the hub): the message carries the kind (`remind`, `decision`) and at most the id of a
-  task of a released area, never its title or text (PWA-06); the push service of the browser is somebody else's server.
-  The worker shows only a fixed sentence per kind and drops anything else that arrives; a tap opens the page with
-  `?task=<id>`, checked like any id and taken out of the address. Unpairing unsubscribes.
+- Notifications (Web Push from the hub): the message carries the kind (`remind`, `decision`, `meeting`, `meeting_end`,
+  `milestone`) and at most the id of a task, meeting or milestone of a released area, never a title or text (PWA-06);
+  the push service of the browser is somebody else's server. The worker shows only a fixed sentence per kind and drops
+  anything else that arrives; a tap opens the page with `?task=<id>`, `?meeting=<id>` or `?milestone=<id>`, checked
+  like any id and taken out of the address. Unpairing unsubscribes.
 
 ## Text from the vault and from other apps
 
@@ -59,9 +60,9 @@ keys first (appkit, plan "Mobile Basis").
   A conflict is shown, never overwritten (MOB-07).
 - A write whose answer was lost is never sent again by itself (a second `new` would make a second task); the page
   asks (MOB-09).
-- The rights a phone has (read, create, change; never trigger) decide what the page offers. They are **not a
-  protection** yet: the hub knows the device of a session, but does not hold it to rights per device yet; a session
-  can do what the hub allows any session (MOB-03, next step in appkit).
+- The level of a device (`read`, `create`, `change`, `trigger`; a new phone is at `change`) is set on the PC and held
+  by the hub per request (MOB-03); the page only offers what the level allows. `trigger` is for one thing, asking the
+  PC to run the test sheets of a task, and each such request is also signed by the phone.
 
 ## The page
 

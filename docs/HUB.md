@@ -2,7 +2,8 @@
 
 The page is built here (`pnpm build` makes `dist/`); the hub of tasks-desktop serves it. These are the steps on the
 hub's side, in the order they unlocked things on the phone. All of them are done in tasks-desktop; what is left is the
-hand run on a real phone (task `tasks-mobil-handtest-am-android-geraet-ueber-ssh-tunnel-pair` in the tasks vault).
+hand run on a real phone (collected in the task `abnahme-runde-tasks-desktop-am-echten-android-handy` of the tasks
+vault).
 
 ## 1. Serve the page under `/m/` (makes the page usable over the SSH tunnel) — done
 
@@ -24,7 +25,7 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   the plain file). Over the tunnel this means the browser's own cache keeps nothing, so the service worker does: a file
   under `assets/` with the hash of its content in the name (`index-<hash>.js`) is taken from its cache first and asked
   of the network once (`public/sw.js`); the page, the manifest and the icons stay network first. The start of the page
-  has a size budget (`tools/check-bundle-size.mjs`, 85 kB gzip), because nothing but the worker's copy spares the
+  has a size budget (`BUDGET` in `tools/check-bundle-size.mjs`), because nothing but the worker's copy spares the
   tunnel its bytes.
 - `index.html` below the page's path answers like the path itself: the open page asks it (`src/lib/update.ts`) whether
   the hub serves a newer version, past the service worker, which keeps no answer to it. A new worker waits until the
@@ -99,15 +100,17 @@ phone's confirmation key over that very request (appkit-ui `confirmHeader`, appk
 ## 4. Tailscale Serve (second way in) — done
 
 With `TASKS_DESKTOP_TAILNET=<pc>.<tailnet>.ts.net` the guard allows that origin for device sessions only, with `Host`
-checked exactly; `tasks-hub pair` then also prints the link `https://<pc>.<tailnet>.ts.net/m/#pair=<code>`. How to set
-it up: [USAGE.md](USAGE.md).
+checked exactly; `tasks-hub open` then also prints the link `https://<pc>.<tailnet>.ts.net/m/#pair=<code>`, and
+`tasks-hub open --phone` shows it as a QR code. How to set it up: [USAGE.md](USAGE.md).
 
 ## 5. Web Push (reminders and decisions) — done
 
 The page subscribes a paired device with `appkit-hub::push` (`GET /api/push/key`, `POST /api/push/subscribe` with the
-kinds `remind` and `decision`, `POST /api/push/unsubscribe`). The hub (`crates/tasks-hub/src/notices.rs`) sends
-`remind` when the `remind:` day of a task comes and `decision` when a task starts to wait for the author's decision.
-Only the kind and the id go out (PWA-06); the id only when the class of its area is released for devices.
+kinds `remind`, `decision`, `meeting`, `meeting_end` and `milestone`, `POST /api/push/unsubscribe`). The hub
+(`crates/tasks-hub/src/notices.rs`, the meeting ones in `schedule.rs`) sends `remind` when the `remind:` day of a task
+comes, `decision` when a task starts to wait for the author's decision, `meeting` and `meeting_end` around a meeting and
+`milestone` when one is reached. Only the kind and the id go out (PWA-06); the id only when the class of its area is
+released for devices.
 
 Setting a reminder on the phone (`docs/USAGE.md`, "Setting a reminder") sends `set` with a patch of `remind` and/or
 `remind_at` (each a value or `null`, with `if_match`). The hub has to release both keys of a `set` to devices

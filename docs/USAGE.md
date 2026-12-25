@@ -126,10 +126,10 @@ chosen. Only the tag counts, as the hub sent it: the page computes no rule of th
 ## 5. Notifications
 
 Under **Waiting**, **Turn notifications on** asks Chrome for the permission (only then, never at the start) and tells
-the hub to send this phone a notification when a task's `remind:` day has come (once a day per task) and when a task
-starts to wait for your decision (and when a milestone is reached, below). A notification says only which of the two it is, never the title or text of the
-task; tapping it opens the task, which loads over the paired way then. Only tasks of areas of the class `public` or
-`internal` are ever named.
+the hub to send this phone a notification when a task's `remind:` day has come (once a day per task), when a task
+starts to wait for your decision, when a meeting is about to begin or has just ended, and when a milestone is reached
+(below). A notification says only its kind, never a title or text; tapping it opens the task, meeting or milestone,
+which loads over the paired way then. Only those of areas of the class `public` or `internal` are ever named.
 
 When a milestone is reached (`<area>/ROADMAP/milestones/<slug>.md` on the PC, once per milestone), the notification
 says just that; tapping it opens the milestone with a small congratulation, the day it was reached and its parts (a part
@@ -196,8 +196,8 @@ phone is paired and reaches the hub, the hub's list takes the place of the file.
 
 ## 8. Disconnect
 
-**Disconnect and delete the data** (at the bottom of **Waiting**, after a question) removes the device key, the kept list,
-what still waits, and the notifications.
+**Disconnect and delete the data** (at the bottom of **Waiting**, after a question) removes the device key, the kept list
+and checklist titles, what still waits with its files, the draft under **New**, and the notifications.
 
 ## 9. Learning paths and their exercises
 
