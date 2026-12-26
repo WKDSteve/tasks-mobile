@@ -164,6 +164,7 @@
           {/each}
         </div>
       </form>
+      {#if !__SHELL__}
       <div class="actions media" role="group" aria-label={t('meeting.media')}>
         <input
           bind:this={photoInput}
@@ -194,6 +195,7 @@
         {/if}
       </div>
       <p class="muted note">{t('capture.files_limit', { n: 1, size: sizeText(MAX_FILE_BYTES) })}</p>
+      {/if}
       {#if voice.problem}
         <p class="bad" role="alert" data-testid="mic-problem">{t('capture.mic_failed', { message: voice.problem })}</p>
       {/if}

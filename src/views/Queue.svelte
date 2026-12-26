@@ -99,6 +99,7 @@
 {/if}
 <ExportPick {app} {t} />
 
+{#if !__SHELL__}
 <section class="push" data-testid="push">
   <h2>{t('push.title')}</h2>
   <p class="muted">{t('push.help')}</p>
@@ -111,6 +112,7 @@
 </section>
 
 {#await import('./UpdateSetting.svelte') then setting}<setting.default {lang} />{:catch}<!-- the choice of updates is not there without its file -->{/await}
+{/if}
 
 <section class="forget">
   <button onclick={() => (forgetting = true)}>{t('pair.forget')}</button>

@@ -27,3 +27,13 @@ export const POLICY = [
 /** The permissions of the page under `/m/` (appkit-hub `set_page_headers` with the microphone let on). */
 export const PERMISSIONS =
   'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), clipboard-read=(), clipboard-write=(self)';
+
+/**
+ * The policy the build for the Tauri shell is tested under: stricter than the hub's, with no way to the network at all
+ * (`connect-src 'none'`), so that a request the page makes by itself shows up. The shell's own policy allows `ipc:`
+ * in that place (its bridge); it is set where the shell is built.
+ */
+export const SHELL_POLICY = POLICY.replace("connect-src 'self'", "connect-src 'none'")
+  .replace("manifest-src 'self'; ", '')
+  .replace("worker-src 'self'", "worker-src 'none'")
+  .replace(' tasks-mobile-worker', '');

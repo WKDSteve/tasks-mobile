@@ -11,7 +11,8 @@
   import { shrinkPhoto } from '../lib/photo';
   import { MAX_FILE_BYTES, MAX_FILES, sizeText, type AttachmentKind } from '../lib/attach';
   import { formHolds } from '../lib/capture';
-  import type { Translate, TextKey } from '../lib/i18n';
+  import { chooseLang, type Translate, type TextKey } from '../lib/i18n';
+  import { shellText } from '../lib/shellTexts';
   import { clock } from '../lib/recorder';
   import { voiceNote } from '../lib/voice.svelte';
 
@@ -169,7 +170,9 @@
     </ul>
   {/if}
 
-  {#if !app.may('change')}
+  {#if __SHELL__}
+  <p class="muted" data-testid="no-files">{shellText(chooseLang(navigator.languages), 'no_files')}</p>
+  {:else if !app.may('change')}
   <p class="muted" data-testid="no-files">{t('rights.files_none', { level: app.level ?? '' })}</p>
   {:else}
   <div class="attach">

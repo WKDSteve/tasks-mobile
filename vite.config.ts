@@ -8,17 +8,28 @@ import { defineConfig } from 'vitest/config';
 //   bundler drops the branch, and e2e/bundle.spec.ts checks that).
 // * `vite build --mode fake` / `vite --mode fake`: the same page on a synthetic vault in memory, for the
 //   browser tests and for working on the page without a hub. Never served to a phone.
+// * `vite build --mode shell`: the page that goes into the Tauri shell (`dist-shell/`). Every request and the
+//   pairing go over the bridge to the shell; no service worker, manifest or push, and nothing from `public/`.
 //
 // Nothing is inlined: the CSP of the hub allows 'self' only (no data: URL, no inline script or style).
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte()],
+  plugins: [
+    svelte(),
+    mode === 'shell' && {
+      // Nothing of the installable page: the app is installed as an app.
+      name: 'shell-page',
+      transformIndexHtml: (html: string) => html.replace(/^ *<link rel="(?:manifest|icon|apple-touch-icon)".*\r?\n/gm, ''),
+    },
+  ],
+  publicDir: mode === 'shell' ? false : 'public',
   base: './',
   define: {
     __FAKE__: JSON.stringify(mode === 'fake'),
+    __SHELL__: JSON.stringify(mode === 'shell'),
     __VERSION__: JSON.stringify(process.env['npm_package_version'] ?? '0.0.0'),
   },
   build: {
-    outDir: mode === 'fake' ? 'dist-fake' : 'dist',
+    outDir: mode === 'fake' ? 'dist-fake' : mode === 'shell' ? 'dist-shell' : 'dist',
     target: 'es2022',
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },

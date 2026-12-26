@@ -105,13 +105,17 @@ Needs Node 24 or newer, pnpm 10, and Chrome for the browser tests.
 pnpm install --frozen-lockfile
 pnpm check            # svelte-check and tsc
 pnpm test             # unit tests (vitest)
-pnpm e2e              # both builds, then the page in Chrome with a phone's screen, under the hub's CSP
+pnpm e2e              # all three builds, then the page in Chrome with a phone's screen, under a CSP
 python tools/check-control-chars.py
 ```
 
 - `pnpm build` makes `dist/`, the page the hub will serve. It speaks to the hub only.
 - `pnpm build:fake` / `pnpm dev` make the same page on a synthetic vault in memory (`src/lib/fakeSource.ts`), marked
   "Test data" on the page. It is never served to a phone; `e2e/bundle.spec.ts` checks that `dist/` holds none of it.
+- `pnpm build:shell` makes `dist-shell/`, the page for a Tauri shell that is not built yet. It never reaches the network
+  itself: every request and the pairing go over the shell's commands (`src/lib/shellBridge.ts`: `phone_state`,
+  `phone_scan`, `phone_pair`, `phone_forget`, `link_fetch`, `link_trigger`). It has no service worker, no notices and no
+  photos or voice notes (the bridge carries no bytes yet). `e2e/shell.spec.ts` runs it against a stand-in shell.
 
 Rules: the ruleset `mobile` of [rules-vault](https://github.com/WKDSteve/rules-vault) (`rulesets/mobile`), together
 with the web rules of `native`.

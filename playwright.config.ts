@@ -25,7 +25,8 @@ export default defineConfig({
     permissions: ['microphone'],
     launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
   },
-  webServer: {
+  // The build for the Tauri shell beside it (e2e/shell.spec.ts), under the stricter policy of that build.
+  webServer: [{
     command: `node tools/serve.mjs dist-fake ${port}`,
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
@@ -33,5 +34,10 @@ export default defineConfig({
     // its tree) leaves Playwright, its workers and their Chromes running; under them the start of this node took 7.6 s
     // and once more than 20 s (2026-12-06). The wait is for the server, not a test: a long one costs nothing.
     timeout: WEB_SERVER_TIMEOUT_MS,
-  },
+  }, {
+    command: `node tools/serve.mjs dist-shell ${port + 1} shell`,
+    url: `http://127.0.0.1:${port + 1}/`,
+    reuseExistingServer: false,
+    timeout: WEB_SERVER_TIMEOUT_MS,
+  }],
 });

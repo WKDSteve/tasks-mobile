@@ -1,12 +1,12 @@
 // A static server for the browser tests: serves one built folder on 127.0.0.1 with the hub's headers (the CSP of
 // tools/csp.mjs, nosniff, no referrer, no store). Loopback only; a path outside the folder is a 404.
 //
-//   node tools/serve.mjs <folder> <port>
+//   node tools/serve.mjs <folder> <port> [shell]   (`shell`: the policy of the build for the Tauri shell)
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { PERMISSIONS, POLICY } from './csp.mjs';
+import { PERMISSIONS, POLICY, SHELL_POLICY } from './csp.mjs';
 
 /** @type {Record<string, string>} */
 const TYPES = {
@@ -29,7 +29,7 @@ const server = createServer(async (request, response) => {
   if (path.endsWith('/')) path += 'index.html';
   const file = normalize(join(root, path));
   const headers = {
-    'Content-Security-Policy': POLICY,
+    'Content-Security-Policy': process.argv[4] === 'shell' ? SHELL_POLICY : POLICY,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-store',
@@ -38,6 +38,11 @@ const server = createServer(async (request, response) => {
   };
   if (request.method !== 'GET' || (file !== root && !file.startsWith(root + sep))) {
     response.writeHead(404, headers).end();
+    return;
+  }
+  // The build for the shell names no icon, so Chrome asks for this one by itself; a WebView of an app does not.
+  if (process.argv[4] === 'shell' && url.pathname === '/favicon.ico') {
+    response.writeHead(204, headers).end();
     return;
   }
   try {

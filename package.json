@@ -9,9 +9,10 @@
     "dev": "vite --mode fake",
     "build": "vite build",
     "build:fake": "vite build --mode fake",
+    "build:shell": "vite build --mode shell",
     "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
-    "e2e": "pnpm build && pnpm build:fake && playwright test",
+    "e2e": "pnpm build && pnpm build:fake && pnpm build:shell && playwright test",
     "lint:chars": "python tools/check-control-chars.py",
     "lint:css": "biome lint && node --test lint/baseline.check.mjs",
     "lint:legacy": "node lint/legacy-gate.mjs && node --test lint/legacy-gate.check.mjs"

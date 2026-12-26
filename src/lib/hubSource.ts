@@ -69,7 +69,7 @@ export class HubSource implements DataSource {
     return this.body(response);
   }
 
-  private async body(response: Response): Promise<unknown> {
+  protected async body(response: Response): Promise<unknown> {
     if (response.status === 401) throw new Unpaired();
     if (!response.ok) {
       let code = 'http_error';

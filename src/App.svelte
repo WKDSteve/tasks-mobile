@@ -22,7 +22,8 @@
     if (app.connection !== 'live' || preloaded) return;
     preloaded = true;
     preloadViews([
-      () => import('./lib/update').then((m) => m.startUpdateNotice(app, lang)),
+      // The shell's page comes from the app itself: nothing to look for.
+      ...(__SHELL__ ? [] : [() => import('./lib/update').then((m) => m.startUpdateNotice(app, lang))]),
       () => import('./views/Learn.svelte'),
       () => import('./views/MeetingView.svelte'),
       () => import('./views/ContactList.svelte'),
@@ -74,7 +75,12 @@
 </header>
 
 <main>
-  {#if app.screen === 'pair'}
+  {#if app.screen === 'pair' && __SHELL__}
+    <!-- Inside the Tauri shell only; the build for the hub has no such part. -->
+    {#await import('./views/PairShell.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
+  {:else if app.screen === 'pair'}
     <Pair {app} {t} />
   {:else if app.screen === 'capture'}
     <Capture {app} {t} />

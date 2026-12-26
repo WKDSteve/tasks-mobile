@@ -56,9 +56,14 @@ function indexedDb(): IDBFactory | undefined {
 }
 
 async function main(): Promise<void> {
+  // The build inside the Tauri shell (`--mode shell`): no address, no service worker, no push, and nothing reaches the
+  // network from here; every request and the pairing go over the bridge. The build for the hub drops these lines.
+  const shell = __SHELL__ ? (await import('./lib/shellWiring')).wireShell(document.getElementById('app')) : null;
+  if (__SHELL__ && shell === null) return;
+
   // What came in through the address leaves it at once: the pairing code (WEB-06) and a share (MSEC-07).
-  const pairingCode = takePairingCode(window.location, window.history);
-  const shared = readShare(window.location.search);
+  const pairingCode = __SHELL__ ? null : takePairingCode(window.location, window.history);
+  const shared = __SHELL__ ? null : readShare(window.location.search);
   if (shared) {
     window.history.replaceState(null, '', withoutShare(window.location.pathname, window.location.search, window.location.hash));
   }
@@ -78,6 +83,8 @@ async function main(): Promise<void> {
     const fake = new FakeSource();
     (window as unknown as { __fakeHub: unknown }).__fakeHub = fake;
     makeSource = () => fake;
+  } else if (__SHELL__) {
+    makeSource = () => shell!.source;
   } else {
     makeSource = (token) => new HubSource(window.fetch.bind(window), token ?? '');
   }
@@ -86,7 +93,12 @@ async function main(): Promise<void> {
   const deps: AppDeps = {
     source: makeSource,
     // The synthetic vault has no device: a start is confirmed with a word the fake checks for.
-    device: __FAKE__ ? { ...deviceAccess(db), confirm: async () => 'fake-confirmation', canConfirm: async () => true } : deviceAccess(db),
+    device: __FAKE__
+      ? { ...deviceAccess(db), confirm: async () => 'fake-confirmation', canConfirm: async () => true }
+      : __SHELL__
+        ? shell!.device
+        : deviceAccess(db),
+    ...(__SHELL__ ? { linkOf: shell!.linkOf, scan: shell!.scan } : {}),
     fake: __FAKE__,
     listStore: db ? listStore(db) : memoryStore(),
     viewStore: db ? viewStore(db) : memoryStore(),
@@ -119,7 +131,7 @@ async function main(): Promise<void> {
         }
       },
     },
-    push: browserPush(navigator, typeof Notification === 'undefined' ? undefined : Notification),
+    push: __SHELL__ ? undefined : browserPush(navigator, typeof Notification === 'undefined' ? undefined : Notification),
   };
   const state = new AppState(deps);
   const target = document.getElementById('app');
@@ -137,7 +149,7 @@ async function main(): Promise<void> {
     else state.pause();
   });
 
-  if ('serviceWorker' in navigator) {
+  if (!__SHELL__ && 'serviceWorker' in navigator) {
     // A notice tapped while the page is open: the worker names the task, the page opens it (checked like the address).
     navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
       const data = event.data as { open?: unknown; meeting?: unknown; milestone?: unknown } | null;

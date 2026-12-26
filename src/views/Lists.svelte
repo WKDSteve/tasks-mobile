@@ -135,7 +135,7 @@
             </label>
             {#if entry.text !== ''}<p class="muted untrusted text">{markHidden(entry.text)}</p>{/if}
             {#if canChange}
-              <button type="button" class="photo" disabled={app.busy} onclick={() => takePhoto(entry)} data-photo={entry.id}>{lt('photo')}</button>
+              {#if !__SHELL__}<button type="button" class="photo" disabled={app.busy} onclick={() => takePhoto(entry)} data-photo={entry.id}>{lt('photo')}</button>{/if}
             {/if}
           </li>
         {/each}

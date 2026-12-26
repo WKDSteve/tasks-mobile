@@ -61,6 +61,10 @@ export interface AppDeps {
   prefs?: { get(key: string): string | null; set(key: string, value: string): void };
   /** Notices from the hub (Web Push); without it the page offers none. */
   push?: PushAccess;
+  /** Inside the Tauri shell only: what was typed or scanned as the pairing link it takes, else `null`. */
+  linkOf?(text: string): string | null;
+  /** Inside the Tauri shell only: the text of a QR code the shell scans; `null` when the person went back. */
+  scan?(): Promise<string | null>;
 }
 
 export interface RetryTimer {
@@ -239,6 +243,11 @@ export class App {
     return this.queue.items.filter((i) => i.op.op === 'upload' && keys.includes(i.op.file.key));
   }
 
+  /** Inside the Tauri shell: scan the pairing link (`null`: gone back). Throws what the shell refused. */
+  scanLink(): Promise<string | null> {
+    return this.deps.scan?.() ?? Promise.resolve(null);
+  }
+
   get kind(): 'hub' | 'fake' {
     return this.deps.fake ? 'fake' : 'hub';
   }
@@ -339,7 +348,8 @@ export class App {
 
   /** Pair this phone with a code (once), and load the vault. */
   async pair(code: string, name: string = DEFAULT_DEVICE_NAME): Promise<boolean> {
-    const clean = pairingCodeOf(code);
+    // Inside the shell a whole link goes to the shell (it says where the hub is); the hub's page takes the code.
+    const clean = __SHELL__ ? (this.deps.linkOf?.(code) ?? null) : pairingCodeOf(code);
     if (clean === null) {
       this.notice = { key: 'pair.bad', tone: 'error' };
       this.screen = 'pair';
