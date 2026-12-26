@@ -7,7 +7,7 @@ import { ExportClassError, MAX_EXPORT_BYTES, phoneExport, ShapeError } from './p
 import { PUSH_KINDS, type PushAccess, type PushState } from './push';
 import { filesOf, WriteQueue, type Pending, type QueueStore } from './queue';
 import { allows, DEFAULT_RIGHTS, rightsOf, type Right } from './rights';
-import { AnswerLost, HubBusy, HubRefused, NotStarted, Unpaired, Unreachable, type DataSource } from './source';
+import { AnswerLost, Blocked, HubBusy, HubRefused, NotStarted, Unpaired, Unreachable, type Blockade, type DataSource } from './source';
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
 import { isFresh, type KeptLists, type KeptView } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
@@ -131,6 +131,9 @@ export function pairingCodeOf(text: string): string | null {
   if (/^[0-9a-f]{32,128}$/.test(t)) return t;
   return PAIR_CODE.exec(t)?.[1] ?? null;
 }
+
+/** What is said when the shell may not sign in (`Blocked`). */
+const BLOCKED_TEXT = { app_too_old: 'error.app_too_old', hub_too_old: 'error.hub_too_old', refused: 'error.login_refused' } as const satisfies Record<Blockade, string>;
 
 export class App {
   /** The page starts on "Today" (what is next, open questions, what is due, the counts). */
@@ -396,6 +399,8 @@ export class App {
     }
     if (error instanceof Unreachable) {
       this.connection = 'offline';
+      // Not the network: the shell may not sign in, and the person has to know why (`error.*`, gone once it works).
+      if (error.cause instanceof Blocked) this.notice = { key: BLOCKED_TEXT[error.cause.why], tone: 'error' };
       return;
     }
     if (error instanceof ShapeError) this.notice = { key: 'error.shape', tone: 'error' };
@@ -1302,7 +1307,10 @@ export class App {
     } catch (error) {
       if (error instanceof AnswerLost) this.notice = { key: 'testing.lost', tone: 'error' };
       else if (error instanceof HubRefused) this.notice = { key: 'testing.refused', params: { code: error.code }, tone: 'error' };
-      else if (error instanceof NotStarted) this.notice = { key: 'testing.not_started', tone: 'info' };
+      else if (error instanceof NotStarted) {
+        const why = error.kind;
+        this.notice = Object.hasOwn(BLOCKED_TEXT, why) ? { key: BLOCKED_TEXT[why as Blockade], tone: 'error' } : { key: 'testing.not_started', tone: 'info' };
+      }
       else this.failed(error);
     } finally {
       this.busy = false;

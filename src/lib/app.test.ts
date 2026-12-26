@@ -6,7 +6,7 @@ import { MAX_FILE_BYTES, MAX_WAITING_BYTES, memoryFileStore } from './attach';
 import { restoreDraft, type KeptDraft } from './capture';
 import { memoryStore, restoreLists } from './storage';
 import type { KeptLists, KeptView } from './storage';
-import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource, NotStarted } from './source';
+import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource, NotStarted, Blocked } from './source';
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
 import { loginAt } from './device';
@@ -1782,6 +1782,25 @@ describe('the test sheets of a task, run on the PC', () => {
     expect(app.testing?.run).toMatchObject({ what: 'task', task: ID, running: true });
     await app.refreshRun();
     expect(app.testing?.run).toMatchObject({ running: false, verdict: 'green' });
+  });
+
+  it('says that an update is needed or the sign-in refused, not only that the PC is away', async () => {
+    const texts = { app_too_old: 'error.app_too_old', hub_too_old: 'error.hub_too_old', refused: 'error.login_refused' } as const;
+    for (const [why, key] of Object.entries(texts)) {
+      const fake = new FakeSource();
+      const app = new App(deps(fake));
+      await app.start(null);
+      const hello = fake.hello.bind(fake);
+      fake.hello = async () => {
+        throw new Unreachable(new Blocked(why as keyof typeof texts));
+      };
+      await app.refresh();
+      expect(app.notice, why).toMatchObject({ key });
+      expect(app.connection).toBe('offline');
+      fake.hello = hello;
+      await app.refresh();
+      expect(app.notice, why).toBeNull();
+    }
   });
 
   it('says a start stopped on the phone started nothing, not that the PC refused it', async () => {

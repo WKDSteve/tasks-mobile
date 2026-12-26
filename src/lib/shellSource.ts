@@ -13,21 +13,31 @@ import { ipcFetch, KEPT_AT, LinkError } from 'appkit-ui/mobile';
 import { HubSource, READ_TIMEOUT_MS } from './hubSource';
 import { testingRun } from './parse';
 import { ShellError, type Shell } from './shellBridge';
-import { AnswerLost, NotStarted, Unpaired, Unreachable } from './source';
+import { AnswerLost, Blocked, NotStarted, Unpaired, Unreachable, type Blockade } from './source';
 import type { OpOutcome, Op, TestingRun, UploadKind } from './types';
 
 const GONE: ReadonlySet<string> = new Set(['unpaired', 'other_hub']);
 /**
- * Words of the shell that come before anything is sent. `failed` and `too_large` can come after. The bridge of
- * `link_fetch` knows only the words of `appkit-ui/mobile`; the shell says `not_allowed` there for a login that did not
- * come about. The other words reach the page from `link_trigger`.
+ * Words of the shell that come before anything is sent. `failed` and `too_large` can come after. `appkit-ui/mobile`
+ * knows fewer words than the shell says, so `shellFetch` reads `BLOCKADES` itself.
  */
 const NEVER_LEFT: ReadonlySet<string> = new Set(['unreachable', 'not_allowed', 'cancelled', 'no_confirm', 'app_too_old', 'hub_too_old', 'refused']);
 
+const BLOCKADES: ReadonlySet<string> = new Set<Blockade>(['app_too_old', 'hub_too_old', 'refused']);
+
 /** The `fetch` of the page inside the shell. The bridge takes no `signal`, so the time limit is kept here (MSEC-08). */
 export function shellFetch(shell: Shell): typeof fetch {
-  const over = ipcFetch(shell.bridge);
   return async (input, init) => {
+    // The shell's own word, which `ipcFetch` would read as `failed` when it does not know it.
+    let word = '';
+    const over = ipcFetch(async (request) => {
+      try {
+        return await shell.bridge(request);
+      } catch (error) {
+        word = String((error as { kind?: unknown } | null)?.kind);
+        throw error;
+      }
+    });
     const signal = init?.signal ?? AbortSignal.timeout(READ_TIMEOUT_MS);
     // Over before the shell was asked: it never left.
     if (signal.aborted) throw new LinkError('unreachable');
@@ -42,6 +52,7 @@ export function shellFetch(shell: Shell): typeof fetch {
       response = await Promise.race([over(input, init), late]);
     } catch (error) {
       if (error instanceof LinkError && GONE.has(error.kind)) return new Response('', { status: 401 });
+      if (BLOCKADES.has(word)) throw new Blocked(word as Blockade);
       throw error;
     } finally {
       signal.removeEventListener('abort', stop);
@@ -55,7 +66,8 @@ export function shellFetch(shell: Shell): typeof fetch {
 function byTheShell(error: unknown): unknown {
   if (!(error instanceof AnswerLost) && !(error instanceof Unreachable)) return error;
   const cause = error.cause;
-  return cause instanceof LinkError && NEVER_LEFT.has(cause.kind) ? new Unreachable(cause) : new AnswerLost(cause);
+  const neverLeft = cause instanceof Blocked || (cause instanceof LinkError && NEVER_LEFT.has(cause.kind));
+  return neverLeft ? new Unreachable(cause) : new AnswerLost(cause);
 }
 
 export class ShellSource extends HubSource {

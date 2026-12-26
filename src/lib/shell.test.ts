@@ -131,6 +131,16 @@ describe('the hub over the bridge', () => {
     await expect(h.source.level()).rejects.toBeInstanceOf(Unreachable);
   });
 
+  it('keeps why the shell may not sign in: a write waits, and nothing calls it lost', async () => {
+    for (const why of ['app_too_old', 'hub_too_old', 'refused']) {
+      for (const attempt of [source(refuse(why)).source.level(), source(refuse(why)).source.write('op-1', op)]) {
+        const error = await attempt.catch((e: unknown) => e);
+        expect(error, why).toBeInstanceOf(Unreachable);
+        expect((error as Unreachable).cause, why).toMatchObject({ why });
+      }
+    }
+  });
+
   it('counts a write answered from the kept copy as lost: it is not sent again', async () => {
     const h = source(() => answer({ kind: 'tasks.ops', results: [] }, 200, 1_798_000_000));
     await expect(h.source.write('op-1', op)).rejects.toBeInstanceOf(AnswerLost);

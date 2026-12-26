@@ -56,6 +56,15 @@ export class NotStarted extends Error {
   }
 }
 
+/** Why the shell could not sign in: the person is told, "not reached" would hide it for good. Nothing was sent. */
+export type Blockade = 'app_too_old' | 'hub_too_old' | 'refused';
+
+export class Blocked extends Error {
+  constructor(readonly why: Blockade) {
+    super(why);
+  }
+}
+
 export class AnswerLost extends Error {
   constructor(cause?: unknown) {
     super('the answer to a write was lost', { cause });
