@@ -83,7 +83,7 @@
 
 <main>
   {#if __SHELL__ && hubs && elsewhere.length > 0}
-    {#await import('./views/ElsewhereWaiting.svelte') then view}<view.default {hubs} waiting={elsewhere} {lang} />{/await}
+    {#await import('./views/ElsewhereWaiting.svelte') then view}<view.default {app} {hubs} waiting={elsewhere} {lang} />{/await}
   {/if}
   {#if app.screen === 'pair' && __SHELL__}
     <!-- Inside the Tauri shell only; the build for the hub has no such part. -->

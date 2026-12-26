@@ -180,3 +180,49 @@ test('what waits for one PC is never sent to another, is named there, and goes t
   expect(posts().at(-1)!.args!.request!.body).toContain('For the first PC');
   await expect(page.getByTestId('elsewhere')).toHaveCount(0);
 });
+
+/** The databases of the first hub that are still there. */
+const keptForFirst = (page: Page) =>
+  page.evaluate(async (hub) => (await indexedDB.databases()).map((d) => d.name ?? '').filter((n) => n.endsWith(`@${hub}`)).sort(), HUB_A);
+
+/** A write waits for the first PC, and the phone is then paired with another. */
+async function changeHub(page: Page, stand: Stand): Promise<void> {
+  await page.goto(SHELL);
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  stand.hub = 'unreachable';
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByLabel('Title').fill('For the first PC');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Waiting/ })).toContainText('1');
+  stand.hub = 'unpaired';
+  stand.paired = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  stand.id = HUB_B;
+  stand.hub = 'ok';
+  await page.getByTestId('pair-scan').click();
+  await expect(page.getByTestId('elsewhere')).toContainText('For the first PC');
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+}
+
+test('discarding, asked twice, deletes what waited for the other PC', async ({ page }) => {
+  const stand = await standIn(page, true);
+  await changeHub(page, stand);
+  expect(await keptForFirst(page)).not.toEqual([]);
+  await page.getByTestId('elsewhere-discard').click();
+  expect(await keptForFirst(page)).not.toEqual([]);
+  await page.getByTestId('elsewhere-discard-sure').click();
+  await expect(page.getByTestId('elsewhere')).toHaveCount(0);
+  await expect.poll(() => keptForFirst(page)).toEqual([]);
+});
+
+test('disconnecting deletes what waited for every PC, and names none of it any more', async ({ page }) => {
+  const stand = await standIn(page, true);
+  await changeHub(page, stand);
+  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
+  await page.getByTestId('forget-confirm').getByRole('button', { name: 'Disconnect and delete the data' }).click();
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  await expect(page.getByTestId('elsewhere')).toHaveCount(0);
+  await expect.poll(() => keptForFirst(page)).toEqual([]);
+});

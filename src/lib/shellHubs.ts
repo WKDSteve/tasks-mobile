@@ -3,7 +3,6 @@
 // among the others, or sent while the phone is paired with hub B: it stays until A is paired again, or the person
 // discards it. The ids of the hubs are kept in `localStorage`; they are no secret (the hub names itself with its id).
 
-import { indexedDbFileStore } from './attach';
 import { restore } from './queue';
 import { HUB_ID } from './shellBridge';
 import { queueStore } from './storage';
@@ -32,6 +31,13 @@ function known(prefs: Prefs): string[] {
   } catch {
     return [];
   }
+}
+
+function dropDatabase(factory: IDBFactory, name: string): Promise<void> {
+  return new Promise((resolve) => {
+    const request = factory.deleteDatabase(name);
+    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+  });
 }
 
 export class Hubs {
@@ -80,11 +86,10 @@ export class Hubs {
     const factory = this.factory;
     const gone = this.others();
     if (factory) {
+      // Nothing here holds a connection to another hub's databases (this page was loaded for the current one), so
+      // they are deleted at once. Opening one first would keep it: the store of the files never closes.
       for (const hub of gone) {
-        // Emptied first: deleting waits while a connection is open, emptying does not.
-        await queueStore(factory, `@${hub}`).clear();
-        await indexedDbFileStore(factory, `tasks-mobile-files@${hub}`).clear();
-        for (const name of DATABASES) factory.deleteDatabase(`tasks-mobile-${name}@${hub}`);
+        for (const name of DATABASES) await dropDatabase(factory, `tasks-mobile-${name}@${hub}`);
       }
     }
     this.prefs.set(KNOWN, JSON.stringify(known(this.prefs).filter((h) => !gone.includes(h))));
