@@ -57,8 +57,8 @@ This is needed **once**: the phone keeps a key of its own and signs in by itself
 PC or the hub restarted. Give the device a name in the field below the code; the PC lists devices by it. When the PC
 revokes the device, the app shows the pairing screen again.
 
-What the device may do is set on the PC (`tasks-hub devices level <id> read|create|change`; a new phone is at
-`change`). The app asks for it at each load and offers only that: at `read` no status, no finishing and no new task,
+What the device may do is set on the PC (`tasks-hub devices level <id> read|create|change|trigger`; a new phone is at
+`change`, `trigger` is for [running test sheets](#6-test-sheets-of-a-task)). The app asks for it at each load and offers only that: at `read` no status, no finishing and no new task,
 at `create` new tasks and answers but no photos or voice notes; it says why where a button is missing.
 
 A task somebody works on right now (a claim: a session, an agent, a person) shows as "doing" in the list and in the
