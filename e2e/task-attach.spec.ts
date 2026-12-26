@@ -18,7 +18,8 @@ interface Hub {
   finish(id: string): void;
   withdraw(area: string): void;
 }
-const uploads = (page: Page) => page.evaluate(() => (window as unknown as { __fakeHub: Hub }).__fakeHub.uploads);
+// Right after a reload the fake hub may not be there yet: a poll has to see "nothing yet", not an error.
+const uploads = (page: Page) => page.evaluate(() => (window as unknown as { __fakeHub?: Hub }).__fakeHub?.uploads ?? []);
 
 async function openPlants(page: Page): Promise<void> {
   await page.locator(`[data-id="${PLANTS}"]`).click();
