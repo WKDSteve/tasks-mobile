@@ -18,7 +18,11 @@ export interface PhoneState {
   paired: boolean;
   /** This phone can confirm a start (a key behind its lock). */
   confirm: boolean;
+  /** The id of the hub it is paired with (no secret): what is kept is kept per hub. `null` when unpaired. */
+  hub: string | null;
 }
+
+export const HUB_ID = /^[0-9a-f]{32}$/;
 
 /** A refusal of the shell, as a word; anything else is `failed`. */
 export class ShellError extends Error {
@@ -34,7 +38,8 @@ function kindOf(error: unknown): string {
 
 function phoneState(value: unknown): PhoneState {
   const o = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
-  return { paired: o['paired'] === true, confirm: o['confirm'] === true };
+  const hub = o['hub'];
+  return { paired: o['paired'] === true, confirm: o['confirm'] === true, hub: typeof hub === 'string' && HUB_ID.test(hub) ? hub : null };
 }
 
 /** The longest pairing link, and the longest text of a QR code, that are taken. */
@@ -68,6 +73,12 @@ export class Shell {
 
   async forget(): Promise<void> {
     await this.call('phone_forget');
+  }
+
+  /** The text of the clipboard (a pairing link to paste); `null` when there is none that fits. */
+  async clipboard(): Promise<string | null> {
+    const text = await this.call('clipboard_text');
+    return typeof text === 'string' && text.length <= MAX_LINK ? text : null;
   }
 
   /** The bridge `appkit-ui/mobile` `ipcFetch` turns into a `fetch`. */

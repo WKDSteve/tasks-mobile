@@ -7,7 +7,7 @@ import { ExportClassError, MAX_EXPORT_BYTES, phoneExport, ShapeError } from './p
 import { PUSH_KINDS, type PushAccess, type PushState } from './push';
 import { filesOf, WriteQueue, type Pending, type QueueStore } from './queue';
 import { allows, DEFAULT_RIGHTS, rightsOf, type Right } from './rights';
-import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
+import { AnswerLost, HubBusy, HubRefused, NotStarted, Unpaired, Unreachable, type DataSource } from './source';
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
 import { isFresh, type KeptLists, type KeptView } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
@@ -65,6 +65,8 @@ export interface AppDeps {
   linkOf?(text: string): string | null;
   /** Inside the Tauri shell only: the text of a QR code the shell scans; `null` when the person went back. */
   scan?(): Promise<string | null>;
+  /** Inside the Tauri shell only: the text of the clipboard; `null` when there is none. */
+  paste?(): Promise<string | null>;
 }
 
 export interface RetryTimer {
@@ -241,6 +243,11 @@ export class App {
   /** The uploads in the queue of the files with these keys. */
   private uploadsOf(keys: readonly string[]): Pending[] {
     return this.queue.items.filter((i) => i.op.op === 'upload' && keys.includes(i.op.file.key));
+  }
+
+  /** Inside the Tauri shell: the text of the clipboard (`null`: none to take). Throws what the shell refused. */
+  pasteLink(): Promise<string | null> {
+    return this.deps.paste?.() ?? Promise.resolve(null);
   }
 
   /** Inside the Tauri shell: scan the pairing link (`null`: gone back). Throws what the shell refused. */
@@ -1295,6 +1302,7 @@ export class App {
     } catch (error) {
       if (error instanceof AnswerLost) this.notice = { key: 'testing.lost', tone: 'error' };
       else if (error instanceof HubRefused) this.notice = { key: 'testing.refused', params: { code: error.code }, tone: 'error' };
+      else if (error instanceof NotStarted) this.notice = { key: 'testing.not_started', tone: 'info' };
       else this.failed(error);
     } finally {
       this.busy = false;
@@ -1628,7 +1636,13 @@ export class App {
     // The hub ends the session too, else its token would live on there until a restart. Not waited for: what is on this
     // phone goes whether the hub answers or not.
     this.source?.signOut().catch(() => {});
-    await this.deps.device.forget();
+    // A shell that could not delete its own part does not keep the copy and the queue here alive: said at the end.
+    let left = false;
+    try {
+      await this.deps.device.forget();
+    } catch {
+      left = true;
+    }
     if (this.notice?.op !== undefined) this.notice = null;
     this.token = null;
     this.source = this.deps.fake ? this.deps.source(null) : null;
@@ -1657,6 +1671,7 @@ export class App {
     this.loginBusy = false;
     this.connection = 'offline';
     this.screen = this.deps.fake ? 'today' : 'pair';
+    if (left) this.notice = { key: 'pair.forget_failed', tone: 'error' };
   }
 
   /**

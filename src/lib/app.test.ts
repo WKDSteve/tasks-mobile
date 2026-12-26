@@ -6,7 +6,7 @@ import { MAX_FILE_BYTES, MAX_WAITING_BYTES, memoryFileStore } from './attach';
 import { restoreDraft, type KeptDraft } from './capture';
 import { memoryStore, restoreLists } from './storage';
 import type { KeptLists, KeptView } from './storage';
-import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
+import { AnswerLost, HubBusy, HubRefused, Unpaired, Unreachable, type DataSource, NotStarted } from './source';
 import type { PushAccess } from './push';
 import type { DeviceRecord } from 'appkit-ui/device';
 import { loginAt } from './device';
@@ -714,6 +714,23 @@ describe('App on the synthetic vault', () => {
     expect(app.notice).toMatchObject({ key: 'capture.queued' });
     await app.forget();
     expect(app.notice).toBeNull();
+  });
+
+  it('forgets what is kept here even when the shell could not delete its part, and says so', async () => {
+    const fake = new FakeSource();
+    const device = fakeDevice(true);
+    device.forget = async () => {
+      throw new Error('failed');
+    };
+    const app = new App(deps(fake, { device }));
+    await app.start(null);
+    fake.offline = true;
+    await app.refresh();
+    await app.capture({ area: 'garden', title: 'Waits', context: '' });
+    await app.forget();
+    expect(app.pending).toHaveLength(0);
+    expect(app.view).toBeNull();
+    expect(app.notice).toMatchObject({ key: 'pair.forget_failed' });
   });
 
   it('another notice is not touched when the queue changes', async () => {
@@ -1765,6 +1782,15 @@ describe('the test sheets of a task, run on the PC', () => {
     expect(app.testing?.run).toMatchObject({ what: 'task', task: ID, running: true });
     await app.refreshRun();
     expect(app.testing?.run).toMatchObject({ running: false, verdict: 'green' });
+  });
+
+  it('says a start stopped on the phone started nothing, not that the PC refused it', async () => {
+    const { app, fake } = await opened();
+    fake.testingStart = async () => {
+      throw new NotStarted('cancelled');
+    };
+    await app.startRun(app.opened!);
+    expect(app.notice).toMatchObject({ key: 'testing.not_started' });
   });
 
   it('takes the look at a run up again when the page comes back to the front', async () => {

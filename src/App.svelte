@@ -3,6 +3,7 @@
   import { chooseLang, reason, translator } from './lib/i18n';
   import { preloadViews } from './lib/preload';
   import type { Shared } from './lib/share';
+  import type { Elsewhere, Hubs } from './lib/shellHubs';
   import StatusBar from './views/StatusBar.svelte';
   import Pair from './views/Pair.svelte';
   import Today from './views/Today.svelte';
@@ -13,7 +14,13 @@
   import PathList from './views/PathList.svelte';
   import MeetingList from './views/MeetingList.svelte';
 
-  let { app, shared, storageMissing }: { app: App; shared: Shared | null; storageMissing: boolean } = $props();
+  let {
+    app,
+    shared,
+    storageMissing,
+    hubs,
+    elsewhere = [],
+  }: { app: App; shared: Shared | null; storageMissing: boolean; hubs?: Hubs; elsewhere?: Elsewhere[] } = $props();
 
   // The views loaded on their own that have data on the phone: fetched once the page is at rest after the first live
   // start, so the service worker has them and they open offline also when they were never opened online.
@@ -75,6 +82,9 @@
 </header>
 
 <main>
+  {#if __SHELL__ && hubs && elsewhere.length > 0}
+    {#await import('./views/ElsewhereWaiting.svelte') then view}<view.default {hubs} waiting={elsewhere} {lang} />{/await}
+  {/if}
   {#if app.screen === 'pair' && __SHELL__}
     <!-- Inside the Tauri shell only; the build for the hub has no such part. -->
     {#await import('./views/PairShell.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"

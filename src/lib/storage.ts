@@ -117,8 +117,8 @@ export function restoreLists(raw: unknown): KeptLists | null {
 }
 
 /** The kept lists in IndexedDB. */
-export function listStore(factory: IDBFactory | undefined): CacheStore<KeptLists> {
-  const store = indexedDbStore<KeptLists>(factory, { db: `${DB}-lists`, store: 'lists', key: 'last', valid: (v): v is KeptLists => restoreLists(v) !== null });
+export function listStore(factory: IDBFactory | undefined, suffix = ''): CacheStore<KeptLists> {
+  const store = indexedDbStore<KeptLists>(factory, { db: `${DB}-lists${suffix}`, store: 'lists', key: 'last', valid: (v): v is KeptLists => restoreLists(v) !== null });
   return { load: async () => restoreLists(await store.load()), save: (v) => store.save(v), clear: () => store.clear() };
 }
 
@@ -138,8 +138,8 @@ function isKept(value: unknown): value is KeptView {
 }
 
 /** The kept view in IndexedDB; every failure is a miss (the page then shows "no copy"). */
-export function viewStore(factory: IDBFactory | undefined): CacheStore<KeptView> {
-  const store = indexedDbStore<KeptView>(factory, { db: `${DB}-view`, store: 'view', key: 'last', valid: isKept });
+export function viewStore(factory: IDBFactory | undefined, suffix = ''): CacheStore<KeptView> {
+  const store = indexedDbStore<KeptView>(factory, { db: `${DB}-view${suffix}`, store: 'view', key: 'last', valid: isKept });
   return {
     load: async () => restoreView(await store.load()),
     save: (value) => store.save(value),
@@ -148,9 +148,9 @@ export function viewStore(factory: IDBFactory | undefined): CacheStore<KeptView>
 }
 
 /** The queue in IndexedDB. */
-export function queueStore(factory: IDBFactory | undefined): QueueStore {
+export function queueStore(factory: IDBFactory | undefined, suffix = ''): QueueStore {
   const store = indexedDbStore<unknown[]>(factory, {
-    db: `${DB}-queue`,
+    db: `${DB}-queue${suffix}`,
     store: 'queue',
     key: 'items',
     valid: (v): v is unknown[] => Array.isArray(v),
@@ -163,9 +163,9 @@ export function queueStore(factory: IDBFactory | undefined): QueueStore {
 }
 
 /** The draft of the capture form in IndexedDB (its files in their own store, see `attach.ts`); checked when read. */
-export function draftStore(factory: IDBFactory | undefined): CacheStore<KeptDraft> {
+export function draftStore(factory: IDBFactory | undefined, suffix = ''): CacheStore<KeptDraft> {
   const store = indexedDbStore<KeptDraft>(factory, {
-    db: `${DB}-draft`,
+    db: `${DB}-draft${suffix}`,
     store: 'draft',
     key: 'form',
     valid: (v): v is KeptDraft => restoreDraft(v) !== null,

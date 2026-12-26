@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { Shell, tauriInvoke, type Invoke } from './shellBridge';
 import { pairingLinkOf, shellDevice } from './shellDevice';
 import { ShellSource } from './shellSource';
-import { AnswerLost, HubRefused, Unpaired, Unreachable } from './source';
+import { Hubs } from './shellHubs';
+import { AnswerLost, HubRefused, NotStarted, Unpaired, Unreachable } from './source';
 import type { Op } from './types';
 
 interface Sent {
@@ -42,6 +43,15 @@ const refuse = (kind: string) => () => {
   throw { kind };
 };
 
+const A = 'a'.repeat(32);
+const B = 'b'.repeat(32);
+
+/** `Hubs` over a map for `localStorage` and without IndexedDB. */
+function hubs(start: Record<string, string> = {}) {
+  const kept = new Map(Object.entries(start));
+  return new Hubs({ get: (k) => kept.get(k) ?? null, set: (k, v) => void kept.set(k, v) }, undefined);
+}
+
 const op = { op: 'set_status', id: 'garden/a', status: 'open' } as unknown as Op;
 
 describe('the bridge', () => {
@@ -62,14 +72,34 @@ describe('the bridge', () => {
 describe('this phone inside the shell', () => {
   it('pairs by handing the link and the name to the shell, and holds no token', async () => {
     const s = shell({ phone_pair: () => ({ paired: true }) });
-    await expect(shellDevice(s.shell).pair('https://pc/#code', 'Fairphone')).resolves.toBe('');
+    await expect(shellDevice(s.shell, hubs(), () => {}).pair('https://pc/#code', 'Fairphone')).resolves.toBe('');
     expect(s.calls).toEqual([{ cmd: 'phone_pair', args: { request: { link: 'https://pc/#code', name: 'Fairphone' } } }]);
+  });
+
+  it('opens the storage of the hub it is paired with, and starts over for another one', async () => {
+    const data = hubs();
+    expect(data.suffix).toBe('');
+    let reloads = 0;
+    let hub = A;
+    const s = shell({ phone_pair: () => ({ paired: true, hub }) });
+    const device = shellDevice(s.shell, data, () => (reloads += 1));
+    void device.pair('https://pc/#code', 'x');
+    await vi.waitFor(() => expect(reloads).toBe(1));
+    expect(data.suffix).toBe(`@${A}`);
+    await expect(device.pair('https://pc/#code', 'x')).resolves.toBe('');
+    hub = B;
+    void device.pair('https://pc/#code', 'x');
+    await vi.waitFor(() => expect(reloads).toBe(2));
+    expect(data.suffix).toBe(`@${B}`);
+    // Words that are no id never become a name of a database.
+    expect(data.select(null)).toBe(false);
+    expect(hubs({ 'tasks-mobile-hub': '../x' }).suffix).toBe('');
   });
 
   it('is logged in when the shell is paired, unpaired when not, and forgets through the shell', async () => {
     let paired = true;
     const s = shell({ phone_state: () => ({ paired, confirm: true }), phone_forget: () => ({ paired: false }) });
-    const device = shellDevice(s.shell);
+    const device = shellDevice(s.shell, hubs(), () => {});
     await expect(device.login()).resolves.toEqual({ kind: 'session', token: '' });
     await expect(device.canConfirm()).resolves.toBe(true);
     paired = false;
@@ -99,6 +129,42 @@ describe('the hub over the bridge', () => {
   it('never takes the copy the shell kept for a live answer', async () => {
     const h = source(() => answer({ kind: 'tasks.device', level: 'change' }, 200, 1_798_000_000));
     await expect(h.source.level()).rejects.toBeInstanceOf(Unreachable);
+  });
+
+  it('counts a write answered from the kept copy as lost: it is not sent again', async () => {
+    const h = source(() => answer({ kind: 'tasks.ops', results: [] }, 200, 1_798_000_000));
+    await expect(h.source.write('op-1', op)).rejects.toBeInstanceOf(AnswerLost);
+  });
+
+  it('calls a lost answer lost also when the phone says it is offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      await expect(source(refuse('answer_lost')).source.write('op-1', op)).rejects.toBeInstanceOf(AnswerLost);
+      await expect(source(refuse('unreachable')).source.write('op-1', op)).rejects.toBeInstanceOf(Unreachable);
+      await expect(source(refuse('answer_lost')).source.upload('garden/a', new Blob(['x']), 'a.jpg')).rejects.toBeInstanceOf(Unreachable);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('lets a write wait that was stopped before it was sent', async () => {
+    for (const kind of ['cancelled', 'not_allowed', 'unreachable']) {
+      await expect(source(refuse(kind)).source.write('op-1', op), kind).rejects.toBeInstanceOf(Unreachable);
+    }
+    for (const kind of ['failed', 'too_large', 'other']) {
+      await expect(source(refuse(kind)).source.write('op-1', op), kind).rejects.toBeInstanceOf(AnswerLost);
+    }
+  });
+
+  it('does not ask the shell for a write whose time is up already', async () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    try {
+      const h = source(() => answer({}));
+      await expect(h.source.write('op-1', op)).rejects.toBeInstanceOf(Unreachable);
+      expect(h.sent).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('keeps a write that never left, and calls only the rest lost', async () => {
@@ -138,8 +204,10 @@ describe('the hub over the bridge', () => {
 
   it('says what became of a start', async () => {
     const start = (run: () => unknown) => new ShellSource(shell({ link_trigger: run }).shell).testingStart('garden/a');
-    await expect(start(refuse('cancelled'))).rejects.toMatchObject({ code: 'cancelled' });
-    await expect(start(refuse('cancelled'))).rejects.toBeInstanceOf(HubRefused);
+    for (const kind of ['cancelled', 'no_confirm', 'refused', 'app_too_old']) {
+      await expect(start(refuse(kind)), kind).rejects.toBeInstanceOf(NotStarted);
+    }
+    for (const kind of ['failed', 'too_large']) await expect(start(refuse(kind)), kind).rejects.toBeInstanceOf(AnswerLost);
     await expect(start(refuse('unreachable'))).rejects.toBeInstanceOf(Unreachable);
     await expect(start(refuse('unpaired'))).rejects.toBeInstanceOf(Unpaired);
     await expect(start(refuse('answer_lost'))).rejects.toBeInstanceOf(AnswerLost);

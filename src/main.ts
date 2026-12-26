@@ -55,11 +55,31 @@ function indexedDb(): IDBFactory | undefined {
   }
 }
 
+/** What is kept for this device alone; a browser that keeps nothing keeps it in memory. */
+const prefs = {
+  get: (key: string): string | null => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (key: string, value: string): void => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // not kept: the page still works
+    }
+  },
+};
+
 async function main(): Promise<void> {
   // The build inside the Tauri shell (`--mode shell`): no address, no service worker, no push, and nothing reaches the
   // network from here; every request and the pairing go over the bridge. The build for the hub drops these lines.
-  const shell = __SHELL__ ? (await import('./lib/shellWiring')).wireShell(document.getElementById('app')) : null;
+  const db = indexedDb();
+  const shell = __SHELL__ ? await (await import('./lib/shellWiring')).wireShell(document.getElementById('app'), prefs, db) : null;
   if (__SHELL__ && shell === null) return;
+  const suffix = __SHELL__ ? shell!.suffix : '';
 
   // What came in through the address leaves it at once: the pairing code (WEB-06) and a share (MSEC-07).
   const pairingCode = __SHELL__ ? null : takePairingCode(window.location, window.history);
@@ -89,7 +109,6 @@ async function main(): Promise<void> {
     makeSource = (token) => new HubSource(window.fetch.bind(window), token ?? '');
   }
 
-  const db = indexedDb();
   const deps: AppDeps = {
     source: makeSource,
     // The synthetic vault has no device: a start is confirmed with a word the fake checks for.
@@ -98,14 +117,14 @@ async function main(): Promise<void> {
       : __SHELL__
         ? shell!.device
         : deviceAccess(db),
-    ...(__SHELL__ ? { linkOf: shell!.linkOf, scan: shell!.scan } : {}),
+    ...(__SHELL__ ? { linkOf: shell!.linkOf, scan: shell!.scan, paste: shell!.paste } : {}),
     fake: __FAKE__,
-    listStore: db ? listStore(db) : memoryStore(),
-    viewStore: db ? viewStore(db) : memoryStore(),
-    queueStore: db ? queueStore(db) : memoryStore(),
-    fileStore: db ? indexedDbFileStore(db) : memoryFileStore(),
-    draftStore: db ? draftStore(db) : memoryStore(),
-    draftFiles: db ? indexedDbFileStore(db, 'tasks-mobile-draft-files') : memoryFileStore(),
+    listStore: db ? listStore(db, suffix) : memoryStore(),
+    viewStore: db ? viewStore(db, suffix) : memoryStore(),
+    queueStore: db ? queueStore(db, suffix) : memoryStore(),
+    fileStore: db ? indexedDbFileStore(db, `tasks-mobile-files${suffix}`) : memoryFileStore(),
+    draftStore: db ? draftStore(db, suffix) : memoryStore(),
+    draftFiles: db ? indexedDbFileStore(db, `tasks-mobile-draft-files${suffix}`) : memoryFileStore(),
     freeBytes: async () => {
       const { quota, usage } = (await navigator.storage?.estimate?.().catch(() => null)) ?? {};
       return quota === undefined ? null : quota - (usage ?? 0);
@@ -114,29 +133,17 @@ async function main(): Promise<void> {
     newId: () => crypto.randomUUID(),
     timer: { set: (run, ms) => window.setTimeout(run, ms), clear: (handle) => window.clearTimeout(handle as number) },
     visible: () => document.visibilityState === 'visible',
-    // A choice of this device only (the period of the page Lernen); a browser that keeps nothing keeps it in memory.
-    prefs: {
-      get: (key) => {
-        try {
-          return localStorage.getItem(key);
-        } catch {
-          return null;
-        }
-      },
-      set: (key, value) => {
-        try {
-          localStorage.setItem(key, value);
-        } catch {
-          // not kept: the page still works
-        }
-      },
-    },
+    // A choice of this device only (the period of the page Lernen).
+    prefs,
     push: __SHELL__ ? undefined : browserPush(navigator, typeof Notification === 'undefined' ? undefined : Notification),
   };
   const state = new AppState(deps);
   const target = document.getElementById('app');
   if (!target) return;
-  mount(App, { target, props: { app: state, shared, storageMissing: db === undefined } });
+  mount(App, {
+    target,
+    props: { app: state, shared, storageMissing: db === undefined, ...(__SHELL__ ? { hubs: shell!.hubs, elsewhere: shell!.elsewhere } : {}) },
+  });
   await state.start(pairingCode);
   if (openTask) await state.openById(openTask);
   else if (openMeeting) await state.openMeetingById(openMeeting);

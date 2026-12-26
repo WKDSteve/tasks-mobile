@@ -3,31 +3,39 @@
 // the bridge says more than a `fetch` can, or less, this file translates:
 //
 // * the hub does not take this phone any more (`unpaired`, `other_hub`) is a 401, so the page asks for pairing;
-// * the copy the shell kept (`X-Kept-At`) counts as "hub not reached": the page shows its own copy with its own age,
-//   never a kept answer as a live one;
-// * a write that never left (`unreachable`, `not_allowed`) may wait and be sent again; only the rest is "answer lost";
+// * the copy the shell kept (`X-Kept-At`) counts as "hub not reached" for a read: the page shows its own copy with its
+//   own age, never a kept answer as a live one. A write answered from a copy is "answer lost": it is not sent again;
+// * only a write the shell says never left (`NEVER_LEFT`) may wait and be sent again; every other failure is "answer
+//   lost", whatever `navigator.onLine` says: the hub does not tell two posts of one write apart;
 // * the confirmation of a start is the shell's (the key behind the phone's lock), not a header of the page.
 
 import { ipcFetch, KEPT_AT, LinkError } from 'appkit-ui/mobile';
 import { HubSource, READ_TIMEOUT_MS } from './hubSource';
 import { testingRun } from './parse';
 import { ShellError, type Shell } from './shellBridge';
-import { AnswerLost, HubRefused, Unpaired, Unreachable } from './source';
+import { AnswerLost, NotStarted, Unpaired, Unreachable } from './source';
 import type { OpOutcome, Op, TestingRun, UploadKind } from './types';
 
 const GONE: ReadonlySet<string> = new Set(['unpaired', 'other_hub']);
-const NEVER_LEFT: ReadonlySet<string> = new Set(['unreachable', 'not_allowed']);
+/**
+ * Words of the shell that come before anything is sent. `failed` and `too_large` can come after. The bridge of
+ * `link_fetch` knows only the words of `appkit-ui/mobile`; the shell says `not_allowed` there for a login that did not
+ * come about. The other words reach the page from `link_trigger`.
+ */
+const NEVER_LEFT: ReadonlySet<string> = new Set(['unreachable', 'not_allowed', 'cancelled', 'no_confirm', 'app_too_old', 'hub_too_old', 'refused']);
 
 /** The `fetch` of the page inside the shell. The bridge takes no `signal`, so the time limit is kept here (MSEC-08). */
 export function shellFetch(shell: Shell): typeof fetch {
   const over = ipcFetch(shell.bridge);
   return async (input, init) => {
     const signal = init?.signal ?? AbortSignal.timeout(READ_TIMEOUT_MS);
+    // Over before the shell was asked: it never left.
+    if (signal.aborted) throw new LinkError('unreachable');
+    const reads = (init?.method ?? 'GET').toUpperCase() === 'GET';
     let stop: () => void = () => {};
     const late = new Promise<never>((_, reject) => {
       stop = () => reject(new LinkError('answer_lost'));
-      if (signal.aborted) stop();
-      else signal.addEventListener('abort', stop, { once: true });
+      signal.addEventListener('abort', stop, { once: true });
     });
     let response: Response;
     try {
@@ -38,16 +46,16 @@ export function shellFetch(shell: Shell): typeof fetch {
     } finally {
       signal.removeEventListener('abort', stop);
     }
-    if (response.headers.has(KEPT_AT)) throw new LinkError('unreachable');
+    if (response.headers.has(KEPT_AT)) throw new LinkError(reads ? 'unreachable' : 'answer_lost');
     return response;
   };
 }
 
-function neverLeft(error: unknown): unknown {
-  if (error instanceof AnswerLost && error.cause instanceof LinkError && NEVER_LEFT.has(error.cause.kind)) {
-    return new Unreachable(error.cause);
-  }
-  return error;
+/** Whether a write may wait is the shell's word, not `navigator.onLine` (what `HubSource` goes by). */
+function byTheShell(error: unknown): unknown {
+  if (!(error instanceof AnswerLost) && !(error instanceof Unreachable)) return error;
+  const cause = error.cause;
+  return cause instanceof LinkError && NEVER_LEFT.has(cause.kind) ? new Unreachable(cause) : new AnswerLost(cause);
 }
 
 export class ShellSource extends HubSource {
@@ -59,7 +67,7 @@ export class ShellSource extends HubSource {
     try {
       return await super.write(clientOpId, op);
     } catch (error) {
-      throw neverLeft(error);
+      throw byTheShell(error);
     }
   }
 
@@ -68,7 +76,7 @@ export class ShellSource extends HubSource {
     try {
       return await super.upload(id, file, name, kind);
     } catch (error) {
-      throw neverLeft(error);
+      throw byTheShell(error);
     }
   }
 
@@ -85,10 +93,11 @@ export class ShellSource extends HubSource {
     } catch (error) {
       const kind = error instanceof ShellError ? error.kind : 'failed';
       if (GONE.has(kind)) throw new Unpaired();
-      if (NEVER_LEFT.has(kind)) throw new Unreachable(error);
+      if (kind === 'unreachable' || kind === 'not_allowed') throw new Unreachable(error);
+      // Stopped on the phone before anything was sent: the PC did not refuse anything.
+      if (NEVER_LEFT.has(kind)) throw new NotStarted(kind);
       // Started or not, nobody knows: not sent again by itself (MOB-07).
-      if (kind === 'answer_lost') throw new AnswerLost(error);
-      throw new HubRefused(0, kind, kind);
+      throw new AnswerLost(error);
     }
     return testingRun(await this.body(new Response(answer.body, { status: answer.status })));
   }

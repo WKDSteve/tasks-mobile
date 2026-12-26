@@ -49,6 +49,13 @@ export class HubBusy extends Error {
  * A write went out but no answer came back: the hub may have written it or not. The page never sends such a write
  * again by itself (a second `new` would make a second task); the user decides (MOB-07, MOB-09).
  */
+/** A start that was stopped on the phone before anything was sent (the shell: cancelled, no key, no login). */
+export class NotStarted extends Error {
+  constructor(readonly kind: string) {
+    super(kind);
+  }
+}
+
 export class AnswerLost extends Error {
   constructor(cause?: unknown) {
     super('the answer to a write was lost', { cause });

@@ -27,26 +27,35 @@ interface Call {
   args: { request?: { method?: string; path?: string; link?: string; name?: string; body?: string | null } } | null;
 }
 
+const HUB_A = 'a'.repeat(32);
+const HUB_B = 'b'.repeat(32);
+
 interface Stand {
   calls: Call[];
   /** How the hub is: `ok`, or the word `link_fetch` refuses with. */
   hub: 'ok' | 'unreachable' | 'unpaired';
   paired: boolean;
+  /** The id of the hub the shell is paired with. */
+  id: string;
+  /** What the clipboard holds. */
+  clipboard: string | null;
 }
 
 /** Puts the shell's `invoke` into the page; what it is asked is answered here and kept. */
 async function standIn(page: Page, paired = false): Promise<Stand> {
-  const stand: Stand = { calls: [], hub: 'ok', paired };
+  const stand: Stand = { calls: [], hub: 'ok', paired, id: HUB_A, clipboard: LINK };
   await page.exposeFunction('__shell', (cmd: string, args: Call['args']) => {
     stand.calls.push({ cmd, args });
     switch (cmd) {
       case 'phone_state':
-        return { paired: stand.paired, confirm: false };
+        return { paired: stand.paired, confirm: false, hub: stand.paired ? stand.id : null };
+      case 'clipboard_text':
+        return stand.clipboard;
       case 'phone_scan':
         return LINK;
       case 'phone_pair':
         stand.paired = true;
-        return { paired: true, confirm: false };
+        return { paired: true, confirm: false, hub: stand.id };
       case 'phone_forget':
         stand.paired = false;
         return { paired: false, confirm: false };
@@ -123,4 +132,51 @@ test('a paired app signs in by itself, offers no file and no push, and goes back
   stand.paired = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(page.getByTestId('pair-scan')).toBeVisible();
+});
+
+test('the button beside scanning pastes the link and pairs; an empty clipboard is said at the field', async ({ page }) => {
+  const stand = await standIn(page);
+  stand.clipboard = null;
+  await page.goto(SHELL);
+  await page.getByTestId('pair-paste').click();
+  await expect(page.locator('#pair-link-error')).toBeVisible();
+  expect(stand.calls.some((c) => c.cmd === 'phone_pair')).toBe(false);
+  stand.clipboard = `  ${LINK}\n`;
+  await page.getByTestId('pair-paste').click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  expect(stand.calls.find((c) => c.cmd === 'phone_pair')!.args!.request!.link).toBe(LINK);
+});
+
+test('what waits for one PC is never sent to another, is named there, and goes to its own PC again', async ({ page }) => {
+  const stand = await standIn(page, true);
+  const posts = () => stand.calls.filter((c) => c.cmd === 'link_fetch' && c.args!.request!.method === 'POST');
+  await page.goto(SHELL);
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  stand.hub = 'unreachable';
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByLabel('Title').fill('For the first PC');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Waiting/ })).toContainText('1');
+  const before = posts().length;
+
+  // The first PC lets the phone go; it is paired with another one.
+  stand.hub = 'unpaired';
+  stand.paired = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  stand.id = HUB_B;
+  stand.hub = 'ok';
+  await page.getByTestId('pair-scan').click();
+  await expect(page.getByTestId('elsewhere')).toContainText('For the first PC');
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await page.getByRole('button', { name: /Waiting/ }).click();
+  await expect(page.getByRole('main').getByText('For the first PC')).toHaveCount(1);
+  expect(posts().length).toBe(before);
+
+  // Back with the first PC: it waits there still, and is sent.
+  stand.id = HUB_A;
+  await page.reload();
+  await expect.poll(() => posts().length).toBeGreaterThan(before);
+  expect(posts().at(-1)!.args!.request!.body).toContain('For the first PC');
+  await expect(page.getByTestId('elsewhere')).toHaveCount(0);
 });
