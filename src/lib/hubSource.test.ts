@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HubSource } from './hubSource';
 import { AnswerLost, HubRefused, Unpaired, Unreachable } from './source';
 
@@ -140,6 +140,39 @@ describe('HubSource', () => {
       throw new TypeError('network error');
     }) as typeof fetch;
     await expect(new HubSource(failing, TOKEN).write('op-12345678', { op: 'new', area: 'garden', title: 'N' })).rejects.toBeInstanceOf(AnswerLost);
+  });
+
+  it('calls a request lost when the phone went offline while it was out', async () => {
+    const state = { onLine: true };
+    vi.stubGlobal('navigator', state);
+    try {
+      const failing = (async () => {
+        state.onLine = false;
+        throw new TypeError('Failed to fetch');
+      }) as typeof fetch;
+      const source = () => {
+        state.onLine = true;
+        return new HubSource(failing, TOKEN);
+      };
+      await expect(source().write('op-12345678', { op: 'new', area: 'garden', title: 'N' })).rejects.toBeInstanceOf(AnswerLost);
+      await expect(source().upload('garden/a', new Blob(['x']), 'a.jpg')).rejects.toBeInstanceOf(AnswerLost);
+      await expect(source().testingStart('garden/a', async () => 'h')).rejects.toBeInstanceOf(AnswerLost);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('asks nothing for a write while the phone has no network: it may wait', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      const sent = vi.fn();
+      const source = new HubSource(sent as unknown as typeof fetch, TOKEN);
+      await expect(source.write('op-12345678', { op: 'new', area: 'garden', title: 'N' })).rejects.toBeInstanceOf(Unreachable);
+      await expect(source.upload('garden/a', new Blob(['x']), 'a.jpg')).rejects.toBeInstanceOf(Unreachable);
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('keeps the slash of an id and escapes the rest', async () => {

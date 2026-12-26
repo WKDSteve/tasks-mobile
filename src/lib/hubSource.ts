@@ -194,21 +194,32 @@ export class HubSource implements DataSource {
     return this.read(id === undefined ? '/api/tasks/reports' : `/api/tasks/report?id=${encodeURIComponent(id)}`);
   }
 
-  async write(clientOpId: string, op: Op): Promise<OpOutcome> {
-    let response: Response;
+  /** Known before anything is asked: this request cannot leave the phone now. */
+  protected cannotLeave(): boolean {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+  }
+
+  /**
+   * A request that changes something (MOB-07). It may wait and be sent again only when it was never asked for: once it
+   * was, `fetch` cannot tell a request that never left from one whose answer was lost, also when the phone says it is
+   * offline by then, and the hub does not tell two posts of one write apart.
+   */
+  private async send(path: string, init: RequestInit): Promise<Response> {
+    if (this.cannotLeave()) throw new Unreachable();
     try {
-      response = await this.client.request('/api/tasks/ops', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_op_id: clientOpId, ops: [op] }),
-        signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
-      });
+      return await this.client.request(path, init);
     } catch (error) {
-      // A request that never left (no route to the hub) and one whose answer was lost look the same to `fetch`.
-      // Only the first may be sent again; `navigator.onLine` false means it never left.
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Unreachable(error);
       throw new AnswerLost(error);
     }
+  }
+
+  async write(clientOpId: string, op: Op): Promise<OpOutcome> {
+    const response = await this.send('/api/tasks/ops', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_op_id: clientOpId, ops: [op] }),
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+    });
     // The engine's refusal of the whole request comes as `{error: {code, message, retryable}}` with 400/403/404/409
     // (`tasks-hub/src/server/answer.rs`); that is its verdict on the write, not a failure of the hub.
     if ([400, 403, 404, 409].includes(response.status)) {
@@ -219,23 +230,16 @@ export class HubSource implements DataSource {
   }
 
   async upload(id: string, file: Blob, name: string, kind?: UploadKind): Promise<OpOutcome> {
-    let response: Response;
-    try {
-      // `exact=1`: a name the task has already is `exists`, not a second file with a counter (a file sent again after its
-      // answer was lost arrives once); the desktop page keeps the counter.
-      // `kind`: the folder of a photo or a voice note of a meeting (`assets/images`, `assets/audio`).
-      const folder = kind ? `&kind=${kind}` : '';
-      response = await this.client.request(`/api/tasks/upload?id=${idParam(id)}&exact=1${folder}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Name': encodeURIComponent(name) },
-        body: file,
-        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-      });
-    } catch (error) {
-      // As for a write: only a file that never left may be sent again by itself.
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Unreachable(error);
-      throw new AnswerLost(error);
-    }
+    // `exact=1`: a name the task has already is `exists`, not a second file with a counter (a file sent again after its
+    // answer was lost arrives once); the desktop page keeps the counter.
+    // `kind`: the folder of a photo or a voice note of a meeting (`assets/images`, `assets/audio`).
+    const folder = kind ? `&kind=${kind}` : '';
+    const response = await this.send(`/api/tasks/upload?id=${idParam(id)}&exact=1${folder}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Name': encodeURIComponent(name) },
+      body: file,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
     // The engine's verdict on the attach comes as a result (200) or as its refusal in the hub's error body.
     if ([400, 403, 404, 409].includes(response.status)) {
       const verdict = await engineVerdict(response);
@@ -296,19 +300,12 @@ export class HubSource implements DataSource {
     // The very bytes that are sent are the bytes that are signed.
     const body = JSON.stringify({ id });
     const header = await confirm('POST', path, body);
-    let response: Response;
-    try {
-      response = await this.client.request(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Device-Confirm': header },
-        body,
-        signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
-      });
-    } catch (error) {
-      // Started or not, nobody knows: not sent again by itself (MOB-07).
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Unreachable(error);
-      throw new AnswerLost(error);
-    }
+    const response = await this.send(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Confirm': header },
+      body,
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+    });
     return testingRun(await this.body(response));
   }
 

@@ -51,7 +51,7 @@ export function shellFetch(shell: Shell): typeof fetch {
   };
 }
 
-/** Whether a write may wait is the shell's word, not `navigator.onLine` (what `HubSource` goes by). */
+/** Whether a write may wait is the shell's word (`HubSource` alone knows only what the browser says). */
 function byTheShell(error: unknown): unknown {
   if (!(error instanceof AnswerLost) && !(error instanceof Unreachable)) return error;
   const cause = error.cause;
@@ -61,6 +61,11 @@ function byTheShell(error: unknown): unknown {
 export class ShellSource extends HubSource {
   constructor(private readonly shell: Shell) {
     super(shellFetch(shell), '');
+  }
+
+  /** Inside the shell only the shell says whether a request left, not `navigator.onLine`. */
+  protected override cannotLeave(): boolean {
+    return false;
   }
 
   override async write(clientOpId: string, op: Op): Promise<OpOutcome> {
