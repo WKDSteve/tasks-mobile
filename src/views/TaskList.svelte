@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { dayText } from '../lib/format';
   // The open tasks of the shown areas, in the order the engine sent them; filtered by area and words here (a filter
   // of what is shown, no rule of the tasks).
@@ -27,6 +28,12 @@
   });
   const tasks = $derived(app.hideAcceptanceLists ? matching.filter((task) => !task.acceptanceList) : matching);
   const hidden = $derived(matching.length - tasks.length);
+  // Counted when the list is shown, the vault moved or the PC came back.
+  $effect(() => {
+    void app.view?.rev;
+    if (app.connection === 'live') untrack(() => void app.countDecisions());
+  });
+
   // The switch is there while a task is an acceptance list, or while it is on (so it can be turned off again).
   const hasAcceptance = $derived(app.hideAcceptanceLists || (app.view?.tasks ?? []).some((task) => task.acceptanceList));
 </script>
@@ -57,7 +64,8 @@
 {/if}
 
 <p><button data-testid="open-calendar" onclick={() => (app.screen = 'taskcalendar')}>{t('calendar.title')}</button>
-  {#if app.hasWorkOrder}<button data-testid="open-order" onclick={() => (app.screen = 'workorder')}>{t('order.title')}</button>{/if}</p>
+  {#if app.hasWorkOrder}<button data-testid="open-order" onclick={() => (app.screen = 'workorder')}>{t('order.title')}</button>{/if}
+  {#if app.decisionCount !== null}<button data-testid="open-decisions" onclick={() => (app.screen = 'decisions')}>{t('decisions.title')} ({app.decisionCount})</button>{/if}</p>
 
 {#if tasks.length === 0}
   <p class="muted">{t('list.empty')}</p>

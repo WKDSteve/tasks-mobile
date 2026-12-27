@@ -29,7 +29,7 @@ const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 
-export type Screen = 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports';
+export type Screen = 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -551,7 +551,7 @@ export class App {
   }
 
   /** The screen a task was opened from ("Today" or the list): "back" and a finish go there. */
-  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports'>('list');
+  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports' | 'decisions'>('list');
 
   /** The meetings of the shown areas from today on (`MEETING_DAYS`), as last read; null: not read (offline, or a hub without them). */
   meetings = $state<MeetingBrief[] | null>(null);
@@ -1226,6 +1226,42 @@ export class App {
     return this.unchecked((source) => source.reports(id));
   }
 
+  /** How many decisions of sessions are open, for the way to them; null: none to be had (engine, hub or no connection). */
+  decisionCount = $state<number | null>(null);
+
+  /** The decisions, for their view, which checks them. */
+  decisions(): Promise<unknown> {
+    return this.unchecked((source) => source.decisions());
+  }
+
+  async countDecisions(): Promise<void> {
+    if (!this.capabilities?.includes('decisions')) {
+      this.decisionCount = null;
+      return;
+    }
+    const epoch = this.deviceEpoch;
+    try {
+      const doc = (await this.decisions()) as { open_count?: unknown } | null;
+      const count = doc?.open_count;
+      if (epoch === this.deviceEpoch) this.decisionCount = typeof count === 'number' && Number.isInteger(count) && count >= 0 ? count : null;
+    } catch {
+      // A hub that does not give them to a phone, or none that answers: there is no way to them.
+      this.decisionCount = null;
+    }
+  }
+
+  /** Answer a decision on the version that was read (MOB-08): as the session did, or another option that is there. */
+  async answerDecision(decision: { id: string; area: string; title: string; etag: string }, choice: { ok: true } | { option: number }): Promise<void> {
+    const op: Op = { op: 'decision_answer', id: decision.id, choice, if_match: decision.etag };
+    this.busy = true;
+    try {
+      this.sayConflict(await this.enqueue(op, decision.area, decision.title.slice(0, 200)));
+      await this.countDecisions();
+    } finally {
+      this.busy = false;
+    }
+  }
+
   /** Whether the engine has the working order; not known yet (no hub asked): yes, the kept ones can be looked at. */
   get hasWorkOrder(): boolean {
     return this.capabilities?.includes('work_order') ?? true;
@@ -1294,7 +1330,7 @@ export class App {
   }
 
   async openTask(brief: TaskBrief): Promise<void> {
-    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports') this.returnTo = this.screen;
+    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports' || this.screen === 'decisions') this.returnTo = this.screen;
     this.opened = brief;
     this.detail = null;
     this.preview = null;

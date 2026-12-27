@@ -25,6 +25,7 @@ export function rightFor(op: Op): Right {
     case 'meeting_attend':
     case 'contact_set':
     case 'entry_set':
+    case 'decision_answer':
       return 'change';
   }
 }

@@ -24,7 +24,7 @@ import {
   type SendOutcome,
 } from 'appkit-ui/queue';
 import { isMeetingAsset, meetingAsset, memoryFileStore, restoreRef, type AttachmentRef, type FileStore } from './attach';
-import { isAreaName, isEntryId, isListId, isTaskId } from './parse';
+import { isAreaName, isEntryId, isListId, isTaskId, isDecisionId } from './parse';
 import { RESULT_MAX } from './exercise';
 import { isRemindPatch } from './remind';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
@@ -153,9 +153,18 @@ function validOp(value: unknown): value is QueueOp {
     }
     case 'entry_set':
       return isEntryId(op['id']) && typeof op['done'] === 'boolean' && ifMatch;
+    case 'decision_answer':
+      return isDecisionId(op['id']) && validChoice(op['choice']) && ifMatch;
     default:
       return false;
   }
+}
+
+/** As the session did, or the number of an option: exactly one of the two, and nothing else. */
+function validChoice(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Object.keys(value).length !== 1) return false;
+  const { ok, option } = value as { ok?: unknown; option?: unknown };
+  return ok === true || (typeof option === 'number' && Number.isInteger(option) && option >= 1);
 }
 
 function validName(value: unknown): boolean {
@@ -184,11 +193,13 @@ function validAt(at: unknown): boolean {
 
 /** A change of a task is queued only with the version the person saw (MOB-08); a new task and finishing need none. */
 function needsIfMatch(op: QueueOp): boolean {
-  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set';
+  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' || op.op === 'decision_answer';
 }
 
 function ifMatchOf(op: QueueOp): string | undefined {
-  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' ? op.if_match : undefined;
+  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' || op.op === 'decision_answer'
+    ? op.if_match
+    : undefined;
 }
 
 /**
@@ -216,7 +227,7 @@ function settle(items: Pending[]): Pending[] {
     // The kit checked the shape; the area of a write is an area name, and an upload goes to a task of its own area.
     if (!isAreaName(item.scope)) continue;
     const op = item.op;
-    if (op.op === 'entry_add' ? op.list !== item.scope : op.op === 'entry_set' && !op.id.startsWith(`${item.scope}/`)) continue;
+    if (op.op === 'entry_add' ? op.list !== item.scope : (op.op === 'entry_set' || op.op === 'decision_answer') && !op.id.startsWith(`${item.scope}/`)) continue;
     if (op.op === 'upload') {
       if (!op.id.startsWith(`${item.scope}/`)) continue;
       out.push({ ...item, op: { op: 'upload', id: op.id, file: restoreRef(op.file)! } });

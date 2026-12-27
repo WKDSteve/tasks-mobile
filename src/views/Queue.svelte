@@ -42,6 +42,8 @@
         return t('queue.op.contact_set', { label });
       case 'entry_add':
         return t('queue.op.meeting_capture', { label, text: markHidden(item.op.title) });
+      case 'decision_answer':
+        return t('queue.op.decision', { label });
       case 'entry_set':
         return t('queue.op.node_set', { label, state: t(item.op.done ? 'status.done' : 'status.open') });
       case 'meeting_attend':

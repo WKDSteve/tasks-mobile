@@ -689,7 +689,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions'],
       },
     });
   }
@@ -1318,7 +1318,42 @@ export class FakeSource implements DataSource, FakeControls {
     };
   }
 
+  /** `tasks.decisions` of invented sessions; the one of the area that stays on the PC the hub cuts away. */
+  async decisions(): Promise<unknown> {
+    this.reachable();
+    const items = this.decided.map((d) => ({
+      id: d.id,
+      area: d.area,
+      title: d.title,
+      question: d.question,
+      why: d.why,
+      weight: d.weight,
+      reversible: true,
+      decided: d.decided,
+      status: d.answer === null ? 'open' : d.answer === 1 ? 'ok' : 'other',
+      options: d.options.map((text, i) => ({ n: i + 1, text, ai: i === 0, chosen: d.answer === i + 1 })),
+      etag: `d${d.version}`,
+    }));
+    return { ...HEAD, kind: 'tasks.decisions', items, open_count: items.filter((d) => d.status === 'open').length, partial: false };
+  }
+
+  /** The invented decisions; `answer` is the number of the picked option (1 is what the session did). */
+  decided = [
+    { id: 'kitchen/dec/2026-12-20_tap-washer', area: 'kitchen', title: 'Washer for the tap', question: 'Which washer?', why: 'The old one was this size.', weight: 'normal', decided: '2026-12-20T10:00:00+01:00', options: ['Rubber', 'Ceramic cartridge'], answer: null as number | null, version: 1 },
+    { id: 'kitchen/dec/2026-12-21_boiler', area: 'kitchen', title: 'Descale the boiler now', question: 'Now or in spring?', why: 'The water is hard.', weight: 'important', decided: '2026-12-21T10:00:00+01:00', options: ['Now', 'In spring'], answer: null as number | null, version: 1 },
+  ];
+
   private apply(op: Op): unknown {
+    if (op.op === 'decision_answer') {
+      const d = this.decided.find((x) => x.id === op.id);
+      if (!d) return this.result(false, null, { code: 'not_found', message: 'no such decision' });
+      if (op.if_match !== `d${d.version}`) return this.result(false, op.id, { code: 'conflict', message: 'the decision changed' });
+      const n = 'ok' in op.choice ? 1 : op.choice.option;
+      if (n > d.options.length) return this.result(false, op.id, { code: 'invalid_argument', message: `there is no option ${n}` });
+      d.answer = n;
+      d.version += 1;
+      return this.result(true, op.id);
+    }
     if (op.op === 'entry_add' || op.op === 'entry_set') {
       const listId = op.op === 'entry_add' ? op.list : op.id.split('/')[0];
       const l = this.checklists.find((x) => x.id === listId);

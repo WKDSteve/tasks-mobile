@@ -1,0 +1,42 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, open, test } from './fixtures';
+
+// The decisions of AI sessions on the phone: one at a time, the important one first; "Later" writes nothing, "Fits"
+// confirms, another option is picked from those that are there, and an answer can be changed.
+
+test('goes through the decisions one at a time and changes an answer', async ({ page }) => {
+  await open(page);
+  const way = page.getByTestId('open-decisions');
+  await expect(way).toHaveText('Decisions (2)');
+  await way.click();
+
+  const card = page.getByTestId('decision');
+  await expect(card).toContainText('Descale the boiler now');
+  await expect(card).toContainText('Important');
+  // No field to write into: a phone picks, it does not word an answer.
+  await expect(page.locator('main textarea, main input[type="text"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Later writes nothing: it comes back when the view is opened again.
+  await card.getByRole('button', { name: 'Later' }).click();
+  await expect(card).toContainText('Washer for the tap');
+  await card.getByRole('button', { name: 'Fits' }).click();
+  await expect(page.getByTestId('decisions-left')).toHaveText('Nothing open.');
+  await page.getByRole('button', { name: '← List' }).click();
+  await expect(way).toHaveText('Decisions (1)');
+  await way.click();
+
+  await expect(card).toContainText('Descale the boiler now');
+  await card.getByRole('button', { name: 'Something else' }).click();
+  await card.getByRole('button', { name: 'In spring' }).click();
+  await expect(page.getByTestId('decisions-left')).toHaveText('Nothing open.');
+
+  const answered = page.getByTestId('decisions-answered');
+  await answered.locator('summary').click();
+  await answered.locator('li[data-id="kitchen/dec/2026-12-21_boiler"]').getByRole('button', { name: 'Change' }).click();
+  await expect(card.getByTestId('decision-picked')).toContainText('In spring');
+  await card.getByRole('button', { name: 'Now' }).click();
+  await answered.locator('li[data-id="kitchen/dec/2026-12-21_boiler"]').getByRole('button', { name: 'Change' }).click();
+  await expect(card.getByTestId('decision-picked')).toContainText('Now');
+});

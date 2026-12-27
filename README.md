@@ -33,6 +33,10 @@ What is there:
 - **Working order** (from the list): the open tasks of an area in the order the engine gives, each with its reason, and
   apart what cannot be started yet. Read only: tasks are moved on the PC. Without the PC it shows the order as last
   read, with its time.
+- **Decisions** (from the list, with the number of open ones; a hub that gives them to a phone): what AI sessions decided
+  by themselves, one at a time, the important ones first. **Fits** confirms it, **Something else** picks one of the other
+  options that are there (no free text from the phone), **Later** writes nothing; an answered one can be changed. Read
+  live: without the PC there is no view.
 - **Capture**: title, area, one sentence of context, and up to three attachments: a **photo** (camera or gallery) or a
   **voice note** (recorded in the app, heard before it is sent; up to 25 MB each). The files are sent to the task once
   the engine made it. Also as a **share target** on Android: share a link or a text from another app to tasks, and the

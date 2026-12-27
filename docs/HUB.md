@@ -77,6 +77,9 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   reason and what it waits for, and only `hidden` for a task the phone may not know; the page checks the areas again
   and keeps the last read orders, at most 20 and 14 days, for the time without the PC. A hub that does not release the
   route answers `not_for_devices`: the view says so and the kept copy goes. Nothing is moved from the phone);
+  `/api/tasks/decisions` (the decisions of AI sessions in released areas, cut by the hub: no session, machine, file or
+  references; asked only where `hello` names the capability `decisions`, never kept on the phone. An answer is
+  `decision_answer` of `ops` with `{"ok": true}` or `{"option": n}` and `if_match`, at the level `change`);
   `POST /api/tasks/ops` (one operation per request), `POST /api/tasks/testing_start` (with `x-device-confirm`, the
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
   `new`, or of an open task; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a

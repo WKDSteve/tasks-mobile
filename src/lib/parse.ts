@@ -106,6 +106,13 @@ export function isTaskId(value: unknown): value is string {
 }
 
 /** An area name as the engine makes them. */
+/** The id of a decision of a session: `<area>/dec/<file name>`. */
+export function isDecisionId(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 300) return false;
+  const [area, dec, name, rest] = value.split('/');
+  return isAreaName(area) && dec === 'dec' && name !== undefined && /^[A-Za-z0-9._-]+$/.test(name) && name !== '..' && rest === undefined;
+}
+
 export function isAreaName(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(value) && value !== '.' && value !== '..';
 }

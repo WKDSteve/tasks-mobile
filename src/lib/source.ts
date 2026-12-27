@@ -117,6 +117,8 @@ export interface DataSource {
   reports(id?: string): Promise<unknown>;
   /** The working order of a shown area (`tasks.work_order`), unchecked like `finished`: its view checks it. */
   workOrder(area: string, variant: string): Promise<unknown>;
+  /** The decisions of AI sessions in the shown areas (`tasks.decisions`), unchecked: their view checks them. */
+  decisions(): Promise<unknown>;
   /** One operation, one request: its own `client_op_id`, so the hub can tell a repeat. */
   write(clientOpId: string, op: Op): Promise<OpOutcome>;
   donePreview(id: string): Promise<DonePreview>;
