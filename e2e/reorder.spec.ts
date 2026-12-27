@@ -35,8 +35,12 @@ test('moves a task by the buttons and takes the move back', async ({ page }) => 
   expect(await ids(page)).toEqual(before);
   await expect(page.getByTestId('order-undo')).toHaveCount(0);
 
+  // Far down a list the way back is still in sight.
+  await page.setViewportSize({ width: 390, height: 480 });
   await rows(page).last().getByRole('button', { name: /to the top$/ }).click();
   await expect(said(page)).toHaveText('Moved.');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.getByTestId('order-undo')).toBeInViewport();
   expect((await ids(page))[0]).toBe(before.at(-1));
 });
 

@@ -263,12 +263,15 @@
   <p><button data-testid="order-retry" onclick={() => (again += 1)}>{wt('retry')}</button></p>
 {/if}
 
-<div role="status" class="said">
-  {#if said}<p class="note" data-testid="order-said">{wt(said)}</p>{/if}
+<!-- Stays in sight while the list is scrolled: a slip is taken back where it happened. -->
+<div class="said">
+  <div role="status">
+    {#if said}<p class="note" data-testid="order-said">{wt(said)}</p>{/if}
+  </div>
+  {#if undo && movable}
+    <button data-testid="order-undo" disabled={moving} onclick={takeBack}>{wt('undo')}</button>
+  {/if}
 </div>
-{#if undo && movable}
-  <p><button data-testid="order-undo" disabled={moving} onclick={takeBack}>{wt('undo')}</button></p>
-{/if}
 {#if app.hasReorder && app.may('change') && live && read.state === 'read' && read.old === 'no' && read.order.entries.length > 1}
   {#if variant === 'default'}
     <p><button data-testid="order-arrange" aria-pressed={arranging} onclick={() => (arranging = !arranging)}>{wt('arrange')}</button></p>
@@ -414,6 +417,23 @@
   }
   .plain {
     padding: 10px 12px;
+  }
+  .said {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: var(--bg);
+  }
+  .said [role='status'] {
+    flex: 1;
+    min-width: 0;
+  }
+  .said button {
+    flex: none;
+    min-height: 48px;
   }
   .moves {
     display: flex;
