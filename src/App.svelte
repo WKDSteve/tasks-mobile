@@ -156,6 +156,10 @@
     {#await import('./views/Reports.svelte') then view}<view.default {app} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
         >{t('screen.load_failed')}</p
       >{/await}
+  {:else if app.screen === 'brief'}
+    {#await import('./views/Brief.svelte') then view}<view.default {app} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'contacts'}
     <!-- The contacts need the hub (they are read live): loaded when first opened, not with the start. -->
     {#await import('./views/ContactList.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
@@ -180,6 +184,9 @@
       <button aria-current={app.screen === 'learn' || app.screen === 'paths' || app.screen === 'pathmap' || app.screen === 'path' ? 'page' : undefined} onclick={() => void app.openLearn()}
         >{t('nav.paths')}</button
       >
+    {/if}
+    {#if app.briefOffered}
+      <button aria-current={app.screen === 'brief' ? 'page' : undefined} onclick={() => (app.screen = 'brief')}>{t('nav.brief')}</button>
     {/if}
     <button aria-current={app.screen === 'capture' ? 'page' : undefined} onclick={() => (app.screen = 'capture')}>{t('nav.capture')}</button>
     <button aria-current={app.screen === 'queue' ? 'page' : undefined} onclick={() => (app.screen = 'queue')}>
@@ -223,7 +230,8 @@
     right: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 6px;
     padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     background: var(--surface);
@@ -233,7 +241,8 @@
      (the text keeps its size, the targets keep their 48 px). */
   @media (max-width: 480px) {
     .bottom {
-      grid-template-columns: repeat(5, auto);
+      grid-auto-columns: auto;
+      justify-content: space-between;
       gap: 4px;
     }
     .bottom button {

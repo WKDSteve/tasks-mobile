@@ -91,8 +91,20 @@ export class HubSource implements DataSource {
     return hubHello(await this.read('/api/tasks/hello'));
   }
 
+  private briefOffered = false;
+
   async level(): Promise<Right> {
-    return deviceLevel(await this.read('/api/tasks/device'));
+    const doc = await this.read('/api/tasks/device');
+    this.briefOffered = typeof doc === 'object' && doc !== null && 'brief' in doc && doc.brief === true;
+    return deviceLevel(doc);
+  }
+
+  offersBrief(): boolean {
+    return this.briefOffered;
+  }
+
+  brief(since: number, until: number): Promise<unknown> {
+    return this.read(`/api/tasks/brief?since=${Math.floor(since)}&until=${Math.ceil(until)}`);
   }
 
   async vault(): Promise<VaultView> {

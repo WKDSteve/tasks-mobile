@@ -116,6 +116,10 @@ export interface DataSource {
   finished(query: string): Promise<unknown>;
   /** The reports of the shown areas, or the one with `id`, unchecked like `finished`: their view checks them. */
   reports(id?: string): Promise<unknown>;
+  /** Whether the PC gives this phone the short report, as the last `level()` said. */
+  offersBrief?(): boolean;
+  /** The short report of a span in seconds since 1970 (`hub.brief`), unchecked: its view reads it. */
+  brief?(since: number, until: number): Promise<unknown>;
   /** The working order of a shown area (`tasks.work_order`), unchecked like `finished`: its view checks it. */
   workOrder(area: string, variant: string): Promise<unknown>;
   /** The decisions of AI sessions in the shown areas (`tasks.decisions`), unchecked: their view checks them. */

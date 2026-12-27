@@ -1,6 +1,7 @@
 // The state of the page and what the user can do. Everything outside the page (the hub, the phone's storage, the
 // clock, the ids) comes in through `AppDeps`, so the tests run it without a browser (MTST-03).
 
+import { forgetBrief } from './brief';
 import type { ReorderOp } from './reorder';
 import { assetName, checkAttachment, MAX_WAITING_BYTES, ownName, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
 import { checkDraft, emptyForm, formHolds, restoreDraft, type CaptureForm, type Draft, type DraftProblem, type KeptDraft } from './capture';
@@ -30,7 +31,7 @@ const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 
-export type Screen = 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports';
+export type Screen = 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -541,9 +542,18 @@ export class App {
       const level = await source.level();
       this.level = level;
       this.rights = rightsOf(level);
+      this.briefOffered = source.offersBrief?.() ?? false;
     } catch (error) {
       if (!(error instanceof HubRefused) && !(error instanceof ShapeError)) throw error;
     }
+  }
+
+  /** Whether the PC gives this phone the short report: then there is a way to it. */
+  briefOffered = $state(false);
+
+  /** The short report of a span, for its view, which checks it. */
+  brief(since: number, until: number): Promise<unknown> {
+    return this.unchecked((source) => source.brief?.(since, until) ?? Promise.reject(new Unreachable()));
   }
 
   /** May this device do that now? */
@@ -552,7 +562,7 @@ export class App {
   }
 
   /** The screen a task was opened from ("Today" or the list): "back" and a finish go there. */
-  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports' | 'decisions'>('list');
+  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports' | 'decisions' | 'brief'>('list');
 
   /** The meetings of the shown areas from today on (`MEETING_DAYS`), as last read; null: not read (offline, or a hub without them). */
   meetings = $state<MeetingBrief[] | null>(null);
@@ -1341,7 +1351,7 @@ export class App {
   }
 
   async openTask(brief: TaskBrief): Promise<void> {
-    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports' || this.screen === 'decisions') this.returnTo = this.screen;
+    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports' || this.screen === 'decisions' || this.screen === 'brief') this.returnTo = this.screen;
     this.opened = brief;
     this.detail = null;
     this.preview = null;
@@ -1765,6 +1775,8 @@ export class App {
     this.token = null;
     this.source = this.deps.fake ? this.deps.source(null) : null;
     await this.deps.viewStore.clear();
+    forgetBrief();
+    this.briefOffered = false;
     await this.queue.clear();
     await this.deps.listStore?.clear();
     await this.writeOrders(() => null);

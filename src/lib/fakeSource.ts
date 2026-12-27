@@ -695,6 +695,18 @@ export class FakeSource implements DataSource, FakeControls {
     });
   }
 
+  /** Whether the invented PC gives the phone the short report (switched off, as a PC starts). */
+  briefOn = false;
+  briefDoc: unknown = { kind: 'hub.brief', repos: [], tasks: { new: 0, done: 0 }, files: [] };
+
+  offersBrief(): boolean {
+    return this.briefOn;
+  }
+
+  async brief(): Promise<unknown> {
+    return this.briefDoc;
+  }
+
   async level(): Promise<Right> {
     this.reachable();
     if (this.deviceLevel === null) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
