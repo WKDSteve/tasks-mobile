@@ -5,7 +5,7 @@ import { lookup } from 'appkit-ui/i18n';
 import type { Lang } from './i18n';
 
 const de = {
-  'intro': 'Die offenen Tasks eines Bereichs in der Reihenfolge, in der sie dran sind. Nur lesen: verschoben wird am PC.',
+  'intro': 'Die offenen Tasks eines Bereichs in der Reihenfolge, in der sie dran sind.',
   'back': 'Liste',
   'area': 'Bereich',
   'variant': 'Zuerst',
@@ -31,13 +31,30 @@ const de = {
   'held.start_on': 'Beginnt am {day}.',
   'held.blocked': 'Wartet auf eine andere Task.',
   'held.unknown': 'Der Grund ist dieser Seite nicht bekannt.',
+  'arrange': 'Reihenfolge ändern',
+  'arrange_default': 'Verschoben wird in „das Wichtigste“.',
+  'top': 'Nach oben',
+  'up_of': '{task}: eins nach oben',
+  'down_of': '{task}: eins nach unten',
+  'top_of': '{task}: ganz nach oben',
+  'moved': 'Verschoben.',
+  'undo': 'Rückgängig',
+  'undone': 'Zurückgestellt.',
+  'moved_on_pc': 'Am PC hat sich inzwischen etwas geändert. Hier steht jetzt sein Stand, nichts wurde verschoben.',
+  'not_possible': 'Dort geht es nicht: die Engine lässt diesen Platz nicht zu.',
+  'too_old': 'Dieser PC lässt das Handy noch nicht umsortieren.',
+  'move_failed': 'Das Verschieben hat nicht geklappt. Hier steht der Stand, der sich lesen ließ.',
+  'no_version': 'Die Task muss erst neu gelesen werden.',
+  'confirm': 'Das schreibt {n} Dateien. Verschieben?',
+  'move': 'Verschieben',
+  'cancel': 'Abbrechen',
   'waits_for': 'Wartet auf: {tasks}',
 };
 
 export type WorkOrderTextKey = keyof typeof de;
 
 const en: Record<WorkOrderTextKey, string> = {
-  'intro': 'The open tasks of an area in the order they are due to be worked on. Read only: tasks are moved on the PC.',
+  'intro': 'The open tasks of an area in the order they are due to be worked on.',
   'back': 'List',
   'area': 'Area',
   'variant': 'First',
@@ -63,6 +80,23 @@ const en: Record<WorkOrderTextKey, string> = {
   'held.start_on': 'Starts on {day}.',
   'held.blocked': 'Waits for another task.',
   'held.unknown': 'This page does not know the reason.',
+  'arrange': 'Change the order',
+  'arrange_default': 'Tasks are moved in “the most important”.',
+  'top': 'To the top',
+  'up_of': '{task}: one up',
+  'down_of': '{task}: one down',
+  'top_of': '{task}: to the top',
+  'moved': 'Moved.',
+  'undo': 'Undo',
+  'undone': 'Put back.',
+  'moved_on_pc': 'The PC changed something meanwhile. This is its state now, nothing was moved.',
+  'not_possible': 'Not there: the engine does not allow this place.',
+  'too_old': 'This PC does not let the phone change the order yet.',
+  'move_failed': 'Moving did not work. This is the state that could be read.',
+  'no_version': 'The task has to be read again first.',
+  'confirm': 'This writes {n} files. Move?',
+  'move': 'Move',
+  'cancel': 'Cancel',
   'waits_for': 'Waits for: {tasks}',
 };
 

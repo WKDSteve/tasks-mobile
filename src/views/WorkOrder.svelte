@@ -1,12 +1,15 @@
 <script lang="ts">
   // The working order of an area on the phone: the open tasks in the engine's order, each with the engine's reason, and
-  // apart what cannot be started (`tasks.work_order`, cut by the hub, MOB-02). Read only: a tap opens the task. Without
-  // the PC it shows the order as last read, and says from when it is.
+  // apart what cannot be started (`tasks.work_order`, cut by the hub, MOB-02). A tap opens the task. With the PC there a
+  // task is moved by a button (or by its grip), and the move can be taken back; an order the PC changed meanwhile wins.
+  // Without the PC the page shows the order as last read, says from when it is, and moves nothing.
   import { tick, untrack } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import { dateTimeText, dayText } from '../lib/format';
   import type { Lang, Translate } from '../lib/i18n';
+  import { modal } from '../lib/modal';
+  import { CONFIRM_ABOVE, moveOp, reordered, type ReorderOp } from '../lib/reorder';
   import { HubRefused } from '../lib/source';
   import type { TaskBrief } from '../lib/types';
   import { choice, keepOrder, keptOrder, VARIANTS, workOrder, type OrderHeld, type WorkOrder } from '../lib/workOrder';
@@ -78,6 +81,123 @@
     return kept ? { state: 'read', ...kept, old: why } : { state: why };
   }
 
+  type Said = 'moved' | 'undone' | 'moved_on_pc' | 'not_possible' | 'too_old' | 'move_failed' | 'no_version';
+  let arranging = $state(false);
+  let moving = $state(false);
+  let said = $state<Said | null>(null);
+  /** The way back of the last move, and the order it left: taken back only while the order is still that one. */
+  let undo = $state.raw<{ op: ReorderOp; ids: string[] } | null>(null);
+  let asked = $state.raw<{ op: ReorderOp; writes: number; ids: string[] } | null>(null);
+  const movable = $derived(app.hasReorder && app.may('change') && live && variant === 'default' && read.state === 'read' && read.old === 'no');
+
+  const idsOf = (o: WorkOrder): string[] => o.entries.map((e) => e.id);
+  const sameOrder = (a: string[], b: string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
+
+  // What was said and the way back belong to one area.
+  $effect(() => {
+    void area;
+    void variant;
+    untrack(() => {
+      said = null;
+      undo = null;
+      asked = null;
+    });
+  });
+
+  /** The order as the PC has it now, shown; false (and said) when it is not the one the person looked at. */
+  async function unchanged(seen: string[]): Promise<boolean> {
+    const now = await ask(area, variant, true, new Set(areas));
+    read = now;
+    if (now.state === 'read' && now.old === 'no' && sameOrder(idsOf(now.order), seen)) return true;
+    said = now.state === 'read' && now.old === 'no' ? 'moved_on_pc' : 'move_failed';
+    undo = null;
+    return false;
+  }
+
+  function refusal(code: string): Said {
+    if (code === 'conflict') return 'moved_on_pc';
+    if (code === 'not_for_devices' || code === 'level_too_low') return 'too_old';
+    return code === 'invalid_argument' ? 'not_possible' : 'move_failed';
+  }
+
+  async function guarded(step: () => Promise<void>): Promise<void> {
+    if (moving) return;
+    moving = true;
+    said = null;
+    try {
+      await step();
+    } catch (error) {
+      // Whether it arrived is not known: the order is read again and shows it.
+      said = error instanceof HubRefused ? refusal(error.code) : 'move_failed';
+      undo = null;
+      again += 1;
+    } finally {
+      moving = false;
+    }
+  }
+
+  /** Write a move that was checked; `back` when it takes the last one back. */
+  async function write(op: ReorderOp, back: boolean): Promise<void> {
+    const result = reordered(await app.reorder(op, false), op);
+    if (!result.ok) {
+      said = refusal(result.code);
+      again += 1;
+      return;
+    }
+    await app.refresh();
+    const now = await ask(area, variant, true, new Set(areas));
+    read = now;
+    said = back ? 'undone' : 'moved';
+    undo = !back && result.inverse && now.state === 'read' ? { op: result.inverse, ids: idsOf(now.order) } : null;
+  }
+
+  function move(id: string, to: number): void {
+    if (read.state !== 'read' || !movable) return;
+    const seen = idsOf(read.order);
+    void guarded(async () => {
+      if (!(await unchanged(seen))) return;
+      const etag = byId.get(id)?.etag;
+      if (!etag) {
+        said = 'no_version';
+        return;
+      }
+      const op = moveOp(seen, id, to, area, etag);
+      if (!op) return;
+      const would = reordered(await app.reorder(op, true), op);
+      if (!would.ok) said = refusal(would.code);
+      else if (would.writes > CONFIRM_ABOVE) asked = { op, writes: would.writes, ids: seen };
+      else await write(op, false);
+    });
+  }
+
+  function confirmed(): void {
+    const step = asked;
+    asked = null;
+    if (!step) return;
+    void guarded(async () => {
+      if (await unchanged(step.ids)) await write(step.op, false);
+    });
+  }
+
+  function takeBack(): void {
+    const last = undo;
+    if (!last) return;
+    void guarded(async () => {
+      if (await unchanged(last.ids)) await write(last.op, true);
+    });
+  }
+
+  // The grip: only beside the buttons. The row under the finger when it is lifted is the place.
+  let dragged = $state<string | null>(null);
+  function drop(event: PointerEvent): void {
+    const id = dragged;
+    dragged = null;
+    if (id === null || read.state !== 'read') return;
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-testid="order-list"] > li');
+    const to = idsOf(read.order).indexOf(row?.getAttribute('data-id') ?? '');
+    if (to >= 0) move(id, to);
+  }
+
   // Back from a task opened here: the list stands where it was.
   let placed = false;
   $effect(() => {
@@ -143,6 +263,30 @@
   <p><button data-testid="order-retry" onclick={() => (again += 1)}>{wt('retry')}</button></p>
 {/if}
 
+<div role="status" class="said">
+  {#if said}<p class="note" data-testid="order-said">{wt(said)}</p>{/if}
+</div>
+{#if undo && movable}
+  <p><button data-testid="order-undo" disabled={moving} onclick={takeBack}>{wt('undo')}</button></p>
+{/if}
+{#if app.hasReorder && app.may('change') && live && read.state === 'read' && read.old === 'no' && read.order.entries.length > 1}
+  {#if variant === 'default'}
+    <p><button data-testid="order-arrange" aria-pressed={arranging} onclick={() => (arranging = !arranging)}>{wt('arrange')}</button></p>
+  {:else}
+    <p class="muted">{wt('arrange_default')}</p>
+  {/if}
+{/if}
+
+{#if asked}
+  <dialog class="confirm" aria-labelledby="order-ask" data-testid="order-confirm" use:modal onclose={() => (asked = null)}>
+    <p id="order-ask">{wt('confirm', { n: asked.writes })}</p>
+    <div class="actions">
+      <button onclick={() => (asked = null)}>{wt('cancel')}</button>
+      <button class="primary" onclick={confirmed}>{wt('move')}</button>
+    </div>
+  </dialog>
+{/if}
+
 {#if read.state === 'read'}
   {@const order = read.order}
   {#if order.partial}<p class="note" data-testid="order-partial">{wt('partial')}</p>{/if}
@@ -157,6 +301,25 @@
             {@render title(entry.id)}
             <!-- The engine's own words, always English. -->
             {#if entry.why}<span class="why muted untrusted" lang="en">{markHidden(entry.why)}</span>{/if}
+            {#if arranging && movable}
+              <div class="moves">
+                <!-- For a finger only; the buttons beside it do the same. -->
+                <span
+                  class="grip"
+                  class:held={dragged === entry.id}
+                  data-testid="order-grip"
+                  aria-hidden="true"
+                  onpointerdown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    dragged = entry.id;
+                  }}
+                  onpointerup={drop}
+                  onpointercancel={() => (dragged = null)}>≡</span>
+                <button disabled={moving || i === 0} aria-label={wt('up_of', { task: name(entry.id) })} onclick={() => move(entry.id, i - 1)}>↑</button>
+                <button disabled={moving || i === order.entries.length - 1} aria-label={wt('down_of', { task: name(entry.id) })} onclick={() => move(entry.id, i + 1)}>↓</button>
+                <button disabled={moving || i === 0} aria-label={wt('top_of', { task: name(entry.id) })} onclick={() => move(entry.id, 0)}>{wt('top')}</button>
+              </div>
+            {/if}
           </div>
         </li>
       {/each}
@@ -251,6 +414,32 @@
   }
   .plain {
     padding: 10px 12px;
+  }
+  .moves {
+    display: flex;
+    gap: 6px;
+    padding-bottom: 6px;
+  }
+  .moves button {
+    flex: 1;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .grip {
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-width: 48px;
+    min-height: 48px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+  .grip.held {
+    border-style: solid;
+    background: var(--surface);
   }
   .why {
     padding: 0 12px 4px;

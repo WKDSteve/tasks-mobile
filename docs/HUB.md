@@ -76,7 +76,9 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   capability `work_order`: the hub gives the tasks of released areas, for one that cannot be started the code of the
   reason and what it waits for, and only `hidden` for a task the phone may not know; the page checks the areas again
   and keeps the last read orders, at most 20 and 14 days, for the time without the PC. A hub that does not release the
-  route answers `not_for_devices`: the view says so and the kept copy goes. Nothing is moved from the phone);
+  route answers `not_for_devices`: the view says so and the kept copy goes. A task is moved with `reorder` of `ops`
+  (basis `work_order`, its own area, `if_match`; offered where `hello` names `reorder_area`), sent at once and never
+  queued: the page reads the order again before it sends, and a dry run tells how many files would be written);
   `/api/tasks/decisions` (the decisions of AI sessions in released areas, cut by the hub: no session, machine, file or
   references; asked only where `hello` names the capability `decisions`, never kept on the phone. An answer is
   `decision_answer` of `ops` with `{"ok": true}` or `{"option": n}` and `if_match`, at the level `change`);

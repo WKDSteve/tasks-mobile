@@ -2,6 +2,7 @@
 // tunnel today, over Tailscale Serve later, `docs/USAGE.md`) or, in the browser tests, a synthetic vault in memory.
 // No implementation computes a rule of the tasks: the engine behind the hub does (MOB-05).
 
+import type { ReorderOp } from './reorder';
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
 import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, ListBrief, ListDetail, HubHello, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, OpOutcome, PathBrief, PathDetail, PathMapData, TaskDetail, TestingRun, UploadKind, VaultView } from './types';
@@ -119,6 +120,8 @@ export interface DataSource {
   workOrder(area: string, variant: string): Promise<unknown>;
   /** The decisions of AI sessions in the shown areas (`tasks.decisions`), unchecked: their view checks them. */
   decisions(): Promise<unknown>;
+  /** Move a task in the working order (`dryRun`: only ask what it would write); the answer unchecked (`reorder.ts`). */
+  reorder(clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown>;
   /** One operation, one request: its own `client_op_id`, so the hub can tell a repeat. */
   write(clientOpId: string, op: Op): Promise<OpOutcome>;
   donePreview(id: string): Promise<DonePreview>;

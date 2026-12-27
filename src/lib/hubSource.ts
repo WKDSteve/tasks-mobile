@@ -1,6 +1,7 @@
 // The hub of tasks-desktop as the data source. The transport (the bearer token, no cookie, no cache, no referrer) is
 // the kit's `HubClient`; this file maps the routes and turns every failure into one of the errors of `source.ts`.
 
+import type { ReorderOp } from './reorder';
 import { HubClient } from 'appkit-ui/client';
 import { areaClasses, codePlaces, contactDetail, contactList, listDetail, listList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, OP_ERROR_CODES, opOutcome, pathDetail, pathList, pathMapData, taskDetail, testingRun, testingSheets, vaultView } from './parse';
 import { pushKey, type PushSubscriptionBody } from './push';
@@ -235,6 +236,20 @@ export class HubSource implements DataSource {
       if (verdict) return verdict;
     }
     return opOutcome(await this.body(response));
+  }
+
+  async reorder(clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown> {
+    const response = await this.send('/api/tasks/ops', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_op_id: clientOpId, ...(dryRun ? { dry_run: true } : {}), ops: [op] }),
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+    });
+    if ([400, 404, 409].includes(response.status)) {
+      const verdict = await engineVerdict(response);
+      if (verdict && !verdict.ok) return { ok: false, results: [{ ok: false, error: { code: verdict.code } }] };
+    }
+    return this.body(response);
   }
 
   async upload(id: string, file: Blob, name: string, kind?: UploadKind): Promise<OpOutcome> {

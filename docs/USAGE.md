@@ -282,8 +282,12 @@ the most important tasks, or quick wins. Under the list stand the tasks that can
 task it waits for in an area that stays on the PC is not named. A tap opens the task, back returns to the order.
 
 The order is reckoned on the PC. Without it the page shows the order as last read on this phone and says from when it
-is (at most 14 days old); an area never read has none. The phone does not move tasks: that is done on the PC (page
-*Working order*).
+is (at most 14 days old); an area never read has none, and nothing is moved.
+
+**Change the order** (with the PC there, in "the most important", at the level *change*) puts buttons under each task:
+one up, one down, **To the top**, and a grip to drag it by. **Undo** puts the last move back. If the PC changed the order
+meanwhile, nothing is moved and the page shows what the PC has. A move that writes more than five files asks first. Undo
+restores the place; numbers the move gave to other tasks stay.
 
 ## 12. Decisions of AI sessions
 

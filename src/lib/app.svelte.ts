@@ -1,6 +1,7 @@
 // The state of the page and what the user can do. Everything outside the page (the hub, the phone's storage, the
 // clock, the ids) comes in through `AppDeps`, so the tests run it without a browser (MTST-03).
 
+import type { ReorderOp } from './reorder';
 import { assetName, checkAttachment, MAX_WAITING_BYTES, ownName, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
 import { checkDraft, emptyForm, formHolds, restoreDraft, type CaptureForm, type Draft, type DraftProblem, type KeptDraft } from './capture';
 import { ExportClassError, MAX_EXPORT_BYTES, phoneExport, ShapeError } from './parse';
@@ -1224,6 +1225,16 @@ export class App {
   /** The reports, or the one with `id` (`tasks.reports`, `tasks.report`), for their view, which checks them. */
   reports(id?: string): Promise<unknown> {
     return this.unchecked((source) => source.reports(id));
+  }
+
+  /** Whether the engine moves a task in the working order of an area. */
+  get hasReorder(): boolean {
+    return this.capabilities?.includes('reorder_area') ?? false;
+  }
+
+  /** Send one move (never queued, `reorder.ts`); the view checks the answer. */
+  reorder(op: ReorderOp, dryRun: boolean): Promise<unknown> {
+    return this.unchecked((source) => source.reorder(this.deps.newId(), op, dryRun));
   }
 
   /** How many decisions of sessions are open, for the way to them; null: none to be had (engine, hub or no connection). */

@@ -87,6 +87,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       reports: (id) => gate(() => fake.reports(id)),
       workOrder: (area, variant) => gate(() => fake.workOrder(area, variant)),
       decisions: () => gate(() => fake.decisions()),
+      reorder: (id, op, dry) => gate(() => fake.reorder(id, op, dry)),
       contact: (id) => gate(() => fake.contact(id)),
       lists: () => gate(() => fake.lists()),
       list: (id) => gate(() => fake.list(id)),

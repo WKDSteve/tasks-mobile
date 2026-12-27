@@ -6,6 +6,7 @@
 //
 // The names are neutral (APP-01): nothing here is a real area or a real task.
 
+import type { ReorderOp } from './reorder';
 import { areaClasses, codePlaces, contactDetail, contactList, isEntryId, listDetail, listList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
 import { hasBlock, needsResult } from './exercise';
@@ -689,7 +690,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions', 'reorder_area'],
       },
     });
   }
@@ -1091,6 +1092,8 @@ export class FakeSource implements DataSource, FakeControls {
       held[t.id] ?? (t.status === 'parked' || t.status === 'decision' ? { code: t.status } : undefined);
     const free = here.filter((t) => !reason(t)).sort((a, b) => (a.prio ?? 4) - (b.prio ?? 4) || a.id.localeCompare(b.id));
     if (variant === 'quick') free.reverse();
+    const moved = variant === 'default' ? this.orders.get(area) : undefined;
+    if (moved) free.sort((a, b) => moved.indexOf(a.id) - moved.indexOf(b.id));
     return {
       ...HEAD,
       kind: 'tasks.work_order',
@@ -1342,6 +1345,40 @@ export class FakeSource implements DataSource, FakeControls {
     { id: 'kitchen/dec/2026-12-20_tap-washer', area: 'kitchen', title: 'Washer for the tap', question: 'Which washer?', why: 'The old one was this size.', weight: 'normal', decided: '2026-12-20T10:00:00+01:00', options: ['Rubber', 'Ceramic cartridge'], answer: null as number | null, version: 1 },
     { id: 'kitchen/dec/2026-12-21_boiler', area: 'kitchen', title: 'Descale the boiler now', question: 'Now or in spring?', why: 'The water is hard.', weight: 'important', decided: '2026-12-21T10:00:00+01:00', options: ['Now', 'In spring'], answer: null as number | null, version: 1 },
   ];
+
+  /** The working orders the phone moved in, by area. */
+  orders = new Map<string, string[]>();
+  /** How many files a move says it writes. */
+  orderWrites = 1;
+  /** The moves that were sent and written (not the dry runs). */
+  moves: ReorderOp[] = [];
+
+  /** `reorder` in the working order: like the engine, on the version of the moved task, with the way back. */
+  async reorder(_clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown> {
+    const doc = (await this.workOrder(op.area, 'default')) as { entries: { id: string }[] };
+    const no = (code: string): unknown => ({ kind: 'tasks.result', ok: false, results: [{ ok: false, error: { code } }] });
+    const task = this.tasks.find((t) => t.id === op.id);
+    if (!task) return no('not_found');
+    if (op.if_match !== `e${task.etag}`) return no('conflict');
+    const ids = doc.entries.map((e) => e.id);
+    const from = ids.indexOf(op.id);
+    const next = ids.filter((id) => id !== op.id);
+    const near = next.indexOf(op.before ?? op.after ?? '');
+    if (from < 0 || near < 0) return no('invalid_argument');
+    next.splice(op.before !== undefined ? near : near + 1, 0, op.id);
+    const back = from > 0 ? { after: ids[from - 1] } : { before: ids[1] };
+    if (!dryRun) {
+      this.orders.set(op.area, next);
+      this.moves.push(op);
+      task.etag += 1;
+      this.rev += 1;
+    }
+    return {
+      kind: 'tasks.result',
+      ok: true,
+      results: [{ ok: true, writes: this.orderWrites, ...(dryRun ? {} : { inverse: { op: 'reorder', id: op.id, ...back, basis: 'work_order', area: op.area, if_match: `e${task.etag}` } }) }],
+    };
+  }
 
   private apply(op: Op): unknown {
     if (op.op === 'decision_answer') {

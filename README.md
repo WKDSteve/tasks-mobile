@@ -31,8 +31,9 @@ What is there:
   says why only the open ones stand there. Read only; the placing is the PC's (`ui/src/lib/taskCalendar.ts` of
   tasks-desktop), the year and a range of one's own stay on the PC.
 - **Working order** (from the list): the open tasks of an area in the order the engine gives, each with its reason, and
-  apart what cannot be started yet. Read only: tasks are moved on the PC. Without the PC it shows the order as last
-  read, with its time.
+  apart what cannot be started yet. **Change the order** moves a task (one up, one down, to the top, or by its grip) and
+  takes the last move back; an order the PC changed meanwhile wins. Without the PC it shows the order as last read, with
+  its time, and moves nothing.
 - **Decisions** (from the list, with the number of open ones; a hub that gives them to a phone): what AI sessions decided
   by themselves, one at a time, the important ones first. **Fits** confirms it, **Something else** picks one of the other
   options that are there (no free text from the phone), **Later** writes nothing; an answered one can be changed. Read
