@@ -87,7 +87,8 @@
 <p><button onclick={() => (app.screen = 'list')}>← {dt('back')}</button></p>
 
 <h2>{t('decisions.title')}</h2>
-<p class="muted">{dt('intro')}</p>
+<!-- Said until the first answer is there: after that the page speaks for itself. -->
+{#if read.state !== 'read' || answered.length === 0}<p class="muted">{dt('intro')}</p>{/if}
 
 <div role="status">
   {#if read.state === 'loading'}
@@ -183,7 +184,24 @@
   }
   article {
     margin: 10px 0 20px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
     overflow-wrap: anywhere;
+  }
+  article > :first-child {
+    margin-top: 0;
+  }
+  /* A summary of this app is a flex line, which drops the marker of the browser: this one says that it opens. */
+  summary {
+    gap: 8px;
+  }
+  summary::before {
+    content: '▸';
+  }
+  details[open] > summary::before {
+    content: '▾';
   }
   .why {
     white-space: pre-wrap;

@@ -13,6 +13,11 @@ test('goes through the decisions one at a time and changes an answer', async ({ 
   const card = page.getByTestId('decision');
   await expect(card).toContainText('Descale the boiler now');
   await expect(card.locator('p').first()).toHaveText('kitchen · Important');
+  await expect(card).toContainText('The AI chose: Now');
+  const intro = page.getByText('What an AI session decided by itself');
+  await expect(intro).toBeVisible();
+  // It can be seen that the reason unfolds.
+  expect(await card.locator('summary').evaluate((s) => getComputedStyle(s, '::before').content)).toBe('"▸"');
   // No field to write into: a phone picks, it does not word an answer.
   await expect(page.locator('main textarea, main input[type="text"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -23,6 +28,7 @@ test('goes through the decisions one at a time and changes an answer', async ({ 
   await expect(card).toContainText('Washer for the tap');
   await card.getByRole('button', { name: 'Fits' }).click();
   await expect(page.getByTestId('decisions-left')).toHaveText('Nothing open.');
+  await expect(intro).toHaveCount(0);
   await page.getByRole('button', { name: '← List' }).click();
   await expect(way).toHaveText('Decisions (1)');
   await way.click();
