@@ -226,14 +226,18 @@
     text-align: left;
     overflow-wrap: anywhere;
   }
+  /* Each button as wide as its words ask, the rest shared; a word never breaks (the card lets long vault words break,
+     which a button would inherit), and what does not fit in one line wraps as a whole button. */
   .thumb {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 12px;
   }
   .thumb button {
-    flex: 1;
+    flex: 1 0 auto;
     min-height: 48px;
+    overflow-wrap: normal;
   }
   .row {
     display: flex;

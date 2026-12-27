@@ -46,3 +46,31 @@ test('goes through the decisions one at a time and changes an answer', async ({ 
   await answered.locator('li[data-id="kitchen/dec/2026-12-21_boiler"]').getByRole('button', { name: 'Change' }).click();
   await expect(card.getByTestId('decision-picked')).toContainText('Now');
 });
+
+for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [320, 360, 390].map((w) => [l, w] as const))) {
+  test(`at ${width} px no word of the answer buttons is broken (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, viewport: { width, height: 760 } });
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.locator('nav.bottom').getByRole('button').nth(1).click();
+    await page.getByTestId('open-decisions').click();
+    const buttons = page.locator('.thumb button');
+    await expect(buttons).toHaveCount(3);
+    // A word that stands in one line has one box; a broken one has two.
+    const broken = await buttons.evaluateAll((all) =>
+      all.flatMap((button) => {
+        const node = [...button.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())!;
+        return [...node.textContent!.matchAll(/\S+/g)].flatMap((word) => {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          return range.getClientRects().length === 1 ? [] : [word[0]];
+        });
+      }),
+    );
+    expect(broken).toEqual([]);
+    for (const box of await buttons.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().right))) expect(box).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await context.close();
+  });
+}
