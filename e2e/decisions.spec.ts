@@ -12,7 +12,7 @@ test('goes through the decisions one at a time and changes an answer', async ({ 
 
   const card = page.getByTestId('decision');
   await expect(card).toContainText('Descale the boiler now');
-  await expect(card).toContainText('Important');
+  await expect(card.locator('p').first()).toHaveText('kitchen · Important');
   // No field to write into: a phone picks, it does not word an answer.
   await expect(page.locator('main textarea, main input[type="text"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

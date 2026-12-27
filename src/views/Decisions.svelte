@@ -108,7 +108,7 @@
   {#key card.id}
     <article data-testid="decision" data-id={card.id}>
       <p class="muted">
-        {card.area}{#if card.important} · <strong>{dt('important')}</strong>{/if}{#if card.irreversible} · <strong>{dt('irreversible')}</strong>{/if}
+        {card.area}{#if card.important}{' · '}<strong>{dt('important')}</strong>{/if}{#if card.irreversible}{' · '}<strong>{dt('irreversible')}</strong>{/if}
       </p>
       <h3 class="untrusted">{markHidden(card.title)}</h3>
       <p class="untrusted">{markHidden(card.question)}</p>
