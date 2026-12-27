@@ -90,6 +90,9 @@
   let asked = $state.raw<{ op: ReorderOp; writes: number; ids: string[] } | null>(null);
   const movable = $derived(app.hasReorder && app.may('change') && live && variant === 'default' && read.state === 'read' && read.old === 'no');
 
+  /** Whether moving is to be had here at all (in the variant it works in or not). */
+  const offered = $derived(app.hasReorder && app.may('change') && live && read.state === 'read' && read.old === 'no' && read.order.entries.length > 1);
+
   const idsOf = (o: WorkOrder): string[] => o.entries.map((e) => e.id);
   const sameOrder = (a: string[], b: string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
 
@@ -233,7 +236,8 @@
 <p><button onclick={() => (app.screen = 'list')}>← {wt('back')}</button></p>
 
 <h2>{t('order.title')}</h2>
-<p class="muted">{wt('intro')}</p>
+<!-- While the order is changed, the room belongs to the list. -->
+{#if !(arranging && movable)}<p class="muted">{wt('intro')}</p>{/if}
 
 <div class="choose">
   <div>
@@ -263,7 +267,7 @@
   <p><button data-testid="order-retry" onclick={() => (again += 1)}>{wt('retry')}</button></p>
 {/if}
 
-<!-- Stays in sight while the list is scrolled: a slip is taken back where it happened. -->
+<!-- One line that stays in sight while the list is scrolled: what happened, the way back, and in or out of arranging. -->
 <div class="said">
   <div role="status">
     {#if said}<p class="note" data-testid="order-said">{wt(said)}</p>{/if}
@@ -271,14 +275,11 @@
   {#if undo && movable}
     <button data-testid="order-undo" disabled={moving} onclick={takeBack}>{wt('undo')}</button>
   {/if}
-</div>
-{#if app.hasReorder && app.may('change') && live && read.state === 'read' && read.old === 'no' && read.order.entries.length > 1}
-  {#if variant === 'default'}
-    <p><button data-testid="order-arrange" aria-pressed={arranging} onclick={() => (arranging = !arranging)}>{wt('arrange')}</button></p>
-  {:else}
-    <p class="muted">{wt('arrange_default')}</p>
+  {#if offered && variant === 'default'}
+    <button data-testid="order-arrange" onclick={() => (arranging = !arranging)}>{wt(arranging ? 'done' : 'arrange')}</button>
   {/if}
-{/if}
+</div>
+{#if offered && variant !== 'default'}<p class="muted">{wt('arrange_default')}</p>{/if}
 
 {#if asked}
   <dialog class="confirm" aria-labelledby="order-ask" data-testid="order-confirm" use:modal onclose={() => (asked = null)}>
@@ -298,33 +299,35 @@
   {:else}
     <ol data-testid="order-list">
       {#each order.entries as entry, i (entry.id)}
+        {#if arranging && movable}
+          <!-- One line a task: the grip (for a finger only; the buttons do the same), the title, the moves. -->
+          <li class="arrange" data-id={entry.id}>
+            <span
+              class="grip"
+              class:held={dragged === entry.id}
+              data-testid="order-grip"
+              aria-hidden="true"
+              onpointerdown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                dragged = entry.id;
+              }}
+              onpointerup={drop}
+              onpointercancel={() => (dragged = null)}>≡</span>
+            <span class="what untrusted"><span class="lines two">{name(entry.id)}</span></span>
+            <button disabled={moving || i === 0} aria-label={wt('up_of', { task: name(entry.id) })} onclick={() => move(entry.id, i - 1)}>↑</button>
+            <button disabled={moving || i === order.entries.length - 1} aria-label={wt('down_of', { task: name(entry.id) })} onclick={() => move(entry.id, i + 1)}>↓</button>
+            <button disabled={moving || i === 0} aria-label={wt('top_of', { task: name(entry.id) })} onclick={() => move(entry.id, 0)}>⤒</button>
+          </li>
+        {:else}
         <li data-id={entry.id}>
           <span class="n" aria-hidden="true">{i + 1}</span>
           <div class="what">
             {@render title(entry.id)}
             <!-- The engine's own words, always English. -->
             {#if entry.why}<span class="why muted untrusted" lang="en">{markHidden(entry.why)}</span>{/if}
-            {#if arranging && movable}
-              <div class="moves">
-                <!-- For a finger only; the buttons beside it do the same. -->
-                <span
-                  class="grip"
-                  class:held={dragged === entry.id}
-                  data-testid="order-grip"
-                  aria-hidden="true"
-                  onpointerdown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    dragged = entry.id;
-                  }}
-                  onpointerup={drop}
-                  onpointercancel={() => (dragged = null)}>≡</span>
-                <button disabled={moving || i === 0} aria-label={wt('up_of', { task: name(entry.id) })} onclick={() => move(entry.id, i - 1)}>↑</button>
-                <button disabled={moving || i === order.entries.length - 1} aria-label={wt('down_of', { task: name(entry.id) })} onclick={() => move(entry.id, i + 1)}>↓</button>
-                <button disabled={moving || i === 0} aria-label={wt('top_of', { task: name(entry.id) })} onclick={() => move(entry.id, 0)}>{wt('top')}</button>
-              </div>
-            {/if}
           </div>
         </li>
+        {/if}
       {/each}
     </ol>
   {/if}
@@ -355,9 +358,10 @@
     font-size: 1rem;
     margin: 20px 0 8px;
   }
+  /* The longer words are those of the second choice. */
   .choose {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 8px;
     margin: 10px 0;
   }
@@ -365,6 +369,9 @@
     display: grid;
     gap: 4px;
     min-width: 0;
+  }
+  .choose select {
+    padding-inline: 8px;
   }
   .choose label {
     font-size: 0.9rem;
@@ -435,15 +442,23 @@
     flex: none;
     min-height: 48px;
   }
-  .moves {
-    display: flex;
-    gap: 6px;
-    padding-bottom: 6px;
+  li.arrange {
+    gap: 4px;
+    align-items: center;
   }
-  .moves button {
-    flex: 1;
-    min-width: 48px;
+  li.arrange .what {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  li.arrange button {
+    flex: none;
+    width: 48px;
     min-height: 48px;
+    padding: 0;
+  }
+  .lines.two {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   .grip {
     flex: none;

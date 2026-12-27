@@ -80,3 +80,45 @@ test('names many written files first', async ({ page }) => {
   await expect(said(page)).toHaveText('Moved.');
   expect((await ids(page))[0]).toBe(before[1]);
 });
+
+for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [360, 390].map((w) => [l, w] as const))) {
+  test(`at ${width} px three tasks are in sight while arranging, one line each, and no choice is cut (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, viewport: { width, height: 760 } });
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.locator('nav.bottom').getByRole('button').nth(1).click();
+    await page.getByTestId('open-order').click();
+    await page.locator('#order-area').selectOption('kitchen');
+    // The chosen words of each choice fit into it.
+    for (const id of ['#order-area', '#order-variant']) {
+      const room = await page.locator(id).evaluate((select: HTMLSelectElement) => {
+        const css = getComputedStyle(select);
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.font = css.font;
+        const words = Math.max(...[...select.options].map((o) => ctx.measureText(o.text).width));
+        return select.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 20 - words;
+      });
+      expect(room, `${id}: nothing cut`).toBeGreaterThanOrEqual(0);
+    }
+    const arrange = page.getByTestId('order-arrange');
+    await arrange.click();
+    await expect(arrange).toHaveText(locale === 'de-DE' ? 'Fertig' : 'Done');
+    const bar = (await page.locator('nav.bottom').boundingBox())!;
+    for (const i of [0, 1, 2]) {
+      const row = (await rows(page).nth(i).boundingBox())!;
+      expect(row.y + row.height, `task ${i + 1} is in sight`).toBeLessThanOrEqual(bar.y);
+    }
+    const buttons = await rows(page).nth(1).getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).map((b) => ({ top: b.top, w: b.width, h: b.height, right: b.right })));
+    expect(buttons).toHaveLength(3);
+    for (const b of buttons) expect(Math.min(b.w, b.h)).toBeGreaterThanOrEqual(48);
+    expect(new Set(buttons.map((b) => Math.round(b.top))).size, 'one line').toBe(1);
+    expect(Math.max(...buttons.map((b) => b.right))).toBeLessThanOrEqual(width);
+    // Message, way back and Done share their line.
+    await rows(page).nth(1).getByRole('button').first().click();
+    const undo = (await page.getByTestId('order-undo').boundingBox())!;
+    const done = (await arrange.boundingBox())!;
+    expect(Math.abs(undo.y - done.y)).toBeLessThan(8);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await context.close();
+  });
+}
