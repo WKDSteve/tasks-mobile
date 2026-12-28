@@ -23,9 +23,10 @@ export type ExerciseParts = Partial<Record<ExerciseKey, string>>;
 
 /**
  * The parts of a note: each present label with its text (the lines of a part joined by one space; an empty part is
- * `''`). Text before the first label and parts with an unknown label are no part of the block.
+ * `''`). Text before the first label and parts with an unknown label are no part of the block. With `lines` the lines
+ * of a part stay lines as they are written (lists, code blocks, tables), for the reader of Markdown.
  */
-export function parseExercise(note: string | null | undefined): ExerciseParts {
+export function parseExercise(note: string | null | undefined, lines = false): ExerciseParts {
   const parts: ExerciseParts = {};
   if (!note) return parts;
   let current: ExerciseKey | undefined;
@@ -33,13 +34,18 @@ export function parseExercise(note: string | null | undefined): ExerciseParts {
     const found = LABEL_LINE.exec(line);
     if (found) {
       current = KEY_OF.get(found[1]!.trim().toLowerCase());
-      if (current) parts[current] = parts[current] === undefined ? found[2]! : `${parts[current]} ${found[2]!}`;
+      if (current) parts[current] = parts[current] === undefined ? found[2]! : `${parts[current]}${lines ? '\n' : ' '}${found[2]!}`;
     } else if (current) {
+      if (lines) {
+        parts[current] = `${parts[current] ?? ''}\n${line.trimEnd()}`;
+        continue;
+      }
       const text = line.trim();
       if (text !== '') parts[current] = `${parts[current] ?? ''} ${text}`.trim();
     }
   }
-  for (const key of Object.keys(parts) as ExerciseKey[]) parts[key] = parts[key]!.trim();
+  // only empty lines at the ends go: the indentation of the first line belongs to a list or a code block
+  for (const key of Object.keys(parts) as ExerciseKey[]) parts[key] = lines ? parts[key]!.replace(/^(?:[ \t]*\n)+/, '').trimEnd() : parts[key]!.trim();
   return parts;
 }
 

@@ -3,6 +3,8 @@
   import { pointReason, pointResult } from '../lib/typed.svelte';
   import { hasBlock, parseExercise } from '../lib/exercise';
   import PointExercise from './PointExercise.svelte';
+  import Blocks from 'appkit-ui/Blocks.svelte';
+  import { parseMarkdown } from 'appkit-ui/markdown';
   // One learning path: its points as a tree, each with its state and, for a point with points below it, the state of
   // its leaves (the engine's, MOB-05). A leaf is ticked here: learned at once; seen or dropped with a reason (the engine
   // takes them only with one); a closed one opened again. Each tick is one `node_set` on the version seen (MOB-08),
@@ -95,7 +97,7 @@
           </div>
           {#if hasBlock(p.note)}
             <p class="note"><button class="exercise-open" aria-haspopup="dialog" onclick={() => openExercise(p)} data-testid="exercise-open">{t('ex.open')}</button></p>
-          {:else if p.note}<p class="note untrusted muted">{markHidden(p.note)}</p>{/if}
+          {:else if p.note}<div class="note rendered untrusted muted" data-testid="point-note"><Blocks blocks={parseMarkdown(markHidden(p.note))} headingBase={1} /></div>{/if}
           {#if p.reason}<p class="note untrusted muted">{t('point.reason')}: {markHidden(p.reason)}</p>{/if}
           {#if p.promoted}<p class="note muted" translate="no">{t('point.promoted', { id: p.promoted })}</p>{/if}
           {#if canTick && p.children === 0 && !p.promoted}

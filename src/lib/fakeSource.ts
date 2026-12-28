@@ -265,7 +265,7 @@ function initialPaths(): FakePath[] {
       etag: 1,
       points: [
         { key: 'basics', label: 'Grundlagen', state: 'open' },
-        { key: 'book', label: 'The Book lesen', parent: 1, link: 'https://doc.rust-lang.org/book/', note: 'Kapitel 1 bis 4', state: 'open' },
+        { key: 'book', label: 'The Book lesen', parent: 1, link: 'https://doc.rust-lang.org/book/', note: '## Ziel\n\n- Ownership verstehen\n- `&str` leihen\n\nKapitel 1 bis 4 in [the book](https://doc.rust-lang.org/book/).', state: 'open' },
         { key: 'rustlings', label: 'Rustlings', parent: 1, state: 'open' },
         { key: 'async', label: 'Async verstehen', state: 'open', safety: true },
         // An exercise point (LP-21): its block asks for a proof, so the engine learns it only with a result.
