@@ -7,8 +7,10 @@
   // first, where the block names one, so that no tick goes out that the engine would refuse.
   import { tick as settled } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
+  import Blocks from 'appkit-ui/Blocks.svelte';
+  import { parseMarkdown } from 'appkit-ui/markdown';
   import { modal } from '../lib/modal';
-  import { parseExercise, RESULT_MAX, spans, type ExerciseKey } from '../lib/exercise';
+  import { parseExercise, RESULT_MAX, type ExerciseKey } from '../lib/exercise';
   import { pointResult } from '../lib/typed.svelte';
   import type { App } from '../lib/app.svelte';
   import type { Translate, TextKey } from '../lib/i18n';
@@ -18,6 +20,7 @@
 
   const CLOSED = new Set(['learned', 'seen', 'dropped']);
   const parts = $derived(parseExercise(point.note));
+  const written = $derived(parseExercise(point.note, true));
   const asksProof = $derived(!!parts.nachweis);
   /** The point can be learned here: a leaf of its own, not closed, not a task of its own, and this device may change. */
   const tickable = $derived(app.may('change') && point.children === 0 && !point.promoted && !CLOSED.has(point.state));
@@ -59,9 +62,7 @@
     {#each shown as key (key)}
       <div data-part={key}>
         <dt>{t(`ex.${key}` as TextKey)}</dt>
-        <dd class="untrusted">
-          {#each spans(markHidden(parts[key]!)) as s, i (i)}{#if s.kind === 'code'}<code>{s.text}</code>{:else if s.kind === 'strong'}<strong>{s.text}</strong>{:else}{s.text}{/if}{/each}
-        </dd>
+        <dd class="untrusted"><Blocks blocks={parseMarkdown(markHidden(written[key]!))} headingBase={1} /></dd>
       </div>
     {/each}
     {#if parts.ergebnis && !field}
@@ -129,13 +130,8 @@
   dd {
     margin: 2px 0 0;
   }
-  code {
+  dd :global(code) {
     font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    font-size: 0.95em;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 0 3px;
   }
   form {
     display: grid;

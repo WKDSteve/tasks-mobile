@@ -17,6 +17,17 @@ async function openPath(page: Page): Promise<void> {
 
 const writes = (page: Page) => page.evaluate(() => (window as unknown as { __fakeHub: { writes: { op: unknown }[] } }).__fakeHub.writes.map((w) => w.op));
 
+test('a note of several lines is drawn as Markdown, not as its source', async ({ page }) => {
+  await open(page);
+  await openPath(page);
+  const note = page.locator('li[data-point="book"]').getByTestId('point-note');
+  await expect(note.getByRole('heading', { name: 'Ziel' })).toBeVisible();
+  await expect(note.locator('li')).toHaveCount(2);
+  await expect(note.locator('code').first()).toHaveText('&str');
+  await expect(note).not.toContainText('##');
+  await expect(note.getByRole('link', { name: 'the book' })).toHaveAttribute('href', 'https://doc.rust-lang.org/book/');
+});
+
 test('an exercise point opens its task as a sheet and is learned with its result', async ({ page }) => {
   await open(page);
   await openPath(page);

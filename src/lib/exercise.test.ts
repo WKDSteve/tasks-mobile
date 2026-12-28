@@ -68,3 +68,9 @@ describe('the result as one line, as the engine takes it', () => {
     expect(oneLine(`  ${lf} ${lf}`)).toBe('');
   });
 });
+
+it('keeps the lines of a part for the reader of Markdown', () => {
+  const note = '**Aufgabe:**\n\n- eins\n  - zwei\n\n```\n  x\n```\n**Nachweis:** Link';
+  expect(parseExercise(note, true)).toEqual({ aufgabe: '- eins\n  - zwei\n\n```\n  x\n```', nachweis: 'Link' });
+  expect(parseExercise(note).aufgabe).toBe('- eins - zwei ``` x ```');
+});
