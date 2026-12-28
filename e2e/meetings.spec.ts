@@ -148,7 +148,13 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   const list = page.getByTestId('meetday-list');
   await expect(list.locator('li').first()).toContainText('18:00–19:00');
+  await expect(list.locator('li').first()).toContainText('Küche');
   await expect(page.getByTestId('meetday-grid')).toHaveCount(0);
+  const title = (await list.locator('li').first().locator('.title').innerText()).trim();
+  await list.locator('li').first().getByRole('button').click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await page.getByRole('button', { name: /Back|←/ }).first().click();
+  await expect(list).toBeVisible();
   await expect(list.locator('[aria-current="time"]')).toHaveCount(0);
   await page.clock.setFixedTime(at(18, 15));
   await page.getByTestId('meetday-next').click();

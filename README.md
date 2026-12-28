@@ -123,7 +123,8 @@ python tools/check-control-chars.py
 - `pnpm build` makes `dist/`, the page the hub will serve. It speaks to the hub only.
 - `pnpm build:fake` / `pnpm dev` make the same page on a synthetic vault in memory (`src/lib/fakeSource.ts`), marked
   "Test data" on the page. It is never served to a phone; `e2e/bundle.spec.ts` checks that `dist/` holds none of it.
-- `pnpm build:shell` makes `dist-shell/`, the page for a Tauri shell that is not built yet. It never reaches the network
+- `pnpm build:shell` makes `dist-shell/`, the page inside the Android app (a Tauri shell, `mobile/` of
+  [tasks-desktop](https://github.com/WKDSteve/tasks-desktop/blob/main/docs/MOBILE.md)). It never reaches the network
   itself: every request and the pairing go over the shell's commands (`src/lib/shellBridge.ts`: `phone_state`,
   `phone_scan`, `phone_pair`, `phone_forget`, `link_fetch`, `link_trigger`). It has no service worker, no notices and no
   photos or voice notes (the bridge carries no bytes yet). `e2e/shell.spec.ts` runs it against a stand-in shell.

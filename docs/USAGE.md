@@ -29,8 +29,14 @@ port). The page is then `https://<pc>.<tailnet>.ts.net/m/`; over that address th
 tried on a phone yet.
 
 **A vault cloned on the phone** (the third way of the mobile basis of appkit) is not open to this page: a page in the
-browser cannot read a folder of the phone. It needs the Android shell of appkit (`tauri-plugin-appkit`), which this app
-does not have yet.
+browser cannot read a folder of the phone. The Android app (below) does not offer it yet either.
+
+**The Android app instead of the browser**: the same page in a small shell of its own, which starts without the hub and
+holds the keys of the phone in the Android Keystore. It is a development build: the hub's repository describes how it is
+built, installed and paired
+([docs/MOBILE.md of tasks-desktop](https://github.com/WKDSteve/tasks-desktop/blob/main/docs/MOBILE.md)). It takes no
+photos or voice notes and gives no notices yet, and it has no share target. It is a device of its own: send what waits in
+the browser's page first, a pairing and a queue do not move over. Not tried on a phone yet.
 
 ## 2. Pairing
 
