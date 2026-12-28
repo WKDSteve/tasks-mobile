@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, smallTargets, test } from './fixtures';
 
 // The build for the Tauri shell (`dist-shell/`), against a bridge the test stands in for the shell. It is served with
 // `connect-src 'none'` (tools/csp.mjs), so a request the page made by itself would fail and show in the console.
@@ -225,4 +225,12 @@ test('disconnecting deletes what waited for every PC, and names none of it any m
   await expect(page.getByTestId('pair-scan')).toBeVisible();
   await expect(page.getByTestId('elsewhere')).toHaveCount(0);
   await expect.poll(() => keptForFirst(page)).toEqual([]);
+});
+
+// The shell's own first screen, which the page in a browser never shows (MUI-02).
+test('every target of the pairing screen is at least 44 px', async ({ page }) => {
+  await standIn(page);
+  await page.goto(SHELL);
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
 });

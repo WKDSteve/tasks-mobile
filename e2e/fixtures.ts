@@ -129,3 +129,30 @@ export async function hubBackAndSend(page: Page): Promise<void> {
     button.click();
   });
 }
+
+/** The smallest a control may be, in CSS pixels (MUI-02). */
+const MIN_TARGET = 44;
+
+/** The controls of the page smaller than that. A link inside a sentence is none of its own; a tick counts with its label. */
+export async function smallTargets(page: Page): Promise<string[]> {
+  return page.evaluate((min) => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('button, .grip, a[href], input:not([type="hidden"]), select, textarea, summary')) {
+      const style = getComputedStyle(el);
+      let box = el.getBoundingClientRect();
+      // not on the screen: not drawn, or an input hidden behind the button that opens it
+      if (box.width <= 1 || box.height <= 1 || style.visibility === 'hidden' || style.opacity === '0') continue;
+      if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) box = el.closest('label')?.getBoundingClientRect() ?? box;
+      if (el.tagName === 'A' && style.display === 'inline') {
+        const rest = (el.parentElement?.textContent ?? '').replace(el.textContent ?? '', '').trim();
+        if (rest !== '') continue;
+      }
+      // half a pixel of rounding is no smaller target
+      if (box.width < min - 0.5 || box.height < min - 0.5) {
+        const name = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 30) ?? '';
+        out.push(`${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).split(' ')[0]}` : ''} "${name}" ${Math.round(box.width)}x${Math.round(box.height)}`);
+      }
+    }
+    return out;
+  }, MIN_TARGET);
+}
