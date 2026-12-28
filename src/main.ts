@@ -147,22 +147,12 @@ async function main(): Promise<void> {
     target,
     props: { app: state, shared, storageMissing: db === undefined, ...(__SHELL__ ? { hubs: shell!.hubs, elsewhere: shell!.elsewhere } : {}) },
   });
-  await state.start(pairingCode);
-  if (openTask) await state.openById(openTask);
-  else if (openMeeting) await state.openMeetingById(openMeeting);
-  else if (openMilestone) await state.openMilestoneById(openMilestone);
-  else if (shortcut) await state.openShortcut(shortcut);
-
-  // Back online, or back to the app: send what waits and read again.
-  window.addEventListener('online', () => void state.refresh());
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void state.refresh();
-    else state.pause();
-  });
-
+  const started = state.start(pairingCode);
   if (!__SHELL__ && 'serviceWorker' in navigator) {
+    // Heard from the first moment, opened once the start is over: before that there is no list to find it in.
     // A notice tapped while the page is open: the worker names the task, the page opens it (checked like the address).
-    navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+    navigator.serviceWorker.addEventListener('message', async (event: MessageEvent) => {
+      await started;
       const data = event.data as { open?: unknown; meeting?: unknown; milestone?: unknown } | null;
       const meeting = meetingFromAddress(`?meeting=${encodeURIComponent(String(data?.meeting ?? ''))}`);
       if (meeting) {
@@ -177,6 +167,21 @@ async function main(): Promise<void> {
       const id = taskFromAddress(`?task=${encodeURIComponent(String((event.data as { open?: unknown } | null)?.open ?? ''))}`);
       if (id) void state.openById(id);
     });
+  }
+  await started;
+  if (openTask) await state.openById(openTask);
+  else if (openMeeting) await state.openMeetingById(openMeeting);
+  else if (openMilestone) await state.openMilestoneById(openMilestone);
+  else if (shortcut) await state.openShortcut(shortcut);
+
+  // Back online, or back to the app: send what waits and read again.
+  window.addEventListener('online', () => void state.refresh());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void state.refresh();
+    else state.pause();
+  });
+
+  if (!__SHELL__ && 'serviceWorker' in navigator) {
     try {
       const url = workerUrl((window as unknown as { trustedTypes?: Parameters<typeof workerUrl>[0] }).trustedTypes);
       navigator.serviceWorker.register(url, { scope: './' }).catch(() => {

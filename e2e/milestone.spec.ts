@@ -40,3 +40,25 @@ test('without the route of the hub the congratulation stays and says the details
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
 });
+
+test('a notice tapped while the page still starts opens its milestone', async ({ page }) => {
+  // the meetings are read last, after the page said that it is connected
+  await page.addInitScript(() => {
+    let hub: { meetings: (since: string, until: string) => Promise<unknown> } | undefined;
+    Object.defineProperty(window, '__fakeHub', {
+      get: () => hub,
+      set: (made: NonNullable<typeof hub>) => {
+        const meetings = made.meetings.bind(made);
+        made.meetings = async (since, until) => {
+          await new Promise((done) => setTimeout(done, 1500));
+          return meetings(since, until);
+        };
+        hub = made;
+      },
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { milestone: 'garden/release-1' } })));
+  await expect(page.getByTestId('milestone-cheer').getByRole('heading')).toHaveText('Well done! Milestone reached');
+});
