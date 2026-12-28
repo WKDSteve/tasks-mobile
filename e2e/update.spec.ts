@@ -104,14 +104,21 @@ async function opened(page: Page, hub: Hub, url: string): Promise<void> {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) await new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }));
   });
-  // From here on the page and its parts come through the worker.
+  // From here on the page and its parts come through the worker. The parts loaded ahead are all there once this page has
+  // the last of the list in App.svelte: none is fetched from here on. What is kept does not say so, the first page may
+  // have put it there while this one still fetches a part that came before the worker did.
+  let last = new Set<string>();
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) last = new Set();
+  });
+  page.on('requestfinished', (request) => {
+    const part = /\/assets\/QueueLeft-[^/]*\.(js|css)$/.exec(request.url());
+    if (part) last.add(part[1]!);
+  });
   await open(page, url, 'start');
   await looked();
   await expect(page.getByTestId('update')).toBeEmpty();
-  // The parts loaded ahead are all there (the last of the list in App.svelte is kept): none is fetched from here on.
-  await expect
-    .poll(() => page.evaluate(async () => (await (await caches.open('tasks-mobile-shell-v1')).keys()).some((r) => r.url.includes('/QueueLeft-') && r.url.endsWith('.js'))))
-    .toBe(true);
+  await expect.poll(() => last.size).toBe(2);
 }
 
 /** The person comes back to the app after a while. */
