@@ -11,6 +11,7 @@ import { filesOf, WriteQueue, type Pending, type QueueStore } from './queue';
 import { allows, DEFAULT_RIGHTS, rightsOf, type Right } from './rights';
 import { AnswerLost, Blocked, HubBusy, HubRefused, NotStarted, Unpaired, Unreachable, type Blockade, type DataSource } from './source';
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
+import type { Shortcut } from './shortcut';
 import { isFresh, type KeptLists, type KeptOrders, type KeptView, keptMeeting } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
@@ -2055,6 +2056,13 @@ export class App {
     } catch (error) {
       if (error instanceof Unpaired) throw error;
     }
+  }
+
+  /** A shortcut of the app icon: the form, the meetings of today, or Today with what is next. Not before the phone is paired. */
+  async openShortcut(to: Shortcut): Promise<void> {
+    if (this.screen === 'pair') return;
+    if (to === 'day') await this.openMeetingDay(this.day);
+    else this.screen = to === 'new' ? 'capture' : 'today';
   }
 
   /** A tapped notice opens its task; a task that is no longer in the list is said, not guessed. */

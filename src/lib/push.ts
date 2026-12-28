@@ -74,12 +74,13 @@ export function milestoneFromAddress(search: string): string | null {
   return id !== null && isTaskId(id) ? id : null;
 }
 
-/** The address without `?task=`, `?meeting=` and `?milestone=`, so a reload does not open them again. */
+/** The address without `?task=`, `?meeting=`, `?milestone=` and `?go=` (`shortcut.ts`), so a reload does not open them again. */
 export function withoutTask(pathname: string, search: string, hash: string): string {
   const params = new URLSearchParams(search);
   params.delete('task');
   params.delete('meeting');
   params.delete('milestone');
+  params.delete('go');
   const rest = params.toString();
   return `${pathname}${rest ? `?${rest}` : ''}${hash}`;
 }

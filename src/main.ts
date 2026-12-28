@@ -12,6 +12,7 @@ import { indexedDbFileStore, memoryFileStore } from './lib/attach';
 import { HubSource } from './lib/hubSource';
 import { browserPush, meetingFromAddress, milestoneFromAddress, taskFromAddress, withoutTask } from './lib/push';
 import { readShare, withoutShare } from './lib/share';
+import { shortcutFromAddress } from './lib/shortcut';
 import type { DataSource } from './lib/source';
 import { draftStore, listStore, memoryStore, orderStore, queueStore, viewStore } from './lib/storage';
 import { workerUrl } from './lib/worker';
@@ -91,8 +92,9 @@ async function main(): Promise<void> {
   const openTask = taskFromAddress(window.location.search);
   const openMeeting = meetingFromAddress(window.location.search);
   const openMilestone = milestoneFromAddress(window.location.search);
+  const shortcut = shortcutFromAddress(window.location.search);
   const asked = new URLSearchParams(window.location.search);
-  if (asked.has('task') || asked.has('meeting') || asked.has('milestone')) {
+  if (asked.has('go') || asked.has('task') || asked.has('meeting') || asked.has('milestone')) {
     window.history.replaceState(null, '', withoutTask(window.location.pathname, window.location.search, window.location.hash));
   }
 
@@ -149,6 +151,7 @@ async function main(): Promise<void> {
   if (openTask) await state.openById(openTask);
   else if (openMeeting) await state.openMeetingById(openMeeting);
   else if (openMilestone) await state.openMilestoneById(openMilestone);
+  else if (shortcut) await state.openShortcut(shortcut);
 
   // Back online, or back to the app: send what waits and read again.
   window.addEventListener('online', () => void state.refresh());

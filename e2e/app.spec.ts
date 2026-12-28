@@ -319,6 +319,26 @@ test('Today offline shows the kept copy and says how old it is (MOB-08)', async 
   await expect(page.getByTestId('today-counts').locator('[data-status="open"] dd')).toHaveText('5');
 });
 
+test('each shortcut of the manifest opens its place, and leaves the address', async ({ page }) => {
+  await open(page);
+  const manifest = await page.evaluate(async () => (await fetch('./manifest.webmanifest')).json());
+  const urls = Object.fromEntries(manifest.shortcuts.map((s: { short_name: string; url: string }) => [s.short_name, s.url]));
+  const places: Record<string, () => Promise<void>> = {
+    New: () => expect(page.getByLabel('Title')).toBeVisible(),
+    Day: () => expect(page.getByTestId('meeting-day')).toContainText('Today'),
+    Next: () => expect(page.getByTestId('today-next')).toBeVisible(),
+  };
+  expect(Object.keys(urls)).toEqual(Object.keys(places));
+  for (const [name, there] of Object.entries(places)) {
+    await open(page, urls[name], 'start');
+    await there();
+    expect(new URL(page.url()).search, name).toBe('');
+  }
+  await open(page, '/?go=elsewhere', 'start');
+  await expect(page.getByTestId('today-next')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+});
+
 test('a tapped notice opens its task, and the id leaves the address (PWA-06)', async ({ page }) => {
   await open(page, '/?task=garden%2Fwater-the-plants', 'start');
   await expect(page.getByRole('heading', { name: 'Water the plants' })).toBeVisible();
