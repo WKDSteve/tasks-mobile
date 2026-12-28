@@ -28,6 +28,7 @@ describe('the entries of a day', () => {
     expect(readKept(kept, shown, DAY)).toEqual(entries);
     expect(readKept(kept, new Set(['garden']), DAY)).toHaveLength(1);
     expect(readKept(kept, shown, '2026-12-29')).toBeNull();
+    expect(readKept(keptEntries([], DAY), shown, DAY)).toEqual([]);
     expect(readKept('{', shown, DAY)).toBeNull();
     expect(readKept(null, shown, DAY)).toBeNull();
   });

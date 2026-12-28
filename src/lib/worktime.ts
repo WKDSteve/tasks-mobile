@@ -82,15 +82,15 @@ export function workEntries(doc: unknown, shown: ReadonlySet<string>, day: strin
 
 /** What is kept on the phone for a start without the PC: read back through `workEntries` like an answer of the hub. */
 export function keptEntries(entries: readonly WorkEntry[], day: string): string {
-  return JSON.stringify({ items: entries.map((e) => ({ ...e, date: day, open: e.end === null })) });
+  return JSON.stringify({ day, items: entries.map((e) => ({ ...e, date: day, open: e.end === null })) });
 }
 
-/** What was kept, for `day`; null when nothing of that day (or nothing that reads back) is there. */
+/** What was kept of `day`, also that it had no entry; null when another day was kept, or it does not read back. */
 export function readKept(text: string | null, shown: ReadonlySet<string>, day: string): WorkEntry[] | null {
   if (!text) return null;
   try {
-    const entries = workEntries(JSON.parse(text), shown, day);
-    return entries && entries.length > 0 ? entries : null;
+    const doc = JSON.parse(text) as { day?: unknown } | null;
+    return doc?.day === day ? workEntries(doc, shown, day) : null;
   } catch {
     return null;
   }
