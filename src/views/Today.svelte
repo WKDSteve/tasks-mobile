@@ -108,6 +108,9 @@
 </section>
 
 <MeetingList {app} {t} limit={3} />
+{#if app.hasWorktime}
+  <p><button data-testid="open-worktime" onclick={() => (app.screen = 'worktime')}>{t('worktime.title')}</button></p>
+{/if}
 <p><button data-testid="open-contacts" onclick={() => void app.openContacts()}>{t('contacts.open')}</button></p>
 <p><button data-testid="open-lists" onclick={() => void app.openLists()}>{t('lists.open')}</button></p>
 {#if app.capabilities?.includes('reports')}

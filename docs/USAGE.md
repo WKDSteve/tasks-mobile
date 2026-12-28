@@ -309,3 +309,17 @@ important ones first: the question, what the session did, and under **Why** its 
 Where the PC takes it, a sentence of your own can be sent below the options. **Later** writes nothing, and so does
 leaving the view. An answered one can be changed under **Answered**. The way to the view is there only while the PC can be
 reached and gives the phone the decisions; answering needs the level *change*.
+
+## 13. Work time
+
+**Today** › **Work time** has two buttons. **Work from now** begins an entry of the chosen area at the time of the press;
+the time that runs then stands there large, and **End now** ends it. Below are the times of today. The entry is in the
+work time of the PC like one made there.
+
+Without the PC a press counts all the same: it waits with its time under **Waiting** and arrives with that time, not with
+the time it was sent. Beginning and end may both be pressed on the way. Work begun on the PC can be ended without a
+connection too, if this view was opened while it ran; if the day was changed on the PC meanwhile, the end stays under
+**Waiting** as a conflict and is entered on the PC. Work that ran past midnight is ended on the PC.
+
+The phone sees the times of the entries of the type work in the released areas, nothing else of them: no title, tag or
+note. Beginning needs the level *create*, ending *change*.

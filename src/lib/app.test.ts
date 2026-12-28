@@ -87,6 +87,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       reports: (id) => gate(() => fake.reports(id)),
       workOrder: (area, variant) => gate(() => fake.workOrder(area, variant)),
       decisions: () => gate(() => fake.decisions()),
+      worktime: (date) => gate(() => fake.worktime(date)),
       reorder: (id, op, dry) => gate(() => fake.reorder(id, op, dry)),
       contact: (id) => gate(() => fake.contact(id)),
       lists: () => gate(() => fake.lists()),
@@ -860,6 +861,31 @@ describe('the kept list (MOB-08)', () => {
     expect(app.meetings).toBeNull();
     expect(app.dayMeetings).toBeNull();
     expect(again.views.value).toBeNull();
+  });
+
+  it('says whether an answer to a decision was queued, so that its words are not lost with a full queue', async () => {
+    const app = new App(deps(new FakeSource()));
+    await app.start(null);
+    const decision = { id: 'garden/dec/x', area: 'garden', title: 'x', etag: 'd1' };
+    expect(await app.answerDecision(decision, { other: 'words' })).toBe(true);
+    for (let i = app.pending.length; i < 200; i += 1) await app.queue.add({ op: 'new', area: 'garden', title: `t${i}` }, 'garden', 't');
+    expect(await app.answerDecision(decision, { other: 'words' })).toBe(false);
+    expect(app.notice?.key).toBe('queue.full');
+  });
+
+  it('offers the work time without the PC once a day was read, and forgets the day with the pairing', async () => {
+    const kept = new Map<string, string>();
+    const prefs = { get: (k: string) => kept.get(k) ?? null, set: (k: string, v: string) => void kept.set(k, v) };
+    const off = new FakeSource();
+    off.offline = true;
+    const app = new App(deps(off, { prefs }));
+    await app.start(null);
+    expect(app.hasWorktime).toBe(false);
+    app.keepWork('day', '{"items":[]}');
+    app.keepWork('area', 'garden');
+    expect(app.hasWorktime).toBe(true);
+    await app.forget();
+    expect([app.keptWork('day'), app.keptWork('area'), app.hasWorktime]).toEqual([null, null, false]);
   });
 
   it('keeps nothing of an answer that arrives after the phone was unpaired', async () => {

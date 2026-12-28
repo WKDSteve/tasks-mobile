@@ -4,6 +4,7 @@
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import { reason, type Lang, type Translate, type TextKey } from '../lib/i18n';
+  import { dayText } from '../lib/format';
   import { GONE, type Pending } from '../lib/queue';
   import { modal } from '../lib/modal';
   import { remindText } from '../lib/remind';
@@ -45,6 +46,13 @@
       case 'decision_answer':
         if ('other' in item.op.choice) return t('queue.op.meeting_capture', { label, text: markHidden(item.op.choice.other) });
         return t('queue.op.decision', { label });
+      case 'time_add': {
+        const { date, entry } = item.op;
+        if ('end' in entry) return t('queue.op.work_span', { label, day: dayText(date), start: entry.start, end: entry.end });
+        return t('queue.op.work', { label, day: dayText(date), start: entry.start });
+      }
+      case 'time_set':
+        return t('queue.op.work_end', { label, day: dayText(item.op.id.split('/')[1]!.slice(0, 10)), end: item.op.patch.end });
       case 'entry_set':
         return t('queue.op.node_set', { label, state: t(item.op.done ? 'status.done' : 'status.open') });
       case 'meeting_attend':

@@ -70,6 +70,12 @@ export const MAX_LINE = 400;
  */
 const NEW_ENTRY = /^\d{8}-\d{6}-[0-9a-f]{32}$/;
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** An entry of the work time in its area: `<day>#<n>`. */
+const WORK_ID = /^\d{4}-\d{2}-\d{2}#\d{1,6}$/;
+const isClock = (v: unknown): boolean => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isEnd = (v: unknown): boolean => v === '24:00' || isClock(v);
+
 function validOp(value: unknown): value is QueueOp {
   if (typeof value !== 'object' || value === null) return false;
   const op = value as Record<string, unknown>;
@@ -155,6 +161,16 @@ function validOp(value: unknown): value is QueueOp {
       return isEntryId(op['id']) && typeof op['done'] === 'boolean' && ifMatch;
     case 'decision_answer':
       return isDecisionId(op['id']) && validChoice(op['choice']) && ifMatch;
+    case 'time_add': {
+      const entry = op['entry'] as Record<string, unknown> | null | undefined;
+      if (!isAreaName(op['area']) || typeof op['date'] !== 'string' || !DAY.test(op['date']) || typeof entry !== 'object' || entry === null) return false;
+      return Object.keys(entry).length === 3 && entry['type'] === 'work' && isClock(entry['start']) && (entry['open'] === true || isEnd(entry['end']));
+    }
+    case 'time_set': {
+      const patch = op['patch'] as Record<string, unknown> | null | undefined;
+      const [area, rest] = String(op['id']).split('/');
+      return isAreaName(area) && WORK_ID.test(rest ?? '') && typeof patch === 'object' && patch !== null && Object.keys(patch).length === 1 && isEnd(patch['end']) && ifMatch;
+    }
     default:
       return false;
   }
@@ -197,11 +213,11 @@ function validAt(at: unknown): boolean {
 
 /** A change of a task is queued only with the version the person saw (MOB-08); a new task and finishing need none. */
 function needsIfMatch(op: QueueOp): boolean {
-  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' || op.op === 'decision_answer';
+  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' || op.op === 'decision_answer' || op.op === 'time_set';
 }
 
 function ifMatchOf(op: QueueOp): string | undefined {
-  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' || op.op === 'decision_answer'
+  return op.op === 'set' || op.op === 'answer' || op.op === 'node_set' || op.op === 'contact_set' || op.op === 'entry_set' || op.op === 'decision_answer' || op.op === 'time_set'
     ? op.if_match
     : undefined;
 }
@@ -231,7 +247,7 @@ function settle(items: Pending[]): Pending[] {
     // The kit checked the shape; the area of a write is an area name, and an upload goes to a task of its own area.
     if (!isAreaName(item.scope)) continue;
     const op = item.op;
-    if (op.op === 'entry_add' ? op.list !== item.scope : (op.op === 'entry_set' || op.op === 'decision_answer') && !op.id.startsWith(`${item.scope}/`)) continue;
+    if (op.op === 'entry_add' ? op.list !== item.scope : op.op === 'time_add' ? op.area !== item.scope : (op.op === 'entry_set' || op.op === 'decision_answer' || op.op === 'time_set') && !op.id.startsWith(`${item.scope}/`)) continue;
     if (op.op === 'upload') {
       if (!op.id.startsWith(`${item.scope}/`)) continue;
       out.push({ ...item, op: { op: 'upload', id: op.id, file: restoreRef(op.file)! } });
@@ -464,6 +480,19 @@ export class WriteQueue {
       queuedAt: this.now().toISOString(),
       state: 'waiting',
     };
+  }
+
+  /**
+   * Work begun without the PC is ended before its beginning was sent: the end goes into that write (there is no entry
+   * and no version yet that a second one could name). False: the beginning waits no more.
+   */
+  async endWork(clientOpId: string, end: string): Promise<boolean> {
+    const item = this.kit.items.find((i) => i.clientOpId === clientOpId);
+    if (item?.state !== 'waiting' || item.op.op !== 'time_add' || !('open' in item.op.entry)) return false;
+    item.op = { ...item.op, entry: { type: 'work', start: item.op.entry.start, end } };
+    this.changed();
+    await this.store.save([...this.kit.items, ...this.unread]);
+    return true;
   }
 
   /** The files of a new task become uploads to the id the engine gave, in its place in the queue. */

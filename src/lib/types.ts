@@ -461,7 +461,10 @@ export type Op =
   | { op: 'entry_add'; list: string; id: string; title: string; tags?: string[] }
   | { op: 'entry_set'; id: string; done: boolean; if_match?: string }
   // An answer to a decision of a session: as it did, another option that is there, or (`decision_other`) an own sentence.
-  | { op: 'decision_answer'; id: string; choice: { ok: true } | { option: number } | { other: string }; if_match?: string };
+  | { op: 'decision_answer'; id: string; choice: { ok: true } | { option: number } | { other: string }; if_match?: string }
+  // The work time: begun now (open, or with its end when both were pressed without the PC), and ended. Times only.
+  | { op: 'time_add'; area: string; date: string; entry: { type: 'work'; start: string } & ({ open: true } | { end: string }) }
+  | { op: 'time_set'; id: string; patch: { end: string }; if_match?: string };
 
 export type OpErrorCode =
   | 'invalid_argument'

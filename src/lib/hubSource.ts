@@ -211,6 +211,10 @@ export class HubSource implements DataSource {
     return this.read('/api/tasks/decisions');
   }
 
+  worktime(date: string): Promise<unknown> {
+    return this.read(`/api/tasks/worktime?date=${encodeURIComponent(date)}`);
+  }
+
   workOrder(area: string, variant: string): Promise<unknown> {
     return this.read(`/api/tasks/work_order?area=${encodeURIComponent(area)}&variant=${encodeURIComponent(variant)}`);
   }

@@ -34,6 +34,10 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await look(page, 'contactform', '[data-testid="contact-save"]');
 
   await home(page, 'Today');
+  await page.getByTestId('open-worktime').click();
+  await look(page, 'worktime', '[data-testid="worktime-now"]');
+
+  await home(page, 'Today');
   await page.getByTestId('open-lists').click();
   await look(page, 'checklists', '[data-list]');
   await page.locator('[data-list="_list-einkauf"]').click();

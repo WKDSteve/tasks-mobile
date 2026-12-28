@@ -34,6 +34,7 @@
       () => import('./views/Learn.svelte'),
       () => import('./views/MeetingView.svelte'),
       () => import('./views/MeetingDay.svelte'),
+      () => import('./views/Worktime.svelte'),
       () => import('./views/ContactList.svelte'),
       () => import('./views/ContactView.svelte'),
       () => import('./views/ContactForm.svelte'),
@@ -141,6 +142,11 @@
       >{/await}
   {:else if app.screen === 'decisions'}
     {#await import('./views/Decisions.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
+  {:else if app.screen === 'worktime'}
+    <!-- Fetched ahead at rest: work is begun and ended without a connection too. -->
+    {#await import('./views/Worktime.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
         >{t('screen.load_failed')}</p
       >{/await}
   {:else if app.screen === 'workorder'}

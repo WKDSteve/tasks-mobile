@@ -77,10 +77,11 @@
   }
 
   async function answer(d: Decision, choice: { ok: true } | { option: number } | { other: string }): Promise<void> {
+    // Not queued (the queue is full): the words stay, the notice says why.
+    if (!(await app.answerDecision(d, choice))) return;
     choosing = false;
     own = '';
     changing = null;
-    await app.answerDecision(d, choice);
     again += 1;
   }
 

@@ -44,6 +44,16 @@ interface FakeTask {
 }
 
 /** What a test can turn on, from the page's global `__fakeHub` (only in the fake build). */
+export interface FakeWork {
+  id: string;
+  area: string;
+  date: string;
+  start: string;
+  end?: string;
+  open?: boolean;
+  etag: string;
+}
+
 export interface FakeControls {
   /** The hub cannot be reached. */
   offline: boolean;
@@ -74,6 +84,9 @@ export interface FakeControls {
   noEntryIds: boolean;
   /** Whether the hub takes an own sentence as the answer to a decision (`decision_other`), and those that arrived. */
   decisionOther: boolean;
+  /** Whether the hub gives a phone the work time (an older one does not), and the entries of all days, with the private area. */
+  worktimeRoute: boolean;
+  readonly workEntries: FakeWork[];
   readonly ownAnswers: string[];
   /** A hub without the route of a milestone for devices (before the hub gave it): reading one is refused. */
   milestoneRoute: boolean;
@@ -693,7 +706,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions', ...(this.decisionOther ? ['decision_other'] : []), 'reorder_area'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions', ...(this.decisionOther ? ['decision_other'] : []), 'reorder_area', 'time_open_entries'],
       },
     });
   }
@@ -1361,6 +1374,24 @@ export class FakeSource implements DataSource, FakeControls {
     { id: 'kitchen/dec/2026-12-21_boiler', area: 'kitchen', title: 'Descale the boiler now', question: 'Now or in spring?', why: 'The water is hard.', weight: 'important', decided: '2026-12-21T10:00:00+01:00', options: ['Now', 'In spring'], answer: null as number | null, version: 1 },
   ];
 
+  worktimeRoute = true;
+  workEntries: FakeWork[] = [];
+
+  /** `worktime`: the times of the work entries of a day. One of a private area the hub cuts; it is here so the page drops it too. */
+  async worktime(date: string): Promise<unknown> {
+    this.reachable();
+    if (!this.worktimeRoute) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    const secret: FakeWork = { id: `vault-secret/${date}#1`, area: 'vault-secret', date, start: '00:00', end: '00:01', etag: 'SECRET-MARKER' };
+    return { ...HEAD, kind: 'tasks.time_entries', items: [secret, ...this.workEntries.filter((e) => e.date === date)] };
+  }
+
+  /** The version of a day is that of its file: every write to it makes a new one. */
+  private workWritten(area: string, date: string): void {
+    const etag = `w${this.newWork++}`;
+    for (const e of this.workEntries) if (e.area === area && e.date === date) e.etag = etag;
+  }
+  private newWork = 1;
+
   /** Whether this hub takes an own sentence as the answer of a phone. */
   decisionOther = true;
   /** The own sentences that arrived. */
@@ -1401,6 +1432,24 @@ export class FakeSource implements DataSource, FakeControls {
   }
 
   private apply(op: Op): unknown {
+    if (op.op === 'time_add') {
+      if (!this.worktimeRoute) return this.result(false, null, { code: 'not_for_devices', message: 'not for devices' });
+      const n = this.workEntries.filter((e) => e.area === op.area && e.date === op.date).length + 1;
+      const { type: _type, ...times } = op.entry;
+      const id = `${op.area}/${op.date}#${n}`;
+      this.workEntries.push({ id, area: op.area, date: op.date, ...times, etag: '' });
+      this.workWritten(op.area, op.date);
+      return this.result(true, id);
+    }
+    if (op.op === 'time_set') {
+      const e = this.workEntries.find((x) => x.id === op.id);
+      if (!e) return this.result(false, null, { code: 'not_found', message: 'no such entry' });
+      if (op.if_match !== e.etag) return this.result(false, op.id, { code: 'conflict', message: 'the day changed' });
+      e.end = op.patch.end;
+      delete e.open;
+      this.workWritten(e.area, e.date);
+      return this.result(true, op.id);
+    }
     if (op.op === 'decision_answer') {
       const d = this.decided.find((x) => x.id === op.id);
       if (!d) return this.result(false, null, { code: 'not_found', message: 'no such decision' });

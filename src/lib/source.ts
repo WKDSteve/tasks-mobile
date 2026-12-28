@@ -124,6 +124,8 @@ export interface DataSource {
   workOrder(area: string, variant: string): Promise<unknown>;
   /** The decisions of AI sessions in the shown areas (`tasks.decisions`), unchecked: their view checks them. */
   decisions(): Promise<unknown>;
+  /** The work entries of a day (`YYYY-MM-DD`) with their times, unchecked: the view of the work time checks them. */
+  worktime(date: string): Promise<unknown>;
   /** Move a task in the working order (`dryRun`: only ask what it would write); the answer unchecked (`reorder.ts`). */
   reorder(clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown>;
   /** One operation, one request: its own `client_op_id`, so the hub can tell a repeat. */

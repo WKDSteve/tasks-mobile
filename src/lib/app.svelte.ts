@@ -30,9 +30,10 @@ import type { Shared } from './share';
  */
 const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
+const WORK_PREF = 'tasks-mobile.worktime-';
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 
-export type Screen = 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
+export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -1260,6 +1261,46 @@ export class App {
   /** How many decisions of sessions are open, for the way to them; null: none to be had (engine, hub or no connection). */
   decisionCount = $state<number | null>(null);
 
+  /** Whether the way to the work time is there: the engine keeps open entries, or this phone read a day before. */
+  get hasWorktime(): boolean {
+    return this.capabilities?.includes('time_open_entries') ?? !!this.keptWork('day');
+  }
+
+  /** The work entries of a day, for their view, which checks them. */
+  worktime(date: string): Promise<unknown> {
+    return this.unchecked((source) => source.worktime(date));
+  }
+
+  /** What the view of the work time keeps on this phone: its last reading of a day, and the area chosen. */
+  keptWork(what: 'day' | 'area'): string | null {
+    return this.deps.prefs?.get(WORK_PREF + what) || null;
+  }
+
+  keepWork(what: 'day' | 'area', value: string): void {
+    this.deps.prefs?.set(WORK_PREF + what, value);
+  }
+
+  /** Begin or end work: queued like every write, with the time of the press in it. */
+  async writeWork(op: Op, area: string): Promise<void> {
+    this.busy = true;
+    try {
+      await this.enqueue(op, area, area);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** End work whose beginning still waits in the queue. */
+  async endWaitingWork(clientOpId: string, end: string): Promise<void> {
+    this.busy = true;
+    try {
+      await this.queue.endWork(clientOpId, end);
+      if (this.source && this.connection !== 'offline') await this.refresh();
+    } finally {
+      this.busy = false;
+    }
+  }
+
   /** The decisions, for their view, which checks them. */
   decisions(): Promise<unknown> {
     return this.unchecked((source) => source.decisions());
@@ -1282,13 +1323,15 @@ export class App {
   }
 
   /** Answer a decision on the version that was read (MOB-08): as the session did, another option that is there, or
-   *  a sentence of the person's own (only offered when the hub takes one, `decision_other`). */
-  async answerDecision(decision: { id: string; area: string; title: string; etag: string }, choice: { ok: true } | { option: number } | { other: string }): Promise<void> {
+   *  a sentence of the person's own (only offered when the hub takes one, `decision_other`). False: not even queued. */
+  async answerDecision(decision: { id: string; area: string; title: string; etag: string }, choice: { ok: true } | { option: number } | { other: string }): Promise<boolean> {
     const op: Op = { op: 'decision_answer', id: decision.id, choice, if_match: decision.etag };
     this.busy = true;
     try {
-      this.sayConflict(await this.enqueue(op, decision.area, decision.title.slice(0, 200)));
+      const item = await this.enqueue(op, decision.area, decision.title.slice(0, 200));
+      this.sayConflict(item);
       await this.countDecisions();
+      return item !== null;
     } finally {
       this.busy = false;
     }
@@ -1786,6 +1829,8 @@ export class App {
     this.token = null;
     this.source = this.deps.fake ? this.deps.source(null) : null;
     await this.deps.viewStore.clear();
+    this.keepWork('day', '');
+    this.keepWork('area', '');
     forgetBrief();
     this.briefOffered = false;
     await this.queue.clear();
