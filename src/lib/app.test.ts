@@ -837,6 +837,56 @@ describe('the kept list (MOB-08)', () => {
     expect(app.view?.areas).toHaveLength(1);
   });
 
+  it('keeps the coming meetings with the list, so a start without the PC shows the day; gone when unpaired', async () => {
+    const fake = new FakeSource();
+    const zoned = { id: 'garden/tokio', area: 'garden', title: 'Tokio', status: 'planned', date: '2026-01-02', time: '09:00', end: null, allDay: false, startsAt: '2026-01-02T09:00', endsAt: null, tz: 'Asia/Tokyo', zoned: { startsAt: '2026-01-02T17:00', tz: 'Asia/Tokyo' }, location: 'Shed', online: 'https://meet.example/x', onlineService: 'x', icon: null };
+    fake.meetings = async () => ({ meetings: [zoned], partial: false });
+    const d = deps(fake);
+    await new App(d).start(null);
+    // as IndexedDB copies it; that no proxy of the state gets that far is seen only in a browser (e2e/meetings.spec.ts)
+    const stored = structuredClone(d.views.value)!;
+    expect(stored.meetings).toEqual([{ ...zoned, online: null, onlineService: null }]);
+
+    const off = new FakeSource();
+    off.offline = true;
+    const again = deps(off);
+    again.views.value = stored;
+    const app = new App(again);
+    await app.start(null);
+    expect(app.connection).toBe('offline');
+    await app.openMeetingDay('2026-01-02');
+    expect(app.dayMeetings?.map((m) => m.id)).toEqual(['garden/tokio']);
+    await app.forget();
+    expect(app.meetings).toBeNull();
+    expect(app.dayMeetings).toBeNull();
+    expect(again.views.value).toBeNull();
+  });
+
+  it('keeps nothing of an answer that arrives after the phone was unpaired', async () => {
+    for (const late of ['vault', 'meetings'] as const) {
+      const fake = new FakeSource();
+      const d = deps(fake);
+      const app = new App(d);
+      await app.start(null);
+      const answer = await fake[late]('2026-01-01', '2026-01-15');
+      let give = (): void => {};
+      let asked = (): void => {};
+      const reached = new Promise<void>((resolve) => (asked = resolve));
+      (fake as unknown as Record<string, () => Promise<unknown>>)[late] = () => {
+        asked();
+        return new Promise((resolve) => (give = () => resolve(answer)));
+      };
+      const reading = app.refresh();
+      await reached;
+      await app.forget();
+      give();
+      await reading;
+      expect(d.views.value, late).toBeNull();
+      expect(app.view, late).toBeNull();
+      expect(app.meetings, late).toBeNull();
+    }
+  });
+
   it('deletes a kept list that is too old, or from the future, instead of showing it', async () => {
     for (const at of ['2025-12-01T00:00:00Z', '2026-02-01T00:00:00Z', 'yesterday']) {
       const fake = new FakeSource();

@@ -24,7 +24,7 @@
   const hours = $derived(Array.from({ length: grid.last - grid.first }, (_, i) => grid.first + i));
   const pad = (n: number) => String(n).padStart(2, '0');
   // the minute of the day, for the meeting going on
-  const minute = () => app.clock().getHours() * 60 + app.clock().getMinutes();
+  const minute = () => app.now().getHours() * 60 + app.now().getMinutes();
   let now = $state(minute());
   $effect(() => {
     void day;

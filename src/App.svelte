@@ -33,6 +33,7 @@
       ...(__SHELL__ ? [] : [() => import('./lib/update').then((m) => m.startUpdateNotice(app, lang))]),
       () => import('./views/Learn.svelte'),
       () => import('./views/MeetingView.svelte'),
+      () => import('./views/MeetingDay.svelte'),
       () => import('./views/ContactList.svelte'),
       () => import('./views/ContactView.svelte'),
       () => import('./views/ContactForm.svelte'),

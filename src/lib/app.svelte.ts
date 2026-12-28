@@ -11,7 +11,7 @@ import { filesOf, WriteQueue, type Pending, type QueueStore } from './queue';
 import { allows, DEFAULT_RIGHTS, rightsOf, type Right } from './rights';
 import { AnswerLost, Blocked, HubBusy, HubRefused, NotStarted, Unpaired, Unreachable, type Blockade, type DataSource } from './source';
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
-import { isFresh, type KeptLists, type KeptOrders, type KeptView } from './storage';
+import { isFresh, type KeptLists, type KeptOrders, type KeptView, keptMeeting } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
 import { addDays } from './dayGrid';
@@ -287,6 +287,8 @@ export class App {
       this.view = kept.view;
       this.viewAt = kept.at;
       this.fromFile = kept.from === 'file';
+      // the meetings that are not over, as they were read with the list
+      this.meetings = kept.meetings?.filter((m) => (m.endsAt ?? m.startsAt ?? m.date).slice(0, 10) >= this.day) ?? null;
     }
     const lists = (await this.deps.listStore?.load()) ?? null;
     if (lists && isFresh(lists, this.deps.now())) {
@@ -507,7 +509,10 @@ export class App {
         if (this.screen !== 'pair' && !this.loginPending) this.unpaired();
         return;
       }
+      // Unpaired while an answer was on its way: nothing of it is shown or kept, the phone was just emptied.
+      const epoch = this.deviceEpoch;
       const view = await source.vault();
+      if (epoch !== this.deviceEpoch) return;
       this.view = view;
       this.viewAt = this.deps.now().toISOString();
       this.fromFile = false;
@@ -518,6 +523,8 @@ export class App {
       await this.deps.viewStore.save({ view, at: this.viewAt });
       await this.pruneOrders(view);
       await this.readMeetings(source);
+      if (epoch !== this.deviceEpoch) return;
+      if (this.meetings && !this.fromFile) await this.deps.viewStore.save({ view, at: this.viewAt, meetings: this.meetings.map(keptMeeting) });
       if (this.listsKept) await this.readLists();
       if (this.screen === 'checklist' && this.openedList) await this.readList(this.openedList);
       await this.renewPush(source);
@@ -580,8 +587,10 @@ export class App {
     const end = new Date(`${since}T12:00:00`);
     end.setDate(end.getDate() + MEETING_DAYS);
     const until = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+    const epoch = this.deviceEpoch;
     try {
       const read = await source.meetings(since, until);
+      if (epoch !== this.deviceEpoch || this.fromFile) return;
       // The hub windows by the day as written; one written in another zone may end before today in the phone's time.
       this.meetings = read.meetings.filter((m) => (m.endsAt ?? m.startsAt ?? m.date).slice(0, 10) >= since);
       this.meetingsPartial = read.partial;
@@ -716,11 +725,6 @@ export class App {
   }
 
   /** The time of the phone, `HH:MM`, for a line of the minutes. */
-  /** The time on the phone's clock, through `AppDeps` as every time of the page. */
-  clock(): Date {
-    return this.deps.now();
-  }
-
   private clockNow(): string {
     const now = this.deps.now();
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -1792,6 +1796,8 @@ export class App {
     this.discardForm();
     this.view = null;
     this.viewAt = null;
+    this.meetings = null;
+    this.dayMeetings = null;
     this.fromFile = false;
     this.rights = DEFAULT_RIGHTS;
     this.level = null;
@@ -1836,6 +1842,9 @@ export class App {
     }
     this.view = taken.view;
     this.viewAt = taken.exportedAt;
+    // a file holds no meetings, and those of an earlier reading are not of its time
+    this.meetings = null;
+    this.dayMeetings = null;
     this.fromFile = true;
     this.detail = null;
     this.opened = null;

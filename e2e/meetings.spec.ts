@@ -141,14 +141,16 @@ test('a day of meetings as a grid by the time of day', async ({ page }) => {
 // The day as a list, the way it opens: by beginning with time, title and place, the meeting going on marked (and said in
 // words), a tap reads it; offline the last read stands there with its age.
 test('the meetings of a day as a list, the one going on marked, kept offline with its age', async ({ page }) => {
+  // before, then within the first meeting; the clock never goes back, or the kept copy would be one from the future
+  const at = (hours: number, minutes: number) => new Date().setHours(hours, minutes, 0, 0);
+  await page.clock.setFixedTime(at(17, 0));
   await open(page, '/', 'start');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   const list = page.getByTestId('meetday-list');
   await expect(list.locator('li').first()).toContainText('18:00–19:00');
   await expect(page.getByTestId('meetday-grid')).toHaveCount(0);
   await expect(list.locator('[aria-current="time"]')).toHaveCount(0);
-  const [hours, minutes] = [18, 15];
-  await page.clock.setFixedTime(await page.evaluate(([h, m]) => new Date().setHours(h!, m!, 0, 0), [hours, minutes]));
+  await page.clock.setFixedTime(at(18, 15));
   await page.getByTestId('meetday-next').click();
   await page.getByTestId('meetday-prev').click();
   await page.getByTestId('meetday-view').click();
@@ -158,6 +160,23 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
 
   await fakeHub(page, { offline: true });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByTestId('meetday-as-of')).toContainText('without a connection');
+  await expect(list.locator('li').first()).toContainText('18:00–19:00');
+
+  // started anew without the PC: the day is still there, as last read
+  await page.addInitScript(() => {
+    let hub: { offline: boolean } | undefined;
+    Object.defineProperty(window, '__fakeHub', {
+      get: () => hub,
+      set: (made: { offline: boolean }) => {
+        made.offline = true;
+        hub = made;
+      },
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
+  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   await expect(page.getByTestId('meetday-as-of')).toContainText('without a connection');
   await expect(list.locator('li').first()).toContainText('18:00–19:00');
 });

@@ -5,9 +5,9 @@
 
 import { indexedDbStore, type CacheStore } from 'appkit-ui/cache';
 import { restoreDraft, type KeptDraft } from './capture';
-import { isAreaName, isListId, isTaskId, MAX_LISTS, MAX_NEXT, statusCounts, taskDates, touchesOf } from './parse';
+import { isAreaName, isListId, isTaskId, MAX_LISTS, MAX_NEXT, statusCounts, taskDates, touchesOf, MAX_MEETINGS } from './parse';
 import type { QueueStore } from './queue';
-import type { AreaInfo, NextPick, Status, TaskBrief, VaultView } from './types';
+import type { AreaInfo, MeetingBrief, NextPick, Status, TaskBrief, VaultView } from './types';
 import { STATUSES } from './types';
 import { heldClaim } from './claims';
 import { isRemindTime } from './remind';
@@ -20,6 +20,51 @@ export interface KeptView {
   at: string;
   /** `file`: read from an export file (`tasks-hub phone export`), not from the hub; read only. */
   from?: 'file';
+  /** The coming meetings as last read, for the day without the PC; never an address to join (MSEC-12). */
+  meetings?: MeetingBrief[];
+}
+
+/**
+ * A meeting as it is kept: all a list of the day shows, without the address to join. Copied to its last level: the state
+ * of the page hands out proxies, and IndexedDB refuses to store one.
+ */
+export function keptMeeting(m: MeetingBrief): MeetingBrief {
+  return { ...m, zoned: m.zoned && { ...m.zoned }, online: null, onlineService: null };
+}
+
+/** A kept meeting read back: checked field by field, only of a shown area, and no address to join. */
+function restoreMeeting(value: unknown, shown: ReadonlySet<string>): MeetingBrief | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const { id, area } = v;
+  if (!isTaskId(id) || !isAreaName(area) || !shown.has(area) || id.split('/')[0] !== area) return null;
+  const text = (x: unknown, max: number): string | null => (typeof x === 'string' ? x.slice(0, max) : null);
+  const match = (x: unknown, form: RegExp): string | null => (typeof x === 'string' && form.test(x) ? x : null);
+  const date = match(v['date'], /^\d{4}-\d{2}-\d{2}$/);
+  const title = text(v['title'], 500);
+  if (date === null || title === null) return null;
+  const stamp = (x: unknown) => match(x, /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/);
+  const zoned = v['zoned'] as Record<string, unknown> | null | undefined;
+  const written = stamp(zoned?.['startsAt']);
+  const zone = text(zoned?.['tz'], 64);
+  return {
+    id,
+    area,
+    title,
+    status: text(v['status'], 20) ?? 'planned',
+    date,
+    time: match(v['time'], /^\d{2}:\d{2}$/),
+    end: text(v['end'], 20),
+    allDay: v['allDay'] === true,
+    startsAt: stamp(v['startsAt']),
+    endsAt: stamp(v['endsAt']),
+    tz: text(v['tz'], 64),
+    zoned: written !== null && zone !== null ? { startsAt: written, tz: zone } : null,
+    location: text(v['location'], 200),
+    online: null,
+    onlineService: null,
+    icon: text(v['icon'], 16),
+  };
 }
 
 function brief(value: unknown): TaskBrief | null {
@@ -81,6 +126,9 @@ export function restoreView(raw: unknown): KeptView | null {
   }).slice(0, MAX_NEXT);
   const kept: KeptView = { at: r['at'], view: { rev: view['rev'].slice(0, 200), tasks, areas, hiddenAreas: hidden, counts, next, plans } };
   if (r['from'] === 'file') kept.from = 'file';
+  if (Array.isArray(r['meetings'])) {
+    kept.meetings = r['meetings'].slice(0, MAX_MEETINGS).flatMap((m) => restoreMeeting(m, shown) ?? []);
+  }
   return kept;
 }
 
