@@ -43,6 +43,7 @@
       case 'entry_add':
         return t('queue.op.meeting_capture', { label, text: markHidden(item.op.title) });
       case 'decision_answer':
+        if ('other' in item.op.choice) return t('queue.op.meeting_capture', { label, text: markHidden(item.op.choice.other) });
         return t('queue.op.decision', { label });
       case 'entry_set':
         return t('queue.op.node_set', { label, state: t(item.op.done ? 'status.done' : 'status.open') });

@@ -1,13 +1,14 @@
 <script lang="ts">
   // What AI sessions decided by themselves, one at a time with the thumb: "Fits" confirms what the session did,
-  // "Something else" picks one of the options that are there (a phone writes no words of its own into a decision),
-  // "Later" writes nothing. Leaving the view never answers. Read live: there is nothing to answer without the PC.
+  // "Something else" picks one of the options that are there or, where the hub takes it, one sentence of the person's
+  // own, "Later" writes nothing. Leaving the view never answers. Read live: there is nothing to answer without the PC.
   import { untrack } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import { decisions, type Decision, type Decisions } from '../lib/decisions';
   import { decisionTranslator } from '../lib/decisionsTexts';
   import type { Lang, Translate } from '../lib/i18n';
+  import { MAX_OWN_ANSWER } from '../lib/queue';
   import { HubRefused } from '../lib/source';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
@@ -24,6 +25,8 @@
   let later = $state<string[]>([]);
   let changing = $state<string | null>(null);
   let choosing = $state(false);
+  /** The own sentence being written; kept when the connection drops meanwhile. */
+  let own = $state('');
   /** Kept here: the list of the answered ones stays open over a new read. */
   let showAnswered = $state(false);
   const live = $derived(app.connection === 'live');
@@ -38,7 +41,8 @@
       if (read.state !== 'read') read = { state: 'loading' };
     });
     void ask(online, shown).then((r) => {
-      if (current) read = r;
+      // A sentence half written stays on screen when the PC drops out of reach: it is sent later.
+      if (current && !(r.state === 'offline' && own.trim() !== '')) read = r;
     });
     return () => {
       current = false;
@@ -63,21 +67,31 @@
   const answered = $derived(items.filter((d) => d.status !== 'open'));
   const card = $derived(items.find((d) => d.id === changing) ?? open[0]);
   const may = $derived(app.may('change'));
+  const takesOwn = $derived(app.capabilities?.includes('decision_other') ?? false);
 
   function putAside(d: Decision): void {
     choosing = false;
+    own = '';
     if (changing === d.id) changing = null;
     else later = [...later, d.id];
   }
 
-  async function answer(d: Decision, choice: { ok: true } | { option: number }): Promise<void> {
+  async function answer(d: Decision, choice: { ok: true } | { option: number } | { other: string }): Promise<void> {
     choosing = false;
+    own = '';
     changing = null;
     await app.answerDecision(d, choice);
     again += 1;
   }
 
+  function sendOwn(event: SubmitEvent, d: Decision): void {
+    event.preventDefault();
+    const sentence = own.trim();
+    if (sentence !== '') void answer(d, { other: sentence });
+  }
+
   function change(d: Decision): void {
+    own = '';
     changing = d.id;
     choosing = true;
     window.scrollTo(0, 0);
@@ -147,7 +161,14 @@
             </li>
           {/each}
         </ul>
-        <div class="thumb"><button onclick={() => ((choosing = false), (changing = null))}>{dt('cancel')}</button></div>
+        {#if takesOwn}
+          <form onsubmit={(e) => sendOwn(e, card)}>
+            <label for="decision-own">{dt('own')}</label>
+            <textarea id="decision-own" rows="3" maxlength={MAX_OWN_ANSWER} enterkeyhint="enter" bind:value={own}></textarea>
+            <div class="thumb"><button type="submit" disabled={app.busy || own.trim() === ''}>{dt('send')}</button></div>
+          </form>
+        {/if}
+        <div class="thumb"><button type="button" onclick={() => ((choosing = false), (changing = null), (own = ''))}>{dt('cancel')}</button></div>
       {:else}
         <div class="thumb">
           <button class="primary" disabled={app.busy || !live} onclick={() => void answer(card, { ok: true })}>{dt('fits')}</button>

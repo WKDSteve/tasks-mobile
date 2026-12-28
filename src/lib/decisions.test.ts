@@ -66,9 +66,10 @@ describe('a kept answer', () => {
     op: { op: 'decision_answer', id: 'a/dec/x', choice: { option: 2 }, if_match: 'e', ...over },
   });
 
-  it('is read back only as a picked answer on a version', () => {
+  it('is read back only as a picked or worded answer on a version', () => {
     expect(restore([kept({})], shown)).toHaveLength(1);
-    for (const bad of [{ choice: { other: 'words' } }, { choice: { option: 1, text: 'x' } }, { choice: { ok: false } }, { choice: null }, { if_match: undefined }, { id: 'a/x' }, { id: 'b/dec/x' }]) {
+    expect(restore([kept({ choice: { other: 'words' } })], shown)).toHaveLength(1);
+    for (const bad of [{ choice: { other: '  ' } }, { choice: { other: 'x'.repeat(2001) } }, { choice: { other: 1 } }, { choice: { other: 'x', ok: true } }, { choice: { option: 1, text: 'x' } }, { choice: { ok: false } }, { choice: null }, { if_match: undefined }, { id: 'a/x' }, { id: 'b/dec/x' }]) {
       expect(restore([kept(bad)], shown), JSON.stringify(bad)).toHaveLength(0);
     }
   });

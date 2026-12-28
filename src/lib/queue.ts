@@ -160,10 +160,14 @@ function validOp(value: unknown): value is QueueOp {
   }
 }
 
-/** As the session did, or the number of an option: exactly one of the two, and nothing else. */
+/** The longest own answer to a decision, the limit of the engine. */
+export const MAX_OWN_ANSWER = 2000;
+
+/** As the session did, the number of an option, or an own sentence: exactly one of the three, and nothing else. */
 function validChoice(value: unknown): boolean {
   if (typeof value !== 'object' || value === null || Object.keys(value).length !== 1) return false;
-  const { ok, option } = value as { ok?: unknown; option?: unknown };
+  const { ok, option, other } = value as { ok?: unknown; option?: unknown; other?: unknown };
+  if (typeof other === 'string') return other.trim() !== '' && other.length <= MAX_OWN_ANSWER;
   return ok === true || (typeof option === 'number' && Number.isInteger(option) && option >= 1);
 }
 

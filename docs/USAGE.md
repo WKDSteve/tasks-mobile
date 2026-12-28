@@ -306,6 +306,6 @@ restores the place; numbers the move gave to other tasks stay.
 **List** › **Decisions (n)** shows what AI sessions decided by themselves and nobody has looked at, one at a time, the
 important ones first: the question, what the session did, and under **Why** its reason. **Fits** confirms it.
 **Something else** lists the options; picking another one undoes nothing, it leaves a follow-up task or a note on the PC.
-**Later** writes nothing, and so does leaving the view. An answered one can be changed under **Answered**. The phone picks
-only options that are there; your own words are written on the PC. The way to the view is there only while the PC can be
+Where the PC takes it, a sentence of your own can be sent below the options. **Later** writes nothing, and so does
+leaving the view. An answered one can be changed under **Answered**. The way to the view is there only while the PC can be
 reached and gives the phone the decisions; answering needs the level *change*.

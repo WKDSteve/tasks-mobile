@@ -460,8 +460,8 @@ export type Op =
   // An entry of a list: a new one, or ticked or opened again. The class of a list is never written by a phone.
   | { op: 'entry_add'; list: string; id: string; title: string; tags?: string[] }
   | { op: 'entry_set'; id: string; done: boolean; if_match?: string }
-  // An answer to a decision of a session: as it did, or another option that is there. Never words of the phone.
-  | { op: 'decision_answer'; id: string; choice: { ok: true } | { option: number }; if_match?: string };
+  // An answer to a decision of a session: as it did, another option that is there, or (`decision_other`) an own sentence.
+  | { op: 'decision_answer'; id: string; choice: { ok: true } | { option: number } | { other: string }; if_match?: string };
 
 export type OpErrorCode =
   | 'invalid_argument'

@@ -1281,8 +1281,9 @@ export class App {
     }
   }
 
-  /** Answer a decision on the version that was read (MOB-08): as the session did, or another option that is there. */
-  async answerDecision(decision: { id: string; area: string; title: string; etag: string }, choice: { ok: true } | { option: number }): Promise<void> {
+  /** Answer a decision on the version that was read (MOB-08): as the session did, another option that is there, or
+   *  a sentence of the person's own (only offered when the hub takes one, `decision_other`). */
+  async answerDecision(decision: { id: string; area: string; title: string; etag: string }, choice: { ok: true } | { option: number } | { other: string }): Promise<void> {
     const op: Op = { op: 'decision_answer', id: decision.id, choice, if_match: decision.etag };
     this.busy = true;
     try {

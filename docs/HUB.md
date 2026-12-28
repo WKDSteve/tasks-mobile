@@ -81,7 +81,8 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   queued: the page reads the order again before it sends, and a dry run tells how many files would be written);
   `/api/tasks/decisions` (the decisions of AI sessions in released areas, cut by the hub: no session, machine, file or
   references; asked only where `hello` names the capability `decisions`, never kept on the phone. An answer is
-  `decision_answer` of `ops` with `{"ok": true}` or `{"option": n}` and `if_match`, at the level `change`);
+  `decision_answer` of `ops` with `{"ok": true}` or `{"option": n}` and `if_match`, at the level `change`; where
+  `hello` names `decision_other`, also `{"other": "<sentence, up to 2000 characters>"}`);
   `POST /api/tasks/ops` (one operation per request), `POST /api/tasks/testing_start` (with `x-device-confirm`, the
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
   `new`, or of an open task; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a

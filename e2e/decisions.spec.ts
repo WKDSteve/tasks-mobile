@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test } from './fixtures';
+import { expect, fakeHub, open, test } from './fixtures';
 
 // The decisions of AI sessions on the phone: one at a time, the important one first; "Later" writes nothing, "Fits"
 // confirms, another option is picked from those that are there, and an answer can be changed.
@@ -74,3 +74,54 @@ for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [320, 360, 390].
     await context.close();
   });
 }
+
+test('answers with a sentence of one\'s own where the hub takes one', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('open-decisions').click();
+  const card = page.getByTestId('decision');
+  await card.getByRole('button', { name: 'Something else' }).click();
+  const send = card.getByRole('button', { name: 'Send answer' });
+  const field = card.getByLabel('Your own answer, in one sentence');
+  await field.fill('   ');
+  await expect(send).toBeDisabled();
+  await field.fill('  Do it on Friday.  ');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await send.click();
+  await expect(card).toContainText('Washer for the tap');
+  await expect(page.getByTestId('decisions-left')).toHaveText('Still open: 1');
+  expect(await page.evaluate(() => (window as unknown as { __fakeHub: { ownAnswers: string[] } }).__fakeHub.ownAnswers)).toEqual(['Do it on Friday.']);
+});
+
+test('offers no field of its own where the hub takes none', async ({ page }) => {
+  await open(page);
+  // The page learns what the hub can do when it asks again.
+  await fakeHub(page, { decisionOther: false });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await page.getByTestId('open-decisions').click();
+  const card = page.getByTestId('decision');
+  await card.getByRole('button', { name: 'Something else' }).click();
+  await expect(card.getByRole('button', { name: 'In spring' })).toBeVisible();
+  await expect(card.locator('textarea')).toHaveCount(0);
+});
+
+test('a sentence half written outlives the connection, waits in the queue and arrives later', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('open-decisions').click();
+  const card = page.getByTestId('decision');
+  await card.getByRole('button', { name: 'Something else' }).click();
+  const field = card.getByLabel('Your own answer, in one sentence');
+  await field.fill('Ask the plumber first.');
+  await fakeHub(page, { offline: true });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
+  await expect(field).toHaveValue('Ask the plumber first.');
+  await card.getByRole('button', { name: 'Send answer' }).click();
+  await expect(page.getByTestId('queue-count')).toHaveText('1');
+  await page.getByRole('button', { name: /Waiting/ }).click();
+  await expect(page.getByTestId('queue')).toContainText('Ask the plumber first.');
+  await fakeHub(page, { offline: false });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fakeHub: { ownAnswers: string[] } }).__fakeHub.ownAnswers)).toEqual(['Ask the plumber first.']);
+});

@@ -72,6 +72,9 @@ export interface FakeControls {
   statusOnlyHub: boolean;
   /** A hub from before a phone could choose the id of a new entry: it refuses `entry_add` with one (`not_for_devices`). */
   noEntryIds: boolean;
+  /** Whether the hub takes an own sentence as the answer to a decision (`decision_other`), and those that arrived. */
+  decisionOther: boolean;
+  readonly ownAnswers: string[];
   /** A hub without the route of a milestone for devices (before the hub gave it): reading one is refused. */
   milestoneRoute: boolean;
   /** A hub from before the competence map reached a phone: its cut of `tasks.paths` drops stage and requirements. */
@@ -690,7 +693,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions', 'reorder_area'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions', ...(this.decisionOther ? ['decision_other'] : []), 'reorder_area'],
       },
     });
   }
@@ -1358,6 +1361,11 @@ export class FakeSource implements DataSource, FakeControls {
     { id: 'kitchen/dec/2026-12-21_boiler', area: 'kitchen', title: 'Descale the boiler now', question: 'Now or in spring?', why: 'The water is hard.', weight: 'important', decided: '2026-12-21T10:00:00+01:00', options: ['Now', 'In spring'], answer: null as number | null, version: 1 },
   ];
 
+  /** Whether this hub takes an own sentence as the answer of a phone. */
+  decisionOther = true;
+  /** The own sentences that arrived. */
+  ownAnswers: string[] = [];
+
   /** The working orders the phone moved in, by area. */
   orders = new Map<string, string[]>();
   /** How many files a move says it writes. */
@@ -1397,6 +1405,14 @@ export class FakeSource implements DataSource, FakeControls {
       const d = this.decided.find((x) => x.id === op.id);
       if (!d) return this.result(false, null, { code: 'not_found', message: 'no such decision' });
       if (op.if_match !== `d${d.version}`) return this.result(false, op.id, { code: 'conflict', message: 'the decision changed' });
+      if ('other' in op.choice) {
+        if (!this.decisionOther) return this.result(false, op.id, { code: 'not_for_devices', message: 'no own words from a device' });
+        this.ownAnswers.push(op.choice.other);
+        // No option is ticked: the sentence is the answer.
+        d.answer = 0;
+        d.version += 1;
+        return this.result(true, op.id);
+      }
       const n = 'ok' in op.choice ? 1 : op.choice.option;
       if (n > d.options.length) return this.result(false, op.id, { code: 'invalid_argument', message: `there is no option ${n}` });
       d.answer = n;
