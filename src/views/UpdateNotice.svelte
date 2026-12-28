@@ -62,15 +62,18 @@
 
   let lookedAt = -GAP_MS;
   let looking = false;
+  /** A screen could not be loaded and no look has answered since: the next one does not wait for the gap. */
+  let missing = false;
 
   /** Without the hub nothing is asked: a failed look is no news. */
-  async function check(gap = GAP_MS): Promise<void> {
+  async function check(): Promise<void> {
     if (newer || looking || app.connection !== 'live' || document.visibilityState !== 'visible') return;
-    if (performance.now() - lookedAt < gap) return;
+    if (!missing && performance.now() - lookedAt < GAP_MS) return;
     looking = true;
     const other = await look();
     looking = false;
     if (other === null) return;
+    missing = false;
     lookedAt = performance.now();
     newer = other;
     if (!other) return;
@@ -103,7 +106,8 @@
   $effect(() => {
     const failed = (): void => {
       later = false;
-      void check(0);
+      missing = true;
+      void check();
     };
     window.addEventListener('vite:preloadError', failed);
     return () => window.removeEventListener('vite:preloadError', failed);

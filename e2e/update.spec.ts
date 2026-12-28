@@ -227,6 +227,22 @@ test('a screen whose file the hub no longer has: the sentence, and the notice of
   for (const p of problems) expect(p).toMatch(/Failed to load resource|dynamically imported module/);
 });
 
+test('a screen that could not be loaded without the hub: the notice comes as soon as the hub answers again', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  hub.newer = true;
+  await page.getByRole('button', { name: 'Learn' }).click();
+  await expect(page.getByTestId('learn-pathmap')).toBeVisible();
+  await fakeHub(page, { offline: true });
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
+  await page.getByTestId('learn-pathmap').click();
+  await expect(page.getByTestId('screen-load-failed')).toBeVisible();
+  await expect(page.getByTestId('update')).toBeEmpty();
+  await fakeHub(page, { offline: false });
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByTestId('update')).toContainText('A new version of the app is there.');
+});
+
 test('says first when a typed text would be lost, and reloads at the second tap', async ({ page, hub, url }) => {
   await opened(page, hub, url);
   await page.getByTestId('today-due').locator('[data-id="garden/water-the-plants"]').click();
