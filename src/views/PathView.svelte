@@ -3,8 +3,7 @@
   import { pointReason, pointResult } from '../lib/typed.svelte';
   import { hasBlock, parseExercise } from '../lib/exercise';
   import PointExercise from './PointExercise.svelte';
-  import Blocks from 'appkit-ui/Blocks.svelte';
-  import { parseMarkdown } from 'appkit-ui/markdown';
+  import LearnText from './LearnText.svelte';
   // One learning path: its points as a tree, each with its state and, for a point with points below it, the state of
   // its leaves (the engine's, MOB-05). A leaf is ticked here: learned at once; seen or dropped with a reason (the engine
   // takes them only with one); a closed one opened again. Each tick is one `node_set` on the version seen (MOB-08),
@@ -83,11 +82,11 @@
   {#if app.pathView === null}
     {#if app.connection === 'live'}<p class="muted" role="status">{t('paths.loading')}</p>{:else}<p class="muted">{t('paths.offline')}</p>{/if}
   {:else}
-    {#if app.pathView.body}<p class="body untrusted">{markHidden(app.pathView.body)}</p>{/if}
+    {#if app.pathView.body}<div class="body untrusted" data-testid="path-body"><LearnText {app} {t} text={app.pathView.body} area={path.area} /></div>{/if}
     <ul class="points" data-testid="points">
       {#each points as p (p.index)}
         {@const state = shownState(p)}
-        <li style:padding-left={`${Math.min(p.depth, 6) * 14}px`} data-point={p.key} data-state={state}>
+        <li style:padding-left={`${Math.min(p.depth, 6) * 14}px`} tabindex="-1" data-point={p.key} data-state={state}>
           <div class="line">
             <span class="mark" aria-hidden="true">{CLOSED.has(state) ? '✓' : '○'}</span>
             <span class="label untrusted">
@@ -97,7 +96,7 @@
           </div>
           {#if hasBlock(p.note)}
             <p class="note"><button class="exercise-open" aria-haspopup="dialog" onclick={() => openExercise(p)} data-testid="exercise-open">{t('ex.open')}</button></p>
-          {:else if p.note}<div class="note rendered untrusted muted" data-testid="point-note"><Blocks blocks={parseMarkdown(markHidden(p.note))} headingBase={1} /></div>{/if}
+          {:else if p.note}<div class="note rendered untrusted muted" data-testid="point-note"><LearnText {app} {t} text={p.note} area={path.area} /></div>{/if}
           {#if p.reason}<p class="note untrusted muted">{t('point.reason')}: {markHidden(p.reason)}</p>{/if}
           {#if p.promoted}<p class="note muted" translate="no">{t('point.promoted', { id: p.promoted })}</p>{/if}
           {#if canTick && p.children === 0 && !p.promoted}
@@ -167,8 +166,13 @@
     font-size: 0.9rem;
     overflow-wrap: anywhere;
   }
+  .body,
+  .rendered {
+    line-height: 1.5;
+    max-width: 60ch;
+    text-wrap: pretty;
+  }
   .body {
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .actions {

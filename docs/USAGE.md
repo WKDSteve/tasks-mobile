@@ -215,6 +215,12 @@ it: **Learned** in the list opens the sheet, and an empty field says that the pr
 the sheet is closed (Back) and opened again. The field is there only when the engine on the PC writes results; an older
 PC says to tick the point off there. A point already learned shows its result in the sheet.
 
+The introduction of a path, the note of a point and the parts of an exercise are drawn as formatted text (headings, lists,
+tables, code; JSON, YAML, TOML and Lua in colour). A task that is open or another learning path named in them, by its id or as a link to its
+file, is a link: a tap opens it; `#key` leads to the point of the same path with that key, and Back leads from the task to the path. A link to a file on the PC, such as a book, cannot be opened
+from the phone: its words stay, and **Opens only on the PC** below the text names the file and the page. A picture is
+replaced by its description.
+
 The next step on **Learn** carries no note: an exercise point that asks for a proof is learned in its path, not from the
 step. Where the engine on the PC says so (`needs_result`), such a step has no **Learned** but **Enter the result**,
 which opens its path with the sheet of the exercise; an older PC shows **Learned**, and the tick is refused there.

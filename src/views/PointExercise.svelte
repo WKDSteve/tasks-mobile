@@ -7,8 +7,7 @@
   // first, where the block names one, so that no tick goes out that the engine would refuse.
   import { tick as settled } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
-  import Blocks from 'appkit-ui/Blocks.svelte';
-  import { parseMarkdown } from 'appkit-ui/markdown';
+  import LearnText from './LearnText.svelte';
   import { modal } from '../lib/modal';
   import { parseExercise, RESULT_MAX, type ExerciseKey } from '../lib/exercise';
   import { pointResult } from '../lib/typed.svelte';
@@ -62,7 +61,7 @@
     {#each shown as key (key)}
       <div data-part={key}>
         <dt>{t(`ex.${key}` as TextKey)}</dt>
-        <dd class="untrusted"><Blocks blocks={parseMarkdown(markHidden(written[key]!))} headingBase={1} /></dd>
+        <dd class="untrusted"><LearnText {app} {t} text={written[key]!} area={app.pathView?.path.area ?? ''} /></dd>
       </div>
     {/each}
     {#if parts.ergebnis && !field}

@@ -28,6 +28,35 @@ test('a note of several lines is drawn as Markdown, not as its source', async ({
   await expect(note.getByRole('link', { name: 'the book' })).toHaveAttribute('href', 'https://doc.rust-lang.org/book/');
 });
 
+test('a note leads to a task and back, and names a file and a picture that are only on the PC', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page);
+  await openPath(page);
+  const point = page.locator('li[data-point="async"]');
+  const files = point.getByTestId('pc-files');
+  await expect(files).toContainText('Literatur/02_Programming/Rust/');
+  await expect(files).toContainText('page 68');
+  await expect(point.getByRole('link', { name: 'Klabnik' })).toHaveCount(0);
+  await expect(point).toContainText('Picture only on the PC: Zustände');
+  await expect(point.locator('pre .tok-string')).toHaveText('"2024"');
+  // The long file name wraps: nothing makes the page wider than the phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect((await new AxeBuilder({ page }).analyze()).violations, colorScheme).toEqual([]);
+  }
+
+  await point.getByRole('link', { name: 'Rustlings' }).click();
+  await expect(page.locator('li[data-point="rustlings"]')).toBeFocused();
+  await expect(page.locator('li[data-point="rustlings"]')).toBeInViewport();
+
+  await point.getByRole('link', { name: 'garden/water-the-plants' }).click();
+  await expect(page.getByTestId('task-title')).toBeVisible();
+  await page.getByRole('button', { name: /^←/ }).click();
+  await expect(page.getByTestId('path-title')).toContainText('Rust lernen');
+  await expect(point).toBeVisible();
+});
+
 test('an exercise point opens its task as a sheet and is learned with its result', async ({ page }) => {
   await open(page);
   await openPath(page);

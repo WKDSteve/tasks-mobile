@@ -562,7 +562,7 @@ export class App {
   }
 
   /** The screen a task was opened from ("Today" or the list): "back" and a finish go there. */
-  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports' | 'decisions' | 'brief'>('list');
+  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports' | 'decisions' | 'brief' | 'path'>('list');
 
   /** The meetings of the shown areas from today on (`MEETING_DAYS`), as last read; null: not read (offline, or a hub without them). */
   meetings = $state<MeetingBrief[] | null>(null);
@@ -1351,7 +1351,7 @@ export class App {
   }
 
   async openTask(brief: TaskBrief): Promise<void> {
-    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports' || this.screen === 'decisions' || this.screen === 'brief') this.returnTo = this.screen;
+    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports' || this.screen === 'decisions' || this.screen === 'brief' || this.screen === 'path') this.returnTo = this.screen;
     this.opened = brief;
     this.detail = null;
     this.preview = null;
