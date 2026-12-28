@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { allowMicrophone, expect, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
 
 // The meetings on the phone: Today names the coming ones of the shown areas (a meeting of a private area never reaches
 // the page), one opens with Join where the hub let the address out, and a line of the minutes is written through the
@@ -104,6 +104,7 @@ test('a day of meetings as a grid by the time of day', async ({ page }) => {
   await open(page, '/', 'start');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   const day = page.getByTestId('meeting-day');
+  await page.getByTestId('meetday-view').click();
   const shopping = day.locator('li:has(> [data-meeting="kitchen/einkauf-planen"])');
   const dishes = day.locator('li:has(> [data-meeting="kitchen/abwasch-absprechen"])');
   await expect(shopping).toContainText('18:00–19:00');
@@ -135,6 +136,30 @@ test('a day of meetings as a grid by the time of day', async ({ page }) => {
   await expect(page.getByTestId('meeting-title')).toContainText('Abwasch absprechen');
   await page.getByTestId('meeting-back').click();
   await expect(day).toHaveAttribute('data-day', first!);
+});
+
+// The day as a list, the way it opens: by beginning with time, title and place, the meeting going on marked (and said in
+// words), a tap reads it; offline the last read stands there with its age.
+test('the meetings of a day as a list, the one going on marked, kept offline with its age', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  const list = page.getByTestId('meetday-list');
+  await expect(list.locator('li').first()).toContainText('18:00–19:00');
+  await expect(page.getByTestId('meetday-grid')).toHaveCount(0);
+  await expect(list.locator('[aria-current="time"]')).toHaveCount(0);
+  const [hours, minutes] = [18, 15];
+  await page.clock.setFixedTime(await page.evaluate(([h, m]) => new Date().setHours(h!, m!, 0, 0), [hours, minutes]));
+  await page.getByTestId('meetday-next').click();
+  await page.getByTestId('meetday-prev').click();
+  await page.getByTestId('meetday-view').click();
+  await page.getByTestId('meetday-view').click();
+  await expect(list.locator('[aria-current="time"]').first()).toContainText('now');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await fakeHub(page, { offline: true });
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByTestId('meetday-as-of')).toContainText('without a connection');
+  await expect(list.locator('li').first()).toContainText('18:00–19:00');
 });
 
 // A meeting written in the time of Tokyo, on a phone in UTC: the list, the grid of its day and the meeting show 09:00,

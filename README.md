@@ -49,7 +49,8 @@ What is there:
   follow-ups, Join where the PC lets the address out (a public area, or an internal one it allows), and takes a line of
   the minutes: a note, a task, a decision or a question, or a photo from the camera or a voice note. Where the PC lets
   the participants out (a public area, or an internal one it allows), they are ticked present by name. A notice before
-  a meeting begins or after it ended opens it. A day of the list opens as a grid by the time of day: the all-day
+  a meeting begins or after it ended opens it. A day of the list opens as the meetings of that day, the one going on
+  marked, offline as last read with its age; one button shows the same day as a grid by the time of day: the all-day
   meetings above, overlapping ones side by side, day before and after. A meeting written in the time of another zone
   shows in the phone's time with its own beside it ("14:00 (08:00 New York)"); a zone the phone does not know is named
   as written, its time not moved. Read only while the PC can be reached; what is

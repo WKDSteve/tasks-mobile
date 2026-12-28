@@ -24,6 +24,8 @@ export interface DayBlock {
   /** Its column and the columns of the meetings it overlaps with (directly or through another one). */
   col: number;
   cols: number;
+  /** When it is over, minutes since midnight: its end, or `MIN_SPAN` after a beginning without one. */
+  till: number;
   /** Beginning and end as written on the block (`HH:MM`); the end is null without one. */
   from: string;
   to: string | null;
@@ -79,6 +81,7 @@ export function dayGrid(meetings: readonly MeetingBrief[], day: string): DayGrid
       meeting: m,
       top,
       bottom,
+      till: ends > begins ? ends : begins + MIN_SPAN,
       from: start.slice(11, 16),
       to: end === start ? null : end.slice(11, 16),
     });
@@ -112,4 +115,9 @@ export function dayGrid(meetings: readonly MeetingBrief[], day: string): DayGrid
   const last = Math.max(LAST_HOUR, ...blocks.map((b) => Math.ceil(b.bottom / 60)));
   allDay.sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
   return { allDay, blocks, first, last };
+}
+
+/** Whether a meeting of the day shown is going on at `minutes` since its midnight; a cancelled one never is. */
+export function isRunning(block: DayBlock, minutes: number): boolean {
+  return block.meeting.status !== 'cancelled' && block.top <= minutes && minutes < block.till;
 }

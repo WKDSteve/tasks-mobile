@@ -716,6 +716,11 @@ export class App {
   }
 
   /** The time of the phone, `HH:MM`, for a line of the minutes. */
+  /** The time on the phone's clock, through `AppDeps` as every time of the page. */
+  clock(): Date {
+    return this.deps.now();
+  }
+
   private clockNow(): string {
     const now = this.deps.now();
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;

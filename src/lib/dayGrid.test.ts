@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayGrid, MIN_SPAN } from './dayGrid';
+import { addDays, dayGrid, MIN_SPAN, isRunning } from './dayGrid';
 import type { MeetingBrief } from './types';
 
 function meeting(id: string, over: Partial<MeetingBrief>): MeetingBrief {
@@ -115,5 +115,15 @@ describe('the day of meetings as a grid by the time of day', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(addDays('2026-03-29', 1)).toBe('2026-03-30');
+  });
+});
+
+describe('a meeting going on', () => {
+  it('goes on from its beginning until its end, half an hour without one, and never when cancelled', () => {
+    const of = (extra: object) => dayGrid([{ id: 'a/m', area: 'a', title: 't', status: 'planned', date: '2026-12-01', time: '09:00', end: null, allDay: false, startsAt: '2026-12-01T09:00', endsAt: null, ...extra } as never], '2026-12-01').blocks[0]!;
+    const short = of({ endsAt: '2026-12-01T09:10' });
+    expect([539, 540, 549, 550].map((m) => isRunning(short, m))).toEqual([false, true, true, false]);
+    expect([569, 570].map((m) => isRunning(of({}), m))).toEqual([true, false]);
+    expect(isRunning(of({ status: 'cancelled' }), 545)).toBe(false);
   });
 });
