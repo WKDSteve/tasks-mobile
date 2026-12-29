@@ -145,6 +145,8 @@ test('whether "Learned" needs a result is the engine\'s word: without path_needs
 test('offline, the result of an exercise waits in the queue with its tick and is sent later (MOB-08)', async ({ page }) => {
   await open(page);
   await openPath(page);
+  // read before the PC goes away
+  await expect(page.locator('li[data-point="borrow"]')).toBeVisible();
   await fakeHub(page, { offline: true });
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');

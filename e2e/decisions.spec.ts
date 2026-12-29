@@ -89,7 +89,8 @@ test('answers with a sentence of one\'s own where the hub takes one', async ({ p
   await send.click();
   await expect(card).toContainText('Washer for the tap');
   await expect(page.getByTestId('decisions-left')).toHaveText('Still open: 1');
-  expect(await page.evaluate(() => (window as unknown as { __fakeHub: { ownAnswers: string[] } }).__fakeHub.ownAnswers)).toEqual(['Do it on Friday.']);
+  // the next card is shown before the hub has written
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fakeHub: { ownAnswers: string[] } }).__fakeHub.ownAnswers)).toEqual(['Do it on Friday.']);
 });
 
 test('offers no field of its own where the hub takes none', async ({ page }) => {
