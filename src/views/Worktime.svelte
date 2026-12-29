@@ -6,7 +6,7 @@
   import type { App } from '../lib/app.svelte';
   import type { Lang, Translate } from '../lib/i18n';
   import { HubRefused } from '../lib/source';
-  import { beginOp, clockOf, endAt, endOp, firstArea, keptEntries, lengthText, readKept, workDay, workEntries, type WorkEntry } from '../lib/worktime';
+  import { beginOp, clockOf, coveredText, endAt, endOp, firstArea, keptEntries, lengthText, readKept, workDay, workEntries, type WorkEntry } from '../lib/worktime';
   import { worktimeTranslator } from '../lib/worktimeTexts';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
@@ -181,6 +181,8 @@
         </li>
       {/each}
     </ul>
+    <p class="sum" data-testid="worktime-sum">{wt('sum', { hours: coveredText(work.rows, clock) })}</p>
+    {#if (app.view?.hiddenAreas ?? 0) > 0}<p class="muted">{wt('part')}</p>{/if}
   </section>
 {/if}
 
@@ -241,6 +243,12 @@
     border-bottom: 1px solid var(--line);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+  }
+  .sum {
+    margin: 8px 0 4px;
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .length {
     margin-left: auto;

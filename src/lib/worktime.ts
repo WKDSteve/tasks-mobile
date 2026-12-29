@@ -1,6 +1,6 @@
 // The work time of today for "Work from now" and "End now": what the hub's `worktime` says of the day (the times of the
-// work entries of the released areas, nothing else), and what this phone wrote that has not arrived yet. The page sums
-// nothing (MOB-05); the length shown is that of one entry, from its beginning to its end or to now.
+// work entries of the released areas, nothing else), and what this phone wrote that has not arrived yet. The page adds
+// up only what it shows, the times of the listed entries; what counts as paid work is for the PC to say (MOB-05).
 
 import { isAreaName } from './parse';
 import type { Pending } from './queue';
@@ -56,8 +56,23 @@ export function clockOf(now: Date): string {
 
 /** Hours and minutes between two times of one day, `1:05`; `0:00` when the end is not after the beginning. */
 export function lengthText(start: string, end: string): string {
-  const n = Math.max(0, minuteOf(end, true) - minuteOf(start));
-  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+  return hours(Math.max(0, minuteOf(end, true) - minuteOf(start)));
+}
+
+const hours = (n: number): string => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+
+/** The time the listed entries cover together, one that runs up to `now`; a time two of them share counts once. */
+export function coveredText(rows: readonly Pick<WorkRow, 'start' | 'end'>[], now: string): string {
+  let sum = 0;
+  let reached = 0;
+  for (const row of rows.toSorted((a, b) => a.start.localeCompare(b.start))) {
+    const from = Math.max(reached, minuteOf(row.start));
+    const to = row.end === null ? minuteOf(now) : minuteOf(row.end, true);
+    if (to <= from) continue;
+    sum += to - from;
+    reached = to;
+  }
+  return hours(sum);
 }
 
 /**

@@ -24,6 +24,8 @@ const de = {
   'no_end': 'Dieses Handy darf Arbeit nicht beenden.',
   'today': 'Heute',
   'open_end': 'jetzt',
+  'sum': 'Zusammen {hours}',
+  'part': 'Nur die freigegebenen Bereiche; was am PC bleibt, fehlt hier.',
   'waits': 'wartet auf den PC',
 } as const;
 
@@ -49,6 +51,8 @@ const en: Record<WorktimeTextKey, string> = {
   'no_end': 'This phone may not end work.',
   'today': 'Today',
   'open_end': 'now',
+  'sum': 'Together {hours}',
+  'part': 'Over the open areas only; what stays on the PC is missing here.',
   'waits': 'waits for the PC',
 };
 

@@ -46,6 +46,8 @@ test('begins work in the chosen area, shows the time that runs, and ends it', as
   await end(page).click();
   await expect(page.getByTestId('worktime-rows').getByRole('listitem')).toHaveText(/08:12 – 09:45.*garden.*1:33/s);
   await expect.poll(() => entries(page)).toEqual([{ area: 'garden', date: DAY, start: '08:12', end: '09:45', open: undefined }]);
+  await expect(page.getByTestId('worktime-sum')).toHaveText('Together 1:33');
+  await expect(page.getByText('Over the open areas only')).toBeVisible();
   // The area is the one used before now.
   await expect(begin(page)).toBeEnabled();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

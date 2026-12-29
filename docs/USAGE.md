@@ -313,7 +313,8 @@ reached and gives the phone the decisions; answering needs the level *change*.
 ## 13. Work time
 
 **Today** › **Work time** has two buttons. **Work from now** begins an entry of the chosen area at the time of the press;
-the time that runs then stands there large, and **End now** ends it. Below are the times of today. The entry is in the
+the time that runs then stands there large, and **End now** ends it. Below are the times of today and what they come to together (a time two
+entries share counts once; areas that stay on the PC are not in it). The entry is in the
 work time of the PC like one made there.
 
 Without the PC a press counts all the same: it waits with its time under **Waiting** and arrives with that time, not with

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { restore, WriteQueue, type Pending, type QueueOp } from './queue';
 import { DEFAULT_RIGHTS, allows, rightsOf } from './rights';
-import { beginOp, clockOf, endAt, endOp, firstArea, keptEntries, lengthText, readKept, workDay, workEntries } from './worktime';
+import { beginOp, clockOf, coveredText, endAt, endOp, firstArea, keptEntries, lengthText, readKept, workDay, workEntries } from './worktime';
 import { WORKTIME_TEXTS } from './worktimeTexts';
 
 const DAY = '2026-12-28';
@@ -71,6 +71,14 @@ describe('the times', () => {
     expect(lengthText('23:00', '24:00')).toBe('1:00');
     expect(lengthText('23:00', '00:00')).toBe('1:00');
     expect(lengthText('09:00', '08:00')).toBe('0:00');
+  });
+
+  it('add up over the day, a shared time once, a running one up to now', () => {
+    expect(coveredText([], '12:00')).toBe('0:00');
+    expect(coveredText([{ start: '08:00', end: '09:30' }, { start: '10:00', end: null }], '12:00')).toBe('3:30');
+    // one within another, and one that begins before another ends
+    expect(coveredText([{ start: '10:00', end: '11:00' }, { start: '08:00', end: '12:00' }, { start: '11:30', end: '12:30' }], '13:00')).toBe('4:30');
+    expect(coveredText([{ start: '23:00', end: '24:00' }], '23:10')).toBe('1:00');
   });
 
   it('go to the area used before, the only one or the one named for it, never to a guess', () => {
