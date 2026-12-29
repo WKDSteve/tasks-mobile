@@ -1,11 +1,11 @@
 <script lang="ts">
   import { DEFAULT_DEVICE_NAME, type App } from '../lib/app.svelte';
-  import type { Translate } from '../lib/i18n';
+  import type { Lang, Translate } from '../lib/i18n';
   import { tick } from 'svelte';
   import { focusFirstInvalid } from '../lib/formErrors';
   import ExportPick from './ExportPick.svelte';
 
-  let { app, t }: { app: App; t: Translate } = $props();
+  let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
   let code = $state('');
   let name = $state('');
   let sending = $state(false);
@@ -47,4 +47,8 @@
     <p><button class="primary" type="submit" disabled={sending}>{t('pair.go')}</button></p>
   </form>
   <ExportPick {app} {t} />
+  {#if app.localWay && !app.local}
+    <!-- The way "folder or repository on the phone": loaded only where the page offers it, not part of the start. -->
+    {#await import('./LocalWayCard.svelte') then view}<view.default {app} {lang} />{/await}
+  {/if}
 </section>

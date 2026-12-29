@@ -3,15 +3,18 @@
   // Whether the phone speaks to the hub right now, and how old what it shows is (MUI-05); and that it shows a part of
   // the vault when areas stay on the PC (MUI-06). A hub with too many logins at once (429) is said as such, not as offline.
   import type { App } from '../lib/app.svelte';
-  import type { Translate } from '../lib/i18n';
+  import type { Lang, Translate } from '../lib/i18n';
 
-  let { app, t }: { app: App; t: Translate } = $props();
+  let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
 
   const at = $derived(app.viewAt ? dateTimeText(new Date(app.viewAt).getTime()) : null);
 </script>
 
 <div class="bar" data-testid="connection" data-state={app.connection === 'offline' && app.loginBusy ? 'busy' : app.connection}>
-  {#if app.fromFile && at}
+  {#if app.local}
+    <!-- The vault is on the phone: the line names that way (MOB-06), not a connection to a PC. -->
+    {#await import('./LocalWayStatus.svelte') then view}<view.default way={app.local} {lang} />{/await}
+  {:else if app.fromFile && at}
     <span class="muted" data-testid="from-file">▤ {t('conn.file', { at })}</span>
   {:else if app.connection === 'live'}
     <span class="ok">● {t('conn.live')}</span>

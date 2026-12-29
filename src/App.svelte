@@ -70,7 +70,7 @@
     {/if}
   </div>
 
-  <StatusBar {app} {t} />
+  <StatusBar {app} {t} {lang} />
 
   {#if storageMissing}
     <p class="notice bad" role="alert">{t('error.storage')}</p>
@@ -84,6 +84,9 @@
 </header>
 
 <main>
+  {#if app.sendAsk !== null}
+    {#await import('./views/SendNow.svelte') then view}<view.default {app} {lang} changes={app.sendAsk} />{/await}
+  {/if}
   {#if __SHELL__ && hubs && elsewhere.length > 0}
     {#await import('./views/ElsewhereWaiting.svelte') then view}<view.default {app} {hubs} waiting={elsewhere} {lang} />{/await}
   {/if}
@@ -93,7 +96,7 @@
         >{t('screen.load_failed')}</p
       >{/await}
   {:else if app.screen === 'pair'}
-    <Pair {app} {t} />
+    <Pair {app} {t} {lang} />
   {:else if app.screen === 'capture'}
     <Capture {app} {t} />
   {:else if app.screen === 'queue'}

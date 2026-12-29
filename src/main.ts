@@ -99,12 +99,17 @@ async function main(): Promise<void> {
   }
 
   let makeSource: (token: string | null) => DataSource;
+  let localWay: AppDeps['localWay'];
   if (__FAKE__) {
     // Only in the build `--mode fake`; the production build has no synthetic vault in it (e2e/bundle.spec.ts).
     const { FakeSource } = await import('./lib/fakeSource');
     const fake = new FakeSource();
     (window as unknown as { __fakeHub: unknown }).__fakeHub = fake;
     makeSource = () => fake;
+    // The way "folder or repository on the phone" has no reader of a real folder yet: only the fake build offers it.
+    const { FakeLocalWay } = await import('./lib/fakeLocalWay');
+    localWay = new FakeLocalWay(fake, () => new Date());
+    (window as unknown as { __fakeLocal: unknown }).__fakeLocal = localWay;
   } else if (__SHELL__) {
     makeSource = () => shell!.source;
   } else {
@@ -121,6 +126,7 @@ async function main(): Promise<void> {
         : deviceAccess(db),
     ...(__SHELL__ ? { linkOf: shell!.linkOf, scan: shell!.scan, paste: shell!.paste } : {}),
     fake: __FAKE__,
+    ...(localWay ? { localWay } : {}),
     listStore: db ? listStore(db, suffix) : memoryStore(),
     orderStore: db ? orderStore(db, suffix) : memoryStore(),
     viewStore: db ? viewStore(db, suffix) : memoryStore(),

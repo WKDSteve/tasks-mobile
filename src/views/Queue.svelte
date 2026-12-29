@@ -109,6 +109,10 @@
   <p><button class="primary" onclick={() => (app.screen = 'pair')} data-testid="file-pair">{t('file.pair')}</button></p>
 {/if}
 <ExportPick {app} {t} />
+{#if app.localWay && !app.local}
+  <!-- The way "folder or repository on the phone": loaded only where the page offers it, not part of the start. -->
+  {#await import('./LocalWayCard.svelte') then view}<view.default {app} {lang} />{/await}
+{/if}
 
 {#if !__SHELL__}
 <section class="push" data-testid="push">

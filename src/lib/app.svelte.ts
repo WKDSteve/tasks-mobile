@@ -12,6 +12,7 @@ import { allows, DEFAULT_RIGHTS, rightsOf, type Right } from './rights';
 import { AnswerLost, Blocked, HubBusy, HubRefused, NotStarted, Unpaired, Unreachable, type Blockade, type DataSource } from './source';
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
 import type { Shortcut } from './shortcut';
+import type { LocalState, LocalWay } from './localWay';
 import { isFresh, type KeptLists, type KeptOrders, type KeptView, keptMeeting } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
@@ -43,6 +44,8 @@ export interface AppDeps {
   device: DeviceAccess;
   /** `true` in the fake build: no pairing, the synthetic vault. */
   fake: boolean;
+  /** The way "folder or repository on the phone" (`localWay.ts`); without it the page offers nothing of that way. */
+  localWay?: LocalWay;
   viewStore: CacheStore<KeptView>;
   queueStore: QueueStore;
   /** The ids and titles of the lists, so that an entry can be written without the PC after a restart. */
@@ -193,6 +196,11 @@ export class App {
   /** Whether this device can confirm a start (paired with a confirmation key). */
   confirmable = $state(false);
 
+  /** The way "folder or repository on the phone" as set up on this phone (`null`: not set up, or not offered). */
+  local = $state<LocalState | null>(null);
+  /** A task was just made in that way and its changes can go out: how many, for the question "send now?". */
+  sendAsk = $state<number | null>(null);
+
   readonly queue: WriteQueue;
   private token: string | null = null;
   private source: DataSource | null = null;
@@ -268,6 +276,14 @@ export class App {
     return this.deps.fake ? 'fake' : 'hub';
   }
 
+  /**
+   * The way "folder or repository on the phone", where this page has one. What it does (`localWay.ts`) is loaded only
+   * then: the start of the page carries none of it.
+   */
+  get localWay(): LocalWay | undefined {
+    return this.deps.localWay;
+  }
+
   /** The areas new tasks may go to. */
   get areas(): string[] {
     return this.view?.areas.map((a) => a.name) ?? [];
@@ -279,6 +295,7 @@ export class App {
    */
   async start(pairingCode: string | null): Promise<void> {
     await this.restoreForm();
+    if (this.deps.localWay) await (await import('./localWay')).readLocal(this);
     let kept = await this.deps.viewStore.load();
     if (kept && !isFresh(kept, this.deps.now())) {
       // Too old to stand for the vault: gone, not shown (MOB-08, MSEC-12).
@@ -1644,8 +1661,10 @@ export class App {
       // Made, but a file of it still waits (no answer yet, or refused): it is under "Waiting".
       const filesLeft = !left && this.uploadsOf(keys).length > 0;
       if (filesLeft) this.notice = { key: 'capture.files_wait', params, tone: 'error' };
-      else if (!left) this.notice = { key: 'capture.created', params, tone: 'info' };
-      else if (left.state === 'waiting' || left.state === 'sending') {
+      else if (!left) {
+        this.notice = { key: 'capture.created', params, tone: 'info' };
+        if (this.local) await (await import('./localWay')).askToSend(this);
+      } else if (left.state === 'waiting' || left.state === 'sending') {
         this.notice = { key: 'capture.queued', params, tone: 'info', op: item.clientOpId, files: keys };
       }
       else this.notice = { key: 'capture.not_taken', params, tone: 'error' };
@@ -1846,6 +1865,9 @@ export class App {
     this.meetings = null;
     this.dayMeetings = null;
     this.fromFile = false;
+    // The token and the working copy of the way "folder or repository on the phone" go with the rest.
+    this.sendAsk = null;
+    if (this.deps.localWay && !(await (await import('./localWay')).forgetLocal(this))) left = true;
     this.rights = DEFAULT_RIGHTS;
     this.level = null;
     this.sheets = null;
