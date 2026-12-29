@@ -206,8 +206,11 @@ export const MAX_KEPT_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Is the kept list young enough to show? A time that cannot be read, or one in the future, is not. */
 export function isFresh(kept: { at: string }, now: Date): boolean {
-  const at = Date.parse(kept.at);
-  if (Number.isNaN(at)) return false;
+  return freshAt(Date.parse(kept.at), now);
+}
+
+/** The same for a time in milliseconds. */
+export function freshAt(at: number, now: Date): boolean {
   const age = now.getTime() - at;
   return age >= -5 * 60 * 1000 && age <= MAX_KEPT_MS;
 }

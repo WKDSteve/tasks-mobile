@@ -2,6 +2,8 @@
 // hours (`ALL/ROADMAP/kurzberichte/`). The form of those files is read as the page of the PC reads it
 // (tasks-desktop, ui/src/lib/brief.ts); the two keep the same cases. Times are milliseconds since 1970.
 
+import { freshAt } from './storage';
+
 export const PRESETS = ['1h', 'today', '4h', '8h', '12h', '24h', 'week'] as const;
 export type Preset = (typeof PRESETS)[number];
 
@@ -136,7 +138,7 @@ export function decisionsIn(doc: unknown, from: number, to: number): BriefDecisi
 
 const KEPT = 'tasks-mobile.brief';
 
-/** The last answer read, for a phone without its PC; goes with the pairing (`forgetBrief`). */
+/** The last answer read, for a phone without its PC; goes with the pairing, and when the PC gives none any more. */
 export interface Kept {
   at: number;
   from: number;
@@ -153,13 +155,16 @@ export function keepBrief(kept: Kept): void {
   }
 }
 
-export function keptBrief(): Kept | null {
+/** The kept answer; one too old to show (MOB-08), or in another form, is deleted. */
+export function keptBrief(now: Date): Kept | null {
   try {
     const kept = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as Kept | null;
-    return kept && typeof kept.at === 'number' && typeof kept.from === 'number' && typeof kept.to === 'number' ? kept : null;
+    if (kept && [kept.at, kept.from, kept.to].every(Number.isFinite) && freshAt(kept.at, now)) return kept;
   } catch {
-    return null;
+    // Not readable: gone with the rest below.
   }
+  forgetBrief();
+  return null;
 }
 
 export function forgetBrief(): void {

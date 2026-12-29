@@ -38,9 +38,10 @@ answers paired devices only ([docs/USAGE.md](docs/USAGE.md)).
 - What is kept on the phone: the last list (shown areas only), the ids and titles of the released checklists (14 days),
   the working orders last read, of shown areas only (task ids, the engine's words for their place and why one waits; 14 days),
   the queue of writes with the files that wait, and the draft of the capture form (its text and files, until it is
-  created or discarded), in IndexedDB of the page's origin; view choices in `localStorage`. What comes from IndexedDB
+  created or discarded), in IndexedDB of the page's origin; view choices in `localStorage`, and there the last short
+  report read with the decisions of its time (14 days; gone as soon as the PC does not give the report any more). What comes from IndexedDB
   is read back as untrusted and checked field by field (MSEC-13). "Disconnect and delete the data" removes the device
-  key, the list, the checklist titles, the working orders, the queue with its files and the draft.
+  key, the list, the checklist titles, the working orders, the short report, the queue with its files and the draft.
 - The service worker keeps the page itself (HTML, script, style, icons), never a route of the hub (PWA-02).
 - Notifications (Web Push from the hub): the message carries the kind (`remind`, `decision`, `meeting`, `meeting_end`,
   `milestone`) and at most the id of a task, meeting or milestone of a released area, never a title or text (PWA-06);

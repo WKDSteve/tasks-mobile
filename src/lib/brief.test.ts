@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { decisionsIn, readBrief, span, spanOk, stretchesIn } from './brief';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { decisionsIn, keepBrief, keptBrief, readBrief, span, spanOk, stretchesIn } from './brief';
 
 const HOUR = 3_600_000;
 const at = (text: string): number => Date.parse(text);
@@ -30,5 +30,32 @@ describe('the short report of the phone', () => {
     expect(span('4h', now)).toEqual({ from: now - 4 * HOUR, to: now });
     expect(span('today', now).to).toBe(now);
     expect([spanOk(1, 2), spanOk(2, 1), spanOk(0, 33 * 24 * HOUR)]).toEqual([true, false, false]);
+  });
+});
+
+describe('the report kept on the phone', () => {
+  let held: Map<string, string>;
+  beforeEach(() => {
+    held = new Map();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => held.get(k) ?? null,
+      setItem: (k: string, v: string) => void held.set(k, v),
+      removeItem: (k: string) => void held.delete(k),
+    });
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('is shown for 14 days, then it is deleted, as is one in another form', () => {
+    const read = at('2026-03-04T10:00:00Z');
+    const kept = { at: read, from: 1, to: 2, doc: {}, decisions: null };
+    keepBrief(kept);
+    expect(keptBrief(new Date(read + 13 * 24 * HOUR))).toEqual(kept);
+    expect(keptBrief(new Date(read + 15 * 24 * HOUR))).toBeNull();
+    expect(held.size).toBe(0);
+    for (const text of ['{', '{"at":"now"}']) {
+      held.set('tasks-mobile.brief', text);
+      expect(keptBrief(new Date(read))).toBeNull();
+      expect(held.size).toBe(0);
+    }
   });
 });

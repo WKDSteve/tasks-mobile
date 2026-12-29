@@ -5,7 +5,7 @@
   import { parseMarkdown } from 'appkit-ui/markdown';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
-  import { decisionsIn, keepBrief, keptBrief, PRESETS, readBrief, span, spanOk, stretchesIn, type Kept, type Preset } from '../lib/brief';
+  import { decisionsIn, keptBrief, PRESETS, readBrief, span, spanOk, stretchesIn, type Kept, type Preset } from '../lib/brief';
   import { briefTranslator } from '../lib/briefTexts';
   import type { Lang } from '../lib/i18n';
   import { HubRefused } from '../lib/source';
@@ -28,19 +28,17 @@
     loading = true;
     problem = null;
     try {
-      const [doc, decisions] = await Promise.all([app.brief(range.from / 1000, range.to / 1000), app.decisions().catch(() => null)]);
+      const answer = await app.brief(range);
       if (mine !== asked) return;
-      if (!readBrief(doc)) throw new Error('not a report');
-      read = { at: Date.now(), ...range, doc, decisions };
+      read = answer;
       stale = false;
-      keepBrief(read);
     } catch (error) {
       if (mine !== asked) return;
       if (error instanceof HubRefused) {
         read = null;
         problem = error.code === 'brief_off' ? 'off' : 'failed';
       } else {
-        read = keptBrief();
+        read = keptBrief(new Date());
         stale = read !== null;
         if (!read) problem = 'offline';
       }

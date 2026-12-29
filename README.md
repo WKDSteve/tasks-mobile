@@ -76,6 +76,10 @@ What is there:
   area and kind. The reader shows the text with its tables; an open task it names opens in the page, another report in
   the reader, everything else is text. Shown only when the engine has the reports; read only while the PC can be
   reached, and their files stay on the PC.
+- **Report** (experimental; a tab of its own, only when the PC gives it to this phone): what happened in a span (one hour
+  to a week, or a range of your own up to 32 days): the commits, features, fixes and tasks as figures, the decisions of
+  that time, each with the way to its task, and the texts of the short reports by hour. Read only. Without the PC it
+  shows the last report read, with its time.
 - **Learn**: first the tile **My learning** with a period (Today, Week, Month, Quarter, Year; kept on this phone) and
   its figures from the series of the learning figures (points learned, XP, learning time, learning days, the streak),
   each against as many days of the period before in words with ▲/▼, and the next step of each running path, ticked on

@@ -2944,3 +2944,65 @@ describe('the kept working orders', () => {
     expect(areas(orderStore.value)).toEqual(['garden']);
   });
 });
+
+describe('the short report on the phone', () => {
+  const RANGE = { from: 1_000, to: 2_000 };
+  const KEY = 'tasks-mobile.brief';
+
+  async function opened() {
+    const held = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => held.get(k) ?? null,
+      setItem: (k: string, v: string) => void held.set(k, v),
+      removeItem: (k: string) => void held.delete(k),
+    });
+    const fake = new FakeSource();
+    fake.briefOn = true;
+    const app = new App(deps(fake));
+    await app.start(null);
+    return { held, fake, app };
+  }
+
+  it('is kept as read, and goes when the PC gives it no more', async () => {
+    const { held, fake, app } = await opened();
+    expect(app.briefOffered).toBe(true);
+    await app.brief(RANGE);
+    expect(JSON.parse(held.get(KEY)!)).toMatchObject({ ...RANGE, at: Date.parse('2026-01-01T00:00:00Z') });
+    // Told with the level at the next load.
+    fake.briefOn = false;
+    await app.refresh();
+    expect([app.briefOffered, held.has(KEY)]).toEqual([false, false]);
+
+    // Told as the answer to the question itself.
+    fake.briefOn = true;
+    await app.brief(RANGE);
+    fake.brief = () => Promise.reject(new HubRefused(404, 'brief_off', 'not for this phone'));
+    await expect(app.brief(RANGE)).rejects.toBeInstanceOf(HubRefused);
+    expect(held.has(KEY)).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves nothing when the answer comes after the phone was disconnected', async () => {
+    const { held, fake, app } = await opened();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fake.brief = async () => {
+      await gate;
+      return fake.briefDoc;
+    };
+    const reading = app.brief(RANGE);
+    await app.forget();
+    release();
+    await expect(reading).rejects.toBeInstanceOf(Error);
+    expect(held.has(KEY)).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('is deleted at the start when it is too old, also when nobody opens it', async () => {
+    const { held, app } = await opened();
+    held.set(KEY, JSON.stringify({ at: Date.parse('2025-12-01T00:00:00Z'), ...RANGE, doc: {}, decisions: null }));
+    await app.start(null);
+    expect(held.has(KEY)).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});

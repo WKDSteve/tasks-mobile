@@ -1,7 +1,7 @@
 // The state of the page and what the user can do. Everything outside the page (the hub, the phone's storage, the
 // clock, the ids) comes in through `AppDeps`, so the tests run it without a browser (MTST-03).
 
-import { forgetBrief } from './brief';
+import { forgetBrief, keepBrief, keptBrief, readBrief, type Kept as KeptBrief } from './brief';
 import type { ReorderOp } from './reorder';
 import { assetName, checkAttachment, MAX_WAITING_BYTES, ownName, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
 import { checkDraft, emptyForm, formHolds, restoreDraft, type CaptureForm, type Draft, type DraftProblem, type KeptDraft } from './capture';
@@ -310,6 +310,8 @@ export class App {
   async start(pairingCode: string | null): Promise<void> {
     await this.restoreForm();
     if (this.deps.localWay) await (await import('./localWay')).readLocal(this);
+    // One too old goes, also when nobody opens it.
+    keptBrief(this.deps.now());
     let kept = await this.deps.viewStore.load();
     if (kept && !isFresh(kept, this.deps.now())) {
       // Too old to stand for the vault: gone, not shown (MOB-08, MSEC-12).
@@ -584,6 +586,7 @@ export class App {
       this.level = level;
       this.rights = rightsOf(level);
       this.briefOffered = source.offersBrief?.() ?? false;
+      if (!this.briefOffered) forgetBrief();
     } catch (error) {
       if (!(error instanceof HubRefused) && !(error instanceof ShapeError)) throw error;
     }
@@ -592,9 +595,24 @@ export class App {
   /** Whether the PC gives this phone the short report: then there is a way to it. */
   briefOffered = $state(false);
 
-  /** The short report of a span, for its view, which checks it. */
-  brief(since: number, until: number): Promise<unknown> {
-    return this.unchecked((source) => source.brief?.(since, until) ?? Promise.reject(new Unreachable()));
+  /** The short report of a span (milliseconds) and the decisions, kept for the time without the PC. */
+  async brief(range: { from: number; to: number }): Promise<KeptBrief> {
+    const epoch = this.deviceEpoch;
+    try {
+      const [doc, decisions] = await Promise.all([
+        this.unchecked((source) => source.brief?.(range.from / 1000, range.to / 1000) ?? Promise.reject(new Unreachable())),
+        this.decisions().catch(() => null),
+      ]);
+      // Disconnected meanwhile: nothing of it stays on the phone.
+      if (epoch !== this.deviceEpoch) throw new Unreachable();
+      if (!readBrief(doc)) throw new Error('not a report');
+      const kept = { at: this.deps.now().getTime(), ...range, doc, decisions };
+      keepBrief(kept);
+      return kept;
+    } catch (error) {
+      if (error instanceof HubRefused && error.code === 'brief_off') forgetBrief();
+      throw error;
+    }
   }
 
   /** May this device do that now? */
