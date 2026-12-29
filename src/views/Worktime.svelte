@@ -53,17 +53,28 @@
     const shown = new Set(areaKey === '' ? [] : areaKey.split('/'));
     let current = true;
     untrack(() => {
-      if (count < before && online) settling = true;
+      if (count < before) settling = true;
       before = count;
       entries = entries && shownDay === date ? entries.filter((e) => shown.has(e.area)) : readKept(app.keptWork('day'), shown, date);
       shownDay = date;
     });
     if (online) void read(date, shown, () => current);
-    else settling = false;
+    else untrack(unsettled);
     return () => {
       current = false;
     };
   });
+
+  /**
+   * A press arrived and the day could not be read after it: what was read before is not the day any more. It is said to be
+   * unread, instead of "no work is running" beside work that runs.
+   */
+  function unsettled(): void {
+    if (!settling) return;
+    settling = false;
+    entries = null;
+    app.keepWork('day', '{}');
+  }
 
   async function read(date: string, shown: ReadonlySet<string>, current: () => boolean): Promise<void> {
     let found: WorkEntry[] | null = null;
@@ -76,9 +87,9 @@
       else if (app.connection === 'live') why = 'failed';
     }
     if (!current()) return;
-    settling = false;
     problem = why;
-    if (!found) return;
+    if (!found) return unsettled();
+    settling = false;
     entries = found;
     app.keepWork('day', keptEntries(found, date));
   }
@@ -142,7 +153,7 @@
       </div>
       <p class="muted" id="worktime-why">{!mayEnd ? wt('no_end') : end === null ? wt('just_begun') : ''}</p>
     {:else}
-      <p id="worktime-now">{entries === null && !live ? wt('unread') : wt('none')}</p>
+      <p id="worktime-now">{entries === null && (!live || problem === 'failed') ? wt('unread') : wt('none')}</p>
       {#if areas.length > 1}
         <label for="worktime-area">{wt('area')}</label>
         <select id="worktime-area" value={area} onchange={(e) => pick(e.currentTarget.value)}>

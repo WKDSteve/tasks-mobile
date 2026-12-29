@@ -36,7 +36,7 @@ test('begins work in the chosen area, shows the time that runs, and ends it', as
   await expect(page.getByTestId('worktime-length')).toHaveText('0:00');
   await expect(end(page)).toBeDisabled();
   await expect(page.getByTestId('worktime-now')).toContainText('Begun in this very minute');
-  expect(await entries(page)).toEqual([{ area: 'garden', date: DAY, start: '08:12', end: undefined, open: true }]);
+  await expect.poll(() => entries(page)).toEqual([{ area: 'garden', date: DAY, start: '08:12', end: undefined, open: true }]);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await page.clock.setFixedTime(at(9, 45));
@@ -45,7 +45,7 @@ test('begins work in the chosen area, shows the time that runs, and ends it', as
   await expect(page.getByTestId('worktime-length')).toHaveText('1:33');
   await end(page).click();
   await expect(page.getByTestId('worktime-rows').getByRole('listitem')).toHaveText(/08:12 – 09:45.*garden.*1:33/s);
-  expect(await entries(page)).toEqual([{ area: 'garden', date: DAY, start: '08:12', end: '09:45', open: undefined }]);
+  await expect.poll(() => entries(page)).toEqual([{ area: 'garden', date: DAY, start: '08:12', end: '09:45', open: undefined }]);
   // The area is the one used before now.
   await expect(begin(page)).toBeEnabled();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -79,6 +79,10 @@ test('work begun on the PC is ended without a connection, on the version that wa
   await page.getByLabel('Area', { exact: true }).selectOption('garden');
   await begin(page).click();
   await expect(page.getByTestId('worktime-now')).toContainText('Running since 09:00');
+  // Arrived and read again, not only pressed: a beginning still on its way would be ended in the queue.
+  await expect.poll(() => entries(page)).toHaveLength(1);
+  await expect(page.getByTestId('worktime-now')).not.toContainText('waits for the PC');
+  await expect(page.getByTestId('worktime-now')).toContainText('Running since 09:00');
   await connection(page, true);
   await page.clock.setFixedTime(at(11, 0));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -95,6 +99,10 @@ test('a day changed on the PC meanwhile is not overwritten: the end stays under 
   await page.getByLabel('Area', { exact: true }).selectOption('garden');
   await begin(page).click();
   await expect(page.getByTestId('worktime-now')).toContainText('Running since 09:00');
+  // Arrived and read again, not only pressed: a beginning still on its way would be ended in the queue.
+  await expect.poll(() => entries(page)).toHaveLength(1);
+  await expect(page.getByTestId('worktime-now')).not.toContainText('waits for the PC');
+  await expect(page.getByTestId('worktime-now')).toContainText('Running since 09:00');
   await connection(page, true);
   await page.evaluate(() => ((window as unknown as { __fakeHub: { workEntries: { etag: string }[] } }).__fakeHub.workEntries[0]!.etag = 'other'));
   await page.clock.setFixedTime(at(11, 0));
@@ -105,6 +113,19 @@ test('a day changed on the PC meanwhile is not overwritten: the end stays under 
   await expect(page.getByTestId('worktime-now')).toContainText('Running since 09:00');
   await page.getByRole('button', { name: 'Look under "Waiting"' }).click();
   await expect(page.getByTestId('queue')).toContainText('ended at 11:00');
+});
+
+test('a beginning that arrived while the day cannot be read again is never told as no work', async ({ page }) => {
+  await start(page, 9, 0);
+  await page.getByLabel('Area', { exact: true }).selectOption('garden');
+  await expect(page.getByTestId('worktime-now')).toContainText('No work is running.');
+  await page.evaluate(() => {
+    (window as unknown as { __fakeHub: { worktime: () => Promise<unknown> } }).__fakeHub.worktime = async () => ({ kind: 'nothing' });
+  });
+  await begin(page).click();
+  await expect.poll(() => entries(page)).toHaveLength(1);
+  await expect(page.getByTestId('worktime-now')).toContainText('not read here yet');
+  await expect(page.getByTestId('worktime-now')).not.toContainText('No work is running.');
 });
 
 test('an older hub: the page says so and offers nothing', async ({ page }) => {
