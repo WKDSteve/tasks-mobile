@@ -425,7 +425,6 @@ const de = {
   'code.testing_app_too_old': 'der testing-Hub nimmt dieses tasks-desktop nicht mehr: tasks-desktop am PC aktualisieren',
   'code.testing_hub_too_old': 'der testing-Hub ist zu alt: testing-hub am PC aktualisieren',
   'error.storage': 'Dieses Gerät speichert nichts dauerhaft; Wartendes geht beim Schließen verloren.',
-  'about.version': 'tasks-mobile {version}',
 } as const;
 
 export type TextKey = keyof typeof de;
@@ -852,7 +851,6 @@ const en: Record<TextKey, string> = {
   'code.testing_app_too_old': 'the testing hub no longer takes this tasks-desktop: update tasks-desktop on the PC',
   'code.testing_hub_too_old': 'the testing hub is too old: update testing-hub on the PC',
   'error.storage': 'This device keeps nothing; what waits is lost when the app is closed.',
-  'about.version': 'tasks-mobile {version}',
 };
 
 export const DICTIONARIES = { de, en } as const;

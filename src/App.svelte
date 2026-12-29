@@ -41,6 +41,7 @@
       () => import('./views/PathView.svelte'),
       () => import('./views/Lists.svelte'),
       () => import('./views/UpdateSetting.svelte'),
+      () => import('./views/Versions.svelte'),
       () => import('./views/QueueLeft.svelte'),
     ]);
   });

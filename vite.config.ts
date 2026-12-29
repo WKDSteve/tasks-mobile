@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
+import { buildInfo } from './src/lib/buildInfo.ts';
 
 // Two builds of the same page:
 //
@@ -27,6 +29,9 @@ export default defineConfig(({ mode }) => ({
     __FAKE__: JSON.stringify(mode === 'fake'),
     __SHELL__: JSON.stringify(mode === 'shell'),
     __VERSION__: JSON.stringify(process.env['npm_package_version'] ?? '0.0.0'),
+    __BUILD__: JSON.stringify(
+      buildInfo(process.env, { packageJson: readFileSync('package.json', 'utf8'), pnpmLock: readFileSync('pnpm-lock.yaml', 'utf8') }),
+    ),
   },
   build: {
     outDir: mode === 'fake' ? 'dist-fake' : mode === 'shell' ? 'dist-shell' : 'dist',

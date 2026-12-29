@@ -115,6 +115,10 @@ recorded and no dialog is open. Otherwise the bar asks as before. Afterwards the
 version is tried once: if it does not arrive, the bar asks. The choice is kept on this phone. It takes what the PC serves; the
 hub on the PC is updated there.
 
+**Versions …** (under **Waiting**) says what the page is made of: its version and commit, the kit it is built with, the
+system of the phone, and the version of tasks-desktop that answered on the PC. **Copy** puts it on the clipboard for a
+report.
+
 The microphone is asked for only when you press **Voice note**, and a recording stops when the app goes to the
 background or after five minutes.
 

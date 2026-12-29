@@ -194,6 +194,8 @@ export class App {
   codePlaces = $state<CodePlace[] | null>(null);
   /** Where the run of the testing hub stands, as last asked. */
   testing = $state<TestingRun | null>(null);
+  /** The version of the hub that answered last; empty before. */
+  hubVersion = $state('');
   /** Whether this device can confirm a start (paired with a confirmation key). */
   confirmable = $state(false);
 
@@ -519,6 +521,7 @@ export class App {
     this.connection = 'checking';
     try {
       const hello = await source.hello();
+      this.hubVersion = hello.version;
       this.engineProblem = hello.engineReady ? null : (hello.engineProblem ?? '?');
       this.capabilities = hello.capabilities;
       await this.readLevel(source);

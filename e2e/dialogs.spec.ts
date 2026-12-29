@@ -35,6 +35,26 @@ async function openForgetConfirm(page: Page): Promise<void> {
   await expect(page.getByTestId('forget-confirm')).toBeVisible();
 }
 
+test('the window "Versions" names the page, the kit and the PC, and closes on a close request', async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: 'Versions …' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Versions' });
+  expect(await dialog.evaluate((el) => el.matches(':modal'))).toBe(true);
+  await expect(dialog.locator('[data-group="app"]')).toContainText('tasks-mobile');
+  await expect(dialog.locator('[data-group="parts"]')).toContainText(/appkit\s*v\d+\.\d+\.\d+ \([0-9a-f]{7,}\)/);
+  await expect(dialog.getByTestId('versions-hub')).toHaveText('On the PC answers tasks-desktop fake');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`versions-${scheme}.png`) });
+  }
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), 'nothing sticks out at the side').toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Versions …' })).toBeFocused();
+});
+
 const starts = (page: Page) =>
   page.evaluate(() => (window as unknown as { __fakeHub: { testingStarts: unknown[] } }).__fakeHub.testingStarts);
 

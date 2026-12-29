@@ -1,0 +1,71 @@
+// The words of the window "Versions": those of the kit (`kit.versions.*`), written here because the dictionary of the
+// kit is one module with what the start uses of it, and would be loaded at the start as a whole. tools/versions.test.ts
+// compares them with the kit's. Only `date` is worded here: the page names the day of its commit, not of the build.
+
+export const versionsTexts = {
+  de: {
+    title: 'Versionen',
+    app: 'App',
+    version: 'Version',
+    commit: 'Commit',
+    build_number: 'Build-Nummer',
+    date: 'Stand vom',
+    channel: 'Kanal',
+    release: 'Release',
+    local_build: 'lokaler Build, aus keinem Release',
+    no_release: 'aus keinem Release',
+    built_with: 'Gebaut mit',
+    engines: 'Engine',
+    running: 'Läuft',
+    pinned: 'Gepinnt',
+    runtime: 'Läuft in',
+    not_running: 'keine Engine antwortet',
+    same: 'Die Engine, die antwortet, ist die, mit der dieser Build getestet wurde.',
+    differs: 'Die Engine, die antwortet, ist nicht die, mit der dieser Build getestet wurde.',
+    environment: 'Umgebung',
+    variant: 'Variante',
+    desktop: 'Desktop-App',
+    web: 'Webseite, ohne Programm dahinter',
+    mobile: 'Handy-App',
+    system: 'System',
+    unknown: 'unbekannt',
+    copy: 'Als Text kopieren',
+    copied: 'Kopiert',
+    copy_failed: 'Kopieren ging nicht',
+  },
+  en: {
+    title: 'Versions',
+    app: 'App',
+    version: 'Version',
+    commit: 'Commit',
+    build_number: 'Build number',
+    date: 'As of',
+    channel: 'Channel',
+    release: 'Release',
+    local_build: 'local build, from no release',
+    no_release: 'from no release',
+    built_with: 'Built with',
+    engines: 'Engine',
+    running: 'Running',
+    pinned: 'Pinned',
+    runtime: 'Runs in',
+    not_running: 'no engine answers',
+    same: 'The engine that answers is the one this build was tested with.',
+    differs: 'The engine that answers is not the one this build was tested with.',
+    environment: 'Environment',
+    variant: 'Variant',
+    desktop: 'Desktop app',
+    web: 'Web page, without a program behind it',
+    mobile: 'Phone app',
+    system: 'System',
+    unknown: 'unknown',
+    copy: 'Copy as text',
+    copied: 'Copied',
+    copy_failed: 'Could not copy',
+  },
+} as const;
+
+/** The word for a key of the kit (`kit.versions.<name>`). */
+export function wordOf(lang: 'de' | 'en', key: string): string {
+  return (versionsTexts[lang] as Record<string, string>)[key.replace('kit.versions.', '')] ?? key;
+}
