@@ -24,13 +24,17 @@ describe('the entries of a day', () => {
 
   it('come back from the phone as they were kept, of that day and the areas shown now only', () => {
     const entries = workEntries({ items: [entry(), entry({ id: `kitchen/${DAY}#1`, area: 'kitchen', open: true, end: undefined })] }, shown, DAY)!;
-    const kept = keptEntries(entries, DAY);
-    expect(readKept(kept, shown, DAY)).toEqual(entries);
-    expect(readKept(kept, new Set(['garden']), DAY)).toHaveLength(1);
-    expect(readKept(kept, shown, '2026-12-29')).toBeNull();
-    expect(readKept(keptEntries([], DAY), shown, DAY)).toEqual([]);
-    expect(readKept('{', shown, DAY)).toBeNull();
-    expect(readKept(null, shown, DAY)).toBeNull();
+    const kept = keptEntries(entries, DAY, []);
+    expect(readKept(kept, shown, DAY, [])).toEqual(entries);
+    expect(readKept(kept, new Set(['garden']), DAY, [])).toHaveLength(1);
+    expect(readKept(kept, shown, '2026-12-29', [])).toBeNull();
+    expect(readKept(keptEntries([], DAY, []), shown, DAY, [])).toEqual([]);
+    expect(readKept('{', shown, DAY, [])).toBeNull();
+    expect(readKept(null, shown, DAY, [])).toBeNull();
+    // a press that waited beside it has arrived since: that day is over
+    const beside = keptEntries(entries, DAY, ['aaaaaaaa-1']);
+    expect(readKept(beside, shown, DAY, ['aaaaaaaa-1', 'aaaaaaaa-2'])).toEqual(entries);
+    expect(readKept(beside, shown, DAY, ['aaaaaaaa-2'])).toBeNull();
   });
 });
 

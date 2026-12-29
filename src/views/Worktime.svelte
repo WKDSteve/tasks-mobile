@@ -6,7 +6,7 @@
   import type { App } from '../lib/app.svelte';
   import type { Lang, Translate } from '../lib/i18n';
   import { HubRefused } from '../lib/source';
-  import { beginOp, clockOf, coveredText, endAt, endOp, firstArea, keptEntries, lengthText, readKept, workDay, workEntries, type WorkEntry } from '../lib/worktime';
+  import { beginOp, clockOf, coveredText, endAt, endOp, firstArea, keptEntries, lengthText, pressesOf, readKept, workDay, workEntries, type WorkEntry } from '../lib/worktime';
   import { worktimeTranslator } from '../lib/worktimeTexts';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
@@ -37,7 +37,7 @@
   let again = $state(0);
   const live = $derived(app.connection === 'live');
   /** How many presses wait: one that left the queue is on the PC now, and the day is to be read again. */
-  const inQueue = $derived(app.pending.filter((i) => i.op.op === 'time_add' || i.op.op === 'time_set').length);
+  const inQueue = $derived(pressesOf(app.pending).length);
   /** A press just left the queue and the day is not read again yet: until then nothing is offered twice. */
   let settling = $state(false);
   let before = 0;
@@ -55,8 +55,10 @@
     untrack(() => {
       if (count < before) settling = true;
       before = count;
-      entries = entries && shownDay === date ? entries.filter((e) => shown.has(e.area)) : readKept(app.keptWork('day'), shown, date);
+      entries = entries && shownDay === date ? entries.filter((e) => shown.has(e.area)) : readKept(app.keptWork('day'), shown, date, pressesOf(app.pending));
       shownDay = date;
+      // A press made here waits beside the day that is kept: it may arrive while this view is closed.
+      if (entries && !settling) app.keepWork('day', keptEntries(entries, date, pressesOf(app.pending)));
     });
     if (online) void read(date, shown, () => current);
     else untrack(unsettled);
@@ -91,7 +93,7 @@
     if (!found) return unsettled();
     settling = false;
     entries = found;
-    app.keepWork('day', keptEntries(found, date));
+    app.keepWork('day', keptEntries(found, date, pressesOf(app.pending)));
   }
 
   const work = $derived(workDay(entries ?? [], app.pending, day));

@@ -31,8 +31,9 @@ import type { Shared } from './share';
  */
 const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
-const WORK_PREF = 'tasks-mobile.worktime-';
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
+/** What the view of the work time keeps on this phone. */
+const WORK_PREF = 'tasks-mobile.worktime-';
 
 export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
 export type Connection = 'checking' | 'live' | 'offline';

@@ -95,17 +95,26 @@ export function workEntries(doc: unknown, shown: ReadonlySet<string>, day: strin
   });
 }
 
-/** What is kept on the phone for a start without the PC: read back through `workEntries` like an answer of the hub. */
-export function keptEntries(entries: readonly WorkEntry[], day: string): string {
-  return JSON.stringify({ day, items: entries.map((e) => ({ ...e, date: day, open: e.end === null })) });
+/** The presses of this phone that are still in its queue. */
+export function pressesOf(queue: readonly Pending[]): string[] {
+  return queue.filter((i) => i.op.op === 'time_add' || i.op.op === 'time_set').map((i) => i.clientOpId);
 }
 
-/** What was kept of `day`, also that it had no entry; null when another day was kept, or it does not read back. */
-export function readKept(text: string | null, shown: ReadonlySet<string>, day: string): WorkEntry[] | null {
+/**
+ * What is kept on the phone for a start without the PC, read back through `workEntries` like an answer of the hub, with
+ * the presses that waited beside it: once one of them has left the queue, the day kept is not the day any more.
+ */
+export function keptEntries(entries: readonly WorkEntry[], day: string, presses: readonly string[]): string {
+  return JSON.stringify({ day, presses, items: entries.map((e) => ({ ...e, date: day, open: e.end === null })) });
+}
+
+/** What was kept of `day`, also that it had no entry; null when it is of another day, does not read back, or a press arrived since. */
+export function readKept(text: string | null, shown: ReadonlySet<string>, day: string, presses: readonly string[]): WorkEntry[] | null {
   if (!text) return null;
   try {
-    const doc = JSON.parse(text) as { day?: unknown } | null;
-    return doc?.day === day ? workEntries(doc, shown, day) : null;
+    const doc = JSON.parse(text) as { day?: unknown; presses?: unknown } | null;
+    const waited = Array.isArray(doc?.presses) ? doc.presses : [];
+    return doc?.day === day && waited.every((id) => presses.includes(id as string)) ? workEntries(doc, shown, day) : null;
   } catch {
     return null;
   }

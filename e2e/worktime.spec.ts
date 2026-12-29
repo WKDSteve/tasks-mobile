@@ -130,6 +130,22 @@ test('a beginning that arrived while the day cannot be read again is never told 
   await expect(page.getByTestId('worktime-now')).not.toContainText('No work is running.');
 });
 
+test('a beginning that arrived while the view was closed is not told as no work when the PC is gone again', async ({ page }) => {
+  await start(page, 9, 0);
+  await page.getByLabel('Area', { exact: true }).selectOption('garden');
+  await expect(page.getByTestId('worktime-now')).toContainText('No work is running.');
+  await connection(page, true);
+  await begin(page).click();
+  await expect(page.getByTestId('worktime-now')).toContainText('Running since 09:00');
+  await page.locator('nav.bottom').getByRole('button', { name: 'Today', exact: true }).click();
+  await connection(page, false);
+  await expect.poll(() => entries(page)).toHaveLength(1);
+  await expect(page.getByTestId('queue-count')).toHaveCount(0);
+  await connection(page, true);
+  await page.getByTestId('open-worktime').click();
+  await expect(page.getByTestId('worktime-now')).toContainText('not read here yet');
+});
+
 test('an older hub: the page says so and offers nothing', async ({ page }) => {
   await page.clock.setFixedTime(at(9, 0));
   await open(page, '/', 'start');

@@ -36,8 +36,10 @@ What is there:
   its time, and moves nothing.
 - **Decisions** (from the list, with the number of open ones; a hub that gives them to a phone): what AI sessions decided
   by themselves, one at a time, the important ones first. **Fits** confirms it, **Something else** picks one of the other
-  options that are there (no free text from the phone), **Later** writes nothing; an answered one can be changed. Read
+  options that are there or takes a sentence of your own (where the hub accepts one), **Later** writes nothing; an answered one can be changed. Read
   live: without the PC there is no view.
+- **Work time** (from Today; a hub that takes it from a phone): **Work from now** and **End now**, the time that runs, and
+  the times of today with their sum. A press counts with its time, without the PC too.
 - **Capture**: title, area, one sentence of context, and up to three attachments: a **photo** (camera or gallery) or a
   **voice note** (recorded in the app, heard before it is sent; up to 25 MB each). The files are sent to the task once
   the engine made it. Also as a **share target** on Android: share a link or a text from another app to tasks, and the
