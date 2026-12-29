@@ -149,6 +149,17 @@ export class App {
   /** The page starts on "Today" (what is next, open questions, what is due, the counts). */
   screen = $state<Screen>('today');
   connection = $state<Connection>('checking');
+
+  /**
+   * The hub to read from, or null without one; while the page asks whether it answers (each time the app comes back to
+   * the front), once that is known: a screen opened then is read, not left empty until it is opened again. Not from
+   * within `load` before it is live (`running` waits for it), and not for an action: what is tapped happens now or is
+   * said not to.
+   */
+  private async online(): Promise<DataSource | null> {
+    if (this.connection === 'checking') await this.running;
+    return this.connection === 'live' ? this.source : null;
+  }
   view = $state<VaultView | null>(null);
   viewAt = $state<string | null>(null);
   detail = $state<TaskDetail | null>(null);
@@ -643,8 +654,8 @@ export class App {
     this.screen = 'meetingday';
     this.dayMeetings = this.meetings && day >= this.day && day < addDays(this.day, MEETING_DAYS) ? this.meetings : null;
     this.dayMeetingsPartial = false;
-    const source = this.source;
-    if (!source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
       const read = await source.meetings(addDays(day, -1), addDays(day, 1));
       if (this.meetingDay !== day) return;
@@ -664,10 +675,12 @@ export class App {
   }
 
   private async readMeeting(): Promise<void> {
+    const source = await this.online();
+    if (!source) return;
     const brief = this.openedMeeting;
-    if (!brief || !this.source || this.connection !== 'live') return;
+    if (!brief) return;
     try {
-      const detail = await this.source.meeting(brief.id);
+      const detail = await source.meeting(brief.id);
       if (this.openedMeeting?.id !== brief.id) return;
       this.meetingView = detail;
       this.openedMeeting = detail.meeting;
@@ -704,12 +717,13 @@ export class App {
   async openMeetingById(id: string): Promise<void> {
     const brief = this.meetings?.find((m) => m.id === id);
     if (brief) return this.openMeeting(brief);
-    if (!this.source || this.connection !== 'live') {
+    const source = await this.online();
+    if (!source) {
       this.notice = { key: 'push.meeting_gone', tone: 'info' };
       return;
     }
     try {
-      const detail = await this.source.meeting(id);
+      const detail = await source.meeting(id);
       this.openedMeeting = detail.meeting;
       this.meetingView = detail;
       this.meetingReturn = 'meetings';
@@ -734,12 +748,13 @@ export class App {
     this.milestoneView = null;
     this.milestoneMissing = null;
     this.screen = 'milestone';
-    if (!this.source || this.connection !== 'live') {
+    const source = await this.online();
+    if (!source) {
       this.milestoneMissing = 'offline';
       return;
     }
     try {
-      this.milestoneView = await this.source.milestone(id);
+      this.milestoneView = await source.milestone(id);
     } catch (error) {
       if (error instanceof HubRefused && (error.status === 404 || error.status === 403)) this.milestoneMissing = 'not_here';
       else if (error instanceof Unreachable) this.milestoneMissing = 'offline';
@@ -833,9 +848,10 @@ export class App {
   }
 
   private async readContacts(): Promise<void> {
-    if (!this.source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
-      const read = await this.source.contacts();
+      const read = await source.contacts();
       this.contacts = read.contacts;
       this.contactsPartial = read.partial;
       this.contactsRefused = false;
@@ -900,9 +916,10 @@ export class App {
   }
 
   private async readList(id: string): Promise<void> {
-    if (!this.source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
-      const read = await this.source.list(id);
+      const read = await source.list(id);
       // Only what still belongs to the open list: the answer of a list left meanwhile must not replace another one.
       if (this.openedList === id) this.listView = read;
     } catch (error) {
@@ -935,10 +952,12 @@ export class App {
   }
 
   private async readContact(): Promise<void> {
+    const source = await this.online();
+    if (!source) return;
     const brief = this.openedContact;
-    if (!brief || !this.source || this.connection !== 'live') return;
+    if (!brief) return;
     try {
-      const detail = await this.source.contact(brief.id);
+      const detail = await source.contact(brief.id);
       if (this.openedContact?.id !== brief.id) return;
       this.contactView = detail;
       this.openedContact = detail.contact;
@@ -1037,8 +1056,8 @@ export class App {
   }
 
   private async readLearn(): Promise<void> {
-    const source = this.source;
-    if (!source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
       const read = await source.paths();
       this.paths = read.paths;
@@ -1051,8 +1070,8 @@ export class App {
   }
 
   private async readSteps(): Promise<void> {
-    const source = this.source;
-    if (!source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
       const read = await source.learnNext();
       this.learnSteps = read.steps;
@@ -1067,8 +1086,8 @@ export class App {
   }
 
   private async readSeries(): Promise<void> {
-    const source = this.source;
-    if (!source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     const { since, until } = this.learnFrame.ask;
     const key = `${since}..${until}`;
     try {
@@ -1149,9 +1168,10 @@ export class App {
       this.pathMapHideDone = this.deps.prefs?.get(`${MAP_PREF}hide-done`) === '1';
       this.pathMapAsList = this.deps.prefs?.get(`${MAP_PREF}list`) === '1';
     }
-    if (!this.source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
-      this.pathMap = await this.source.pathMap(this.hasRequires);
+      this.pathMap = await source.pathMap(this.hasRequires);
     } catch (error) {
       this.failed(error);
     }
@@ -1172,9 +1192,10 @@ export class App {
   /** The list of the learning paths, read now (only with the hub there). */
   async openPaths(): Promise<void> {
     this.screen = 'paths';
-    if (!this.source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
-      const read = await this.source.paths();
+      const read = await source.paths();
       this.paths = read.paths;
       this.pathsPartial = read.partial;
     } catch (error) {
@@ -1213,10 +1234,12 @@ export class App {
   }
 
   private async readPath(): Promise<void> {
+    const source = await this.online();
+    if (!source) return;
     const brief = this.openedPath;
-    if (!brief || !this.source || this.connection !== 'live') return;
+    if (!brief) return;
     try {
-      const detail = await this.source.path(brief.id);
+      const detail = await source.path(brief.id);
       // Another path was opened while this one was read: it keeps its own.
       if (this.openedPath?.id !== brief.id) return;
       this.pathView = detail;
@@ -1454,8 +1477,8 @@ export class App {
    * hub that cannot say (an older one) leaves the section out.
    */
   private async loadCode(id: string, hasCode: boolean): Promise<void> {
-    const source = this.source;
-    if (!source || this.connection !== 'live' || !hasCode) return;
+    const source = await this.online();
+    if (!source || !hasCode) return;
     try {
       const places = await source.codePlaces(id);
       if (this.opened?.id === id) this.codePlaces = places.length > 0 ? places : null;
@@ -1466,8 +1489,8 @@ export class App {
 
   /** The test sheets of the task, and whether a run can be confirmed here; a hub without the way says why. */
   private async loadSheets(id: string): Promise<void> {
-    const source = this.source;
-    if (!source || this.connection !== 'live') return;
+    const source = await this.online();
+    if (!source) return;
     try {
       this.confirmable = await this.deps.device.canConfirm();
       const sheets = await source.testingSheets(id);

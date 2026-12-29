@@ -533,14 +533,67 @@ describe('App on the synthetic vault', () => {
     expect(app.dayMeetings).toEqual(app.meetings);
     expect(app.connection).toBe('live');
 
-    let release: () => void = () => {};
+    let release: (() => void) | null = null;
     const read = new FakeSource();
     fake.meetings = (since, until) => new Promise((done) => (release = () => done(read.meetings(since, until)))).then((r) => r as never);
     const late = app.openMeetingDay('2026-05-01');
+    await vi.waitFor(() => expect(release).not.toBeNull());
     app.meetingDay = '2026-05-02';
-    release();
+    release!();
     await late;
     expect(app.dayMeetings).toBeNull();
+  });
+
+  it('a screen opened while the page asks whether the hub answers is read once that is known', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake));
+    await app.start(null);
+    const read = fake.vault.bind(fake);
+    let answer: (() => void) | null = null;
+    const hold = (): void => {
+      answer = null;
+      fake.vault = () => new Promise<void>((go) => (answer = go)).then(read);
+    };
+    const open: [string, () => Promise<void>, () => unknown][] = [
+      ['contacts', () => app.openContacts(), () => app.contacts],
+      ['learn', () => app.openLearn(), () => app.paths],
+      ['meeting day', () => app.openMeetingDay('2026-05-01'), () => app.dayMeetings],
+      ['task', () => app.openTask(app.view!.tasks.find((t) => t.id === 'garden/water-the-plants')!), () => app.sheets],
+    ];
+    for (const [name, go, seen] of open) {
+      hold();
+      const asking = app.refresh();
+      await vi.waitFor(() => expect(answer).not.toBeNull());
+      expect(app.connection).toBe('checking');
+      const opened = go();
+      expect(seen(), name).toBeNull();
+      answer!();
+      await Promise.all([asking, opened]);
+      expect(seen(), name).not.toBeNull();
+    }
+    // An action does not wait: it would happen later than the tap, or twice.
+    hold();
+    const again = app.refresh();
+    await vi.waitFor(() => expect(answer).not.toBeNull());
+    await app.startRun(app.opened!);
+    expect(app.notice?.key).toBe('testing.offline');
+    await app.askFinish(app.opened!);
+    expect(app.notice?.key).toBe('task.done_offline');
+    answer!();
+    await again;
+    expect(fake.testingStarts).toHaveLength(0);
+    expect(app.preview).toBeNull();
+    // Known to be away: nothing waits for ever.
+    hold();
+    app.contacts = null;
+    const asking = app.refresh();
+    await vi.waitFor(() => expect(answer).not.toBeNull());
+    const opened = app.openContacts();
+    fake.offline = true;
+    answer!();
+    await Promise.all([asking, opened]);
+    expect(app.connection).toBe('offline');
+    expect(app.contacts).toBeNull();
   });
 
   it('a tapped notice of a meeting opens the meeting; one the hub does not give is said', async () => {
