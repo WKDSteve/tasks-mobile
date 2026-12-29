@@ -2,6 +2,7 @@
   // "A new version is there", with a button that reloads: what is typed is kept over the reload (keptTyped.ts, the draft
   // of the new task), and when something would be lost it says so first. The page reloads by itself only where the
   // person chose it (autoUpdate.ts), and then only when it is opened or left and nothing is going on.
+  import { untrack } from 'svelte';
   import type { App } from '../lib/app.svelte';
   import { atRest, hintDue, hintSeen, isAuto, justTaken, mayTry } from '../lib/autoUpdate';
   import type { Lang } from '../lib/i18n';
@@ -81,9 +82,14 @@
     await byItself();
   }
 
+  /** What was found before (also while the page still asked whether the hub answers) is taken now, where that was chosen. */
+  function takeOrLook(): void {
+    void (newer ? byItself() : check());
+  }
+
   // The hub answers (again): after its restart it may serve a newer page. The return to the front reads again too.
   $effect(() => {
-    if (app.connection === 'live') void check();
+    if (app.connection === 'live') untrack(takeOrLook);
   });
 
   $effect(() => {
@@ -98,8 +104,7 @@
       return;
     }
     later = false;
-    if (newer) void byItself();
-    else void check();
+    takeOrLook();
   }
 
   // A screen that could not be loaded: the hub may not have its file any more. Said at once, also after "Later".

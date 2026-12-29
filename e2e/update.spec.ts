@@ -294,6 +294,29 @@ test('the choice "Update automatically" is off at first, is kept, and passes axe
   await expect(box).not.toBeChecked();
 });
 
+test('with the choice a new version is taken also when it is found while the page asks for the hub again', async ({ page, hub, url }) => {
+  await opened(page, hub, url);
+  await chooseAuto(page);
+  hub.newer = true;
+  const answer = hub.hold();
+  await backToFront(page);
+  await expect.poll(() => hub.looks).toBe(2);
+  // a hub over the network, asked again before the look at the page is answered
+  await page.evaluate(() => {
+    const fake = (window as unknown as { __fakeHub: { vault: () => Promise<unknown> } }).__fakeHub;
+    const vault = fake.vault.bind(fake);
+    fake.vault = async () => {
+      await new Promise((done) => setTimeout(done, 1500));
+      return vault();
+    };
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'checking');
+  answer();
+  await expect.poll(() => script(page)).toMatch(/_N\.js$/);
+  await expect(page.getByTestId('update-taken')).toHaveText('The app has updated itself.');
+});
+
 test('with the choice the app takes a new version by itself when it is opened again, and says so once', async ({ page, hub, url, problems }, info) => {
   await opened(page, hub, url);
   await chooseAuto(page);
