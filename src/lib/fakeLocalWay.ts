@@ -15,6 +15,10 @@ export interface FakeLocalControls {
   cancelNextSetUp: boolean;
   /** The next choice of a folder fails with these words. */
   failNextSetUp: string | null;
+  /** The phone cannot say whether it has a network: asking throws. */
+  networkUnknown: boolean;
+  /** The next deleting of the token and the working copy fails. */
+  failNextForget: boolean;
 }
 
 /** The part of the synthetic vault the fake folder listens on. */
@@ -27,6 +31,8 @@ export class FakeLocalWay implements LocalWay, FakeLocalControls {
   failNextSend = false;
   cancelNextSetUp = false;
   failNextSetUp: string | null = null;
+  networkUnknown = false;
+  failNextForget = false;
   private state: LocalState | null = null;
 
   constructor(
@@ -71,10 +77,15 @@ export class FakeLocalWay implements LocalWay, FakeLocalControls {
   }
 
   online(): boolean {
+    if (this.networkUnknown) throw new Error('network unknown');
     return !this.offline;
   }
 
   async forget(): Promise<void> {
+    if (this.failNextForget) {
+      this.failNextForget = false;
+      throw new Error('not deleted');
+    }
     this.state = null;
   }
 }

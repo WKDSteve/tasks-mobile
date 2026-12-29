@@ -148,6 +148,25 @@ describe('App in the way "folder or repository on the phone"', () => {
     expect(await way.current()).toBeNull();
   });
 
+  it('makes the task also when the way cannot say whether there is a network: no question, no failed capture', async () => {
+    const { app, way } = await started('github');
+    way.networkUnknown = true;
+    expect(await app.capture(draft('Buy seeds'))).toBe(true);
+    expect(app.notice?.key).toBe('capture.created');
+    expect(app.sendAsk).toBeNull();
+    expect(app.local?.changes).toBe(1);
+  });
+
+  it('says so when the way could not delete its part, and keeps naming what is left', async () => {
+    const { app, way } = await started('github');
+    way.failNextForget = true;
+    await app.forget();
+    expect(app.notice).toEqual({ key: 'pair.forget_failed', tone: 'error' });
+    expect(app.local?.origin).toBe('github');
+    await app.forget();
+    expect(app.local).toBeNull();
+  });
+
   it('shows the way again after a restart of the page', async () => {
     const { way, fake } = await started('github');
     const again = new App(deps(fake, way));

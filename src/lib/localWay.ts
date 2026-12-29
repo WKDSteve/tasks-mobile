@@ -86,7 +86,13 @@ export async function askToSend(app: App): Promise<void> {
   const way = app.localWay;
   if (!way || !app.local) return;
   await readLocal(app);
-  app.sendAsk = app.local && asksToSend(app.local, way.online()) ? app.local.changes : null;
+  let online = false;
+  try {
+    online = way.online();
+  } catch {
+    // The way cannot say: no question. The task is made either way, and its change stays counted.
+  }
+  app.sendAsk = app.local && asksToSend(app.local, online) ? app.local.changes : null;
 }
 
 /** "Send": the changes go out. False when they did not: they stay on the phone, and the question stays to say so. */
