@@ -125,3 +125,29 @@ test('a sentence half written outlives the connection, waits in the queue and ar
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await expect.poll(() => page.evaluate(() => (window as unknown as { __fakeHub: { ownAnswers: string[] } }).__fakeHub.ownAnswers)).toEqual(['Ask the plumber first.']);
 });
+
+test('a sentence never goes to the next decision when the PC answers this one meanwhile', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('open-decisions').click();
+  const card = page.getByTestId('decision');
+  const id = await card.getAttribute('data-id');
+  await card.getByRole('button', { name: 'Something else' }).click();
+  const field = card.getByLabel('Your own answer, in one sentence');
+  await field.fill('Only for this one.');
+  await page.evaluate((which) => {
+    const hub = (window as unknown as { __fakeHub: { decided: { id: string; answer: number | null; version: number }[]; touch(id: string): void } }).__fakeHub;
+    const d = hub.decided.find((x) => x.id === which)!;
+    d.answer = 1;
+    d.version += 1;
+    hub.touch('garden/water-the-plants');
+  }, id);
+  await page.getByRole('button', { name: 'Reload' }).click();
+  // Said on the card: it is answered already. The words and the card stay together.
+  await expect(card.getByTestId('decision-picked')).toBeVisible();
+  await expect(card).toHaveAttribute('data-id', id!);
+  await expect(field).toHaveValue('Only for this one.');
+  await card.getByRole('button', { name: 'Back' }).click();
+  await expect(card).not.toHaveAttribute('data-id', id!);
+  await card.getByRole('button', { name: 'Something else' }).click();
+  await expect(field).toHaveValue('');
+});

@@ -24,7 +24,9 @@
   /** The ones put aside for now, and the one picked to be changed. */
   let later = $state<string[]>([]);
   let changing = $state<string | null>(null);
-  let choosing = $state(false);
+  /** The decision whose options are open: it stays on screen when the PC answers it meanwhile, so that no choice and no
+   *  sentence meant for it goes to the one that would come next. */
+  let choosing = $state<string | null>(null);
   /** The own sentence being written; kept when the connection drops meanwhile. */
   let own = $state('');
   /** Kept here: the list of the answered ones stays open over a new read. */
@@ -65,12 +67,12 @@
   const waiting = $derived(new Set(app.pending.flatMap((i) => (i.op.op === 'decision_answer' && (i.state === 'waiting' || i.state === 'sending') ? [i.op.id] : []))));
   const open = $derived(items.filter((d) => d.status === 'open' && !waiting.has(d.id) && !later.includes(d.id)));
   const answered = $derived(items.filter((d) => d.status !== 'open'));
-  const card = $derived(items.find((d) => d.id === changing) ?? open[0]);
+  const card = $derived(items.find((d) => d.id === (changing ?? choosing)) ?? open[0]);
   const may = $derived(app.may('change'));
   const takesOwn = $derived(app.capabilities?.includes('decision_other') ?? false);
 
   function putAside(d: Decision): void {
-    choosing = false;
+    choosing = null;
     own = '';
     if (changing === d.id) changing = null;
     else later = [...later, d.id];
@@ -79,7 +81,7 @@
   async function answer(d: Decision, choice: { ok: true } | { option: number } | { other: string }): Promise<void> {
     // Not queued (the queue is full): the words stay, the notice says why.
     if (!(await app.answerDecision(d, choice))) return;
-    choosing = false;
+    choosing = null;
     own = '';
     changing = null;
     again += 1;
@@ -94,7 +96,7 @@
   function change(d: Decision): void {
     own = '';
     changing = d.id;
-    choosing = true;
+    choosing = d.id;
     window.scrollTo(0, 0);
   }
 </script>
@@ -150,7 +152,7 @@
       {#if !may}
         <p class="note" data-testid="decisions-read-only">{dt('read_only')}</p>
         <div class="thumb"><button onclick={() => putAside(card)}>{dt('later')}</button></div>
-      {:else if choosing}
+      {:else if choosing === card.id}
         <p class="muted">{dt('choose')}</p>
         <ul>
           {#each card.options as o (o.n)}
@@ -169,11 +171,11 @@
             <div class="thumb"><button type="submit" disabled={app.busy || own.trim() === ''}>{dt('send')}</button></div>
           </form>
         {/if}
-        <div class="thumb"><button type="button" onclick={() => ((choosing = false), (changing = null), (own = ''))}>{dt('cancel')}</button></div>
+        <div class="thumb"><button type="button" onclick={() => ((choosing = null), (changing = null), (own = ''))}>{dt('cancel')}</button></div>
       {:else}
         <div class="thumb">
           <button class="primary" disabled={app.busy || !live} onclick={() => void answer(card, { ok: true })}>{dt('fits')}</button>
-          <button onclick={() => (choosing = true)}>{dt('other')}</button>
+          <button onclick={() => ((choosing = card.id), (own = ''))}>{dt('other')}</button>
           <button onclick={() => putAside(card)}>{dt('later')}</button>
         </div>
       {/if}
