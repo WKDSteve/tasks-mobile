@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decisionsIn, keepBrief, keptBrief, readBrief, span, spanOk, stretchesIn } from './brief';
+import { decisionsIn, readBrief, span, spanOk, stretchesIn } from './brief';
+import { keepBrief, keptBrief } from './briefKept';
 
 const HOUR = 3_600_000;
 const at = (text: string): number => Date.parse(text);

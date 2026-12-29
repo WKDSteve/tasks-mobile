@@ -2966,7 +2966,10 @@ describe('the short report on the phone', () => {
   it('is kept as read, and goes when the PC gives it no more', async () => {
     const { held, fake, app } = await opened();
     expect(app.briefOffered).toBe(true);
-    await app.brief(RANGE);
+    // An answer in another form is not kept.
+    await expect(app.brief(RANGE, () => false)).rejects.toThrow('not a report');
+    expect(held.has(KEY)).toBe(false);
+    await app.brief(RANGE, () => true);
     expect(JSON.parse(held.get(KEY)!)).toMatchObject({ ...RANGE, at: Date.parse('2026-01-01T00:00:00Z') });
     // Told with the level at the next load.
     fake.briefOn = false;
@@ -2975,9 +2978,9 @@ describe('the short report on the phone', () => {
 
     // Told as the answer to the question itself.
     fake.briefOn = true;
-    await app.brief(RANGE);
+    await app.brief(RANGE, () => true);
     fake.brief = () => Promise.reject(new HubRefused(404, 'brief_off', 'not for this phone'));
-    await expect(app.brief(RANGE)).rejects.toBeInstanceOf(HubRefused);
+    await expect(app.brief(RANGE, () => true)).rejects.toBeInstanceOf(HubRefused);
     expect(held.has(KEY)).toBe(false);
     vi.unstubAllGlobals();
   });
@@ -2990,7 +2993,7 @@ describe('the short report on the phone', () => {
       await gate;
       return fake.briefDoc;
     };
-    const reading = app.brief(RANGE);
+    const reading = app.brief(RANGE, () => true);
     await app.forget();
     release();
     await expect(reading).rejects.toBeInstanceOf(Error);

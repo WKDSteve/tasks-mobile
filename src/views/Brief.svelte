@@ -5,7 +5,8 @@
   import { parseMarkdown } from 'appkit-ui/markdown';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
-  import { decisionsIn, keptBrief, PRESETS, readBrief, span, spanOk, stretchesIn, type Kept, type Preset } from '../lib/brief';
+  import { decisionsIn, PRESETS, readBrief, span, spanOk, stretchesIn, type Preset } from '../lib/brief';
+  import { keptBrief, type Kept } from '../lib/briefKept';
   import { briefTranslator } from '../lib/briefTexts';
   import type { Lang } from '../lib/i18n';
   import { HubRefused } from '../lib/source';
@@ -28,7 +29,7 @@
     loading = true;
     problem = null;
     try {
-      const answer = await app.brief(range);
+      const answer = await app.brief(range, (doc) => readBrief(doc) !== null);
       if (mine !== asked) return;
       read = answer;
       stale = false;
