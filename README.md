@@ -57,7 +57,9 @@ What is there:
   marked, offline as last read with its age; one button shows the same day as a grid by the time of day: the all-day
   meetings above, overlapping ones side by side, day before and after. A meeting written in the time of another zone
   shows in the phone's time with its own beside it ("14:00 (08:00 New York)"); a zone the phone does not know is named
-  as written, its time not moved. Read only while the PC can be reached; what is
+  as written, its time not moved. The events of calendars of other programs that are released on the PC (*On paired
+  phones* in its dialog *Other calendars*) stand in the day too, read only, with the name of their calendar
+  ([docs/USAGE.md](docs/USAGE.md#14-calendars-of-other-programs)). Read only while the PC can be reached; what is
   written waits in the queue like any change.
 - **Contacts**: Today opens the contacts of the shown areas by name, with a search. A contact shows who the person is;
   where the PC lets the data out (a public area, or an internal one it allows with the same setting as the people of a

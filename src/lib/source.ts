@@ -126,6 +126,8 @@ export interface DataSource {
   decisions(): Promise<unknown>;
   /** The work entries of a day (`YYYY-MM-DD`) with their times, unchecked: the view of the work time checks them. */
   worktime(date: string): Promise<unknown>;
+  /** The events of the calendars released to phones (`hub.calendar_released`), unchecked: `released.ts` reads them. */
+  released(query: string): Promise<unknown>;
   /** Move a task in the working order (`dryRun`: only ask what it would write); the answer unchecked (`reorder.ts`). */
   reorder(clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown>;
   /** One operation, one request: its own `client_op_id`, so the hub can tell a repeat. */

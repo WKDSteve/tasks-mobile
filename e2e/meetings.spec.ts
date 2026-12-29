@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, smallTargets, test } from './fixtures';
 
 // The meetings on the phone: Today names the coming ones of the shown areas (a meeting of a private area never reaches
 // the page), one opens with Join where the hub let the address out, and a line of the minutes is written through the
@@ -147,11 +148,11 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
   await open(page, '/', 'start');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   const list = page.getByTestId('meetday-list');
-  await expect(list.locator('li').first()).toContainText('18:00–19:00');
-  await expect(list.locator('li').first()).toContainText('Küche');
+  await expect(list.locator('li:has([data-meeting])').first()).toContainText('18:00–19:00');
+  await expect(list.locator('li:has([data-meeting])').first()).toContainText('Küche');
   await expect(page.getByTestId('meetday-grid')).toHaveCount(0);
-  const title = (await list.locator('li').first().locator('.title').innerText()).trim();
-  await list.locator('li').first().getByRole('button').click();
+  const title = (await list.locator('li:has([data-meeting])').first().locator('.title').innerText()).trim();
+  await list.locator('li:has([data-meeting])').first().getByRole('button').click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await page.getByRole('button', { name: /Back|←/ }).first().click();
   await expect(list).toBeVisible();
@@ -167,7 +168,7 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
   await fakeHub(page, { offline: true });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(page.getByTestId('meetday-as-of')).toContainText('without a connection');
-  await expect(list.locator('li').first()).toContainText('18:00–19:00');
+  await expect(list.locator('li:has([data-meeting])').first()).toContainText('18:00–19:00');
 
   // started anew without the PC: the day is still there, as last read
   await page.addInitScript(() => {
@@ -184,7 +185,7 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   await expect(page.getByTestId('meetday-as-of')).toContainText('without a connection');
-  await expect(list.locator('li').first()).toContainText('18:00–19:00');
+  await expect(list.locator('li:has([data-meeting])').first()).toContainText('18:00–19:00');
 });
 
 // A meeting written in the time of Tokyo, on a phone in UTC: the list, the grid of its day and the meeting show 09:00,
@@ -259,4 +260,70 @@ test('a meeting recording stopped while the microphone starts is cancelled: noth
   await page.waitForTimeout(500);
   const sent = await page.evaluate(() => (window as unknown as { __fakeHub: { uploads: FakeUpload[] } }).__fakeHub.uploads);
   expect(sent.filter((u) => u.kind === 'audio')).toHaveLength(1);
+});
+
+// The calendars of other programs the person released on the PC: among the meetings by their time, told apart by the name
+// of their calendar, read only; kept for the time without the PC, gone when the PC gives them no more.
+interface FakeCalendars {
+  __fakeHub: { calendars: { name: string; ok: boolean; events: { title: string }[] }[] | null };
+}
+const reload = async (page: Page, offline: boolean): Promise<void> => {
+  await fakeHub(page, { offline });
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', offline ? 'offline' : 'live');
+};
+const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }));
+
+test('events of the released calendars stand in the day by their time, with their calendar and link', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  const list = page.getByTestId('meetday-list');
+  await expect(list.locator('li')).toHaveText([/08:30–09:00.*Standup.*from Team calendar/s, /Einkauf planen/, /Abwasch absprechen/, /20:00–21:00.*Late call/s]);
+  const standup = list.locator('[data-foreign="cal-1/a"]');
+  await expect(standup.getByRole('link')).toBeHidden();
+  await standup.locator('summary').click();
+  await expect(standup.getByRole('link', { name: 'Open at meet.example.com' })).toHaveAttribute('href', 'https://meet.example.com/standup');
+  await list.locator('[data-foreign="cal-1/b"] summary').click();
+  await expect(list.locator('[data-foreign="cal-1/b"]')).toContainText('No link in the calendar.');
+  expect(await smallTargets(page)).toEqual([]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.content()).not.toContain('SECRET-MARKER');
+  expect(await stored(page)).not.toContain('SECRET-MARKER');
+
+  // The grid keeps to the meetings; the others stand below it.
+  await page.getByTestId('meetday-view').click();
+  await expect(page.getByTestId('meetday-others').locator('li')).toHaveCount(2);
+  await page.getByTestId('meetday-view').click();
+  await page.getByTestId('meetday-next').click();
+  await expect(page.getByTestId('meetday-all-day')).toContainText('Company day');
+  await page.getByTestId('meetday-prev').click();
+  await page.getByTestId('meetday-prev').click();
+  await expect(page.getByTestId('meetday-calendars')).toContainText('today and the next 13 days only');
+});
+
+test('without the PC the released calendars show the last reading with its age, and go when the PC gives none', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  const standup = page.locator('[data-foreign="cal-1/a"]');
+  await expect(standup).toBeVisible();
+  await expect(page.getByTestId('meetday-calendars')).not.toContainText('as of');
+  await reload(page, true);
+  await page.locator('nav.bottom').getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  await expect(standup).toBeVisible();
+  await expect(page.getByTestId('meetday-calendars')).toContainText('Other calendars: as of');
+
+  // One the PC cannot read is said by name.
+  await page.evaluate(() => {
+    const calendar = (window as unknown as FakeCalendars).__fakeHub.calendars![0]!;
+    calendar.ok = false;
+    calendar.events = [];
+  });
+  await reload(page, false);
+  await expect(page.getByTestId('meetday-calendars')).toContainText('Team calendar: not readable on the PC right now.');
+
+  await page.evaluate(() => ((window as unknown as FakeCalendars).__fakeHub.calendars = null));
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByTestId('meetday-calendars')).toHaveText('');
+  expect(await stored(page)).not.toContain('Team calendar');
 });

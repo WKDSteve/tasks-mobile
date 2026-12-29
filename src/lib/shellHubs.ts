@@ -13,6 +13,9 @@ const KNOWN = 'tasks-mobile-hubs';
 /** The databases of one hub, by the names `main.ts` opens them under. */
 const DATABASES = ['view', 'lists', 'orders', 'queue', 'draft', 'files', 'draft-files'];
 
+/** What views keep in `localStorage` out of the vault of one hub (`app.svelte.ts`, `keepWork`). */
+const KEPT = ['day', 'area', 'calendars'].map((what) => `tasks-mobile.worktime-${what}`);
+
 export interface Prefs {
   get(key: string): string | null;
   set(key: string, value: string): void;
@@ -85,6 +88,7 @@ export class Hubs {
   async discardOthers(): Promise<void> {
     const factory = this.factory;
     const gone = this.others();
+    for (const hub of gone) for (const key of KEPT) this.prefs.set(`${key}@${hub}`, '');
     if (factory) {
       // Nothing here holds a connection to another hub's databases (this page was loaded for the current one), so
       // they are deleted at once. Opening one first would keep it: the store of the files never closes.

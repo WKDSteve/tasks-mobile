@@ -86,6 +86,8 @@ export interface FakeControls {
   decisionOther: boolean;
   /** Whether the hub gives a phone the work time (an older one does not), and the entries of all days, with the private area. */
   worktimeRoute: boolean;
+  /** The calendars released to phones; null: a hub without the route. */
+  calendars: FakeCalendar[] | null;
   readonly workEntries: FakeWork[];
   readonly ownAnswers: string[];
   /** A hub without the route of a milestone for devices (before the hub gave it): reading one is refused. */
@@ -484,6 +486,13 @@ function initialFinished(): FinishedFake[] {
 }
 
 /** The local day `days` from now, `YYYY-MM-DD`. */
+export interface FakeCalendar {
+  id: string;
+  name: string;
+  ok: boolean;
+  events: { key: string; date: string; all_day: boolean; start?: string; end?: string; title: string; link?: string }[];
+}
+
 function dayFrom(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -1373,6 +1382,29 @@ export class FakeSource implements DataSource, FakeControls {
     { id: 'kitchen/dec/2026-12-20_tap-washer', area: 'kitchen', title: 'Washer for the tap', question: 'Which washer?', why: 'The old one was this size.', weight: 'normal', decided: '2026-12-20T10:00:00+01:00', options: ['Rubber', 'Ceramic cartridge'], answer: null as number | null, version: 1 },
     { id: 'kitchen/dec/2026-12-21_boiler', area: 'kitchen', title: 'Descale the boiler now', question: 'Now or in spring?', why: 'The water is hard.', weight: 'important', decided: '2026-12-21T10:00:00+01:00', options: ['Now', 'In spring'], answer: null as number | null, version: 1 },
   ];
+
+  calendars: FakeCalendar[] | null = [
+    {
+      id: 'cal-1',
+      name: 'Team calendar',
+      ok: true,
+      events: [
+        { key: 'a', date: dayFrom(0), all_day: false, start: '08:30', end: '09:00', title: 'Standup', link: 'https://meet.example.com/standup' },
+        { key: 'b', date: dayFrom(0), all_day: false, start: '20:00', end: '21:00', title: 'Late call' },
+        { key: 'c', date: dayFrom(1), all_day: true, title: 'Company day' },
+      ],
+    },
+  ];
+
+  /** `calendar_released`: the events of the window, with what the hub would never send, so the page drops it too. */
+  async released(query: string): Promise<unknown> {
+    this.reachable();
+    if (!this.calendars) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    const q = new URLSearchParams(query);
+    const [from, to] = [q.get('from')!, q.get('to')!];
+    const sources = this.calendars.map((s) => ({ ...s, path: 'SECRET-MARKER', events: s.events.filter((e) => e.date >= from && e.date <= to).map((e) => ({ ...e, description: 'SECRET-MARKER' })) }));
+    return { ...HEAD, kind: 'hub.calendar_released', from, to, sources };
+  }
 
   worktimeRoute = true;
   workEntries: FakeWork[] = [];

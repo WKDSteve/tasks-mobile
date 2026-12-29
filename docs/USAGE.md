@@ -328,3 +328,14 @@ connection too, if this view was opened while it ran; if the day was changed on 
 
 The phone sees the times of the entries of the type work in the released areas, nothing else of them: no title, tag or
 note. Beginning needs the level *create*, ending *change*.
+
+## 14. Calendars of other programs
+
+A calendar added on the PC under *Other calendars* (Outlook, for example) is shown on the phone once **On paired phones** is
+switched on for it there. Its events then stand in the day of the meetings by their time, in a dashed frame with the name
+of their calendar, for today and the next 13 days. A tap shows the time and the link; nothing of them can be changed here.
+The phone sends no notice for them: the program they belong to reminds you.
+
+Without the PC the day shows the events as last read, with the time of that reading, for at most 14 days. They are read
+when the day of the meetings is opened. Switched off on the PC, a calendar goes from the phone the next time the day is
+opened with the PC in reach; disconnecting the phone deletes all of them.

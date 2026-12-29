@@ -67,7 +67,10 @@ describe('what is kept for another hub', () => {
     const h = new Hubs({ get: (k) => kept.get(k) ?? null, set: (k, v) => void kept.set(k, v) }, factory);
     h.select(A);
     h.select(B);
+    for (const hub of [A, B]) kept.set(`tasks-mobile.worktime-calendars@${hub}`, 'x');
     await h.discardOthers();
+    // What views keep in localStorage goes too, that of the current hub stays.
+    expect([A, B].map((hub) => kept.get(`tasks-mobile.worktime-calendars@${hub}`))).toEqual(['', 'x']);
     expect(dropped).toContain(`tasks-mobile-orders@${A}`);
     expect(dropped.every((name) => name.endsWith(`@${A}`))).toBe(true);
   });

@@ -74,6 +74,9 @@ const prefs = {
   },
 };
 
+/** Inside the shell every hub shares one origin: what a view keeps is kept per hub, like the databases. */
+const hubPrefs = (all: typeof prefs, suffix: string): typeof prefs => ({ get: (key) => all.get(key + suffix), set: (key, value) => all.set(key + suffix, value) });
+
 async function main(): Promise<void> {
   // The build inside the Tauri shell (`--mode shell`): no address, no service worker, no push, and nothing reaches the
   // network from here; every request and the pairing go over the bridge. The build for the hub drops these lines.
@@ -143,7 +146,7 @@ async function main(): Promise<void> {
     timer: { set: (run, ms) => window.setTimeout(run, ms), clear: (handle) => window.clearTimeout(handle as number) },
     visible: () => document.visibilityState === 'visible',
     // A choice of this device only (the period of the page Lernen).
-    prefs,
+    prefs: __SHELL__ ? hubPrefs(prefs, suffix) : prefs,
     push: __SHELL__ ? undefined : browserPush(navigator, typeof Notification === 'undefined' ? undefined : Notification),
   };
   const state = new AppState(deps);

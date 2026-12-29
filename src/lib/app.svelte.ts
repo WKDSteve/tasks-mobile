@@ -13,7 +13,7 @@ import { AnswerLost, Blocked, HubBusy, HubRefused, NotStarted, Unpaired, Unreach
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
 import type { Shortcut } from './shortcut';
 import type { LocalState, LocalWay } from './localWay';
-import { isFresh, type KeptLists, type KeptOrders, type KeptView, keptMeeting } from './storage';
+import { freshAt, isFresh, type KeptLists, type KeptOrders, type KeptView, keptMeeting } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
 import { addDays } from './dayGrid';
@@ -32,7 +32,7 @@ import type { Shared } from './share';
 const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
-/** What the view of the work time keeps on this phone. */
+/** What the view of the work time and the day of the meetings (the calendars of other programs) keep on this phone. */
 const WORK_PREF = 'tasks-mobile.worktime-';
 
 export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
@@ -312,6 +312,7 @@ export class App {
     if (this.deps.localWay) await (await import('./localWay')).readLocal(this);
     // One too old goes, also when nobody opens it.
     keptBrief(this.deps.now());
+    if (!freshAt(parseInt(this.keptWork('calendars') ?? ''), this.deps.now())) this.keepWork('calendars', '');
     let kept = await this.deps.viewStore.load();
     if (kept && !isFresh(kept, this.deps.now())) {
       // Too old to stand for the vault: gone, not shown (MOB-08, MSEC-12).
@@ -378,6 +379,8 @@ export class App {
       this.connect(result.token);
       return true;
     }
+    // The PC took the pairing back: the events of other programs' calendars are not for this phone any more.
+    this.keepWork('calendars', '');
     this.token = null;
     this.source = null;
     this.connection = 'offline';
@@ -1330,15 +1333,23 @@ export class App {
 
   /** The work entries of a day, for their view, which checks them. */
   worktime(date: string): Promise<unknown> {
-    return this.unchecked((source) => source.worktime(date));
+    return this.toKeep((source) => source.worktime(date));
   }
 
-  /** What the view of the work time keeps on this phone: its last reading of a day, and the area chosen. */
-  keptWork(what: 'day' | 'area'): string | null {
+  /** The events of the calendars released to phones, for the day of the meetings, which checks them. */
+  released(query: string): Promise<unknown> {
+    return this.toKeep((source) => source.released(query));
+  }
+
+  /**
+   * What views keep on this phone: the last reading of the work time of a day, the area chosen there, and the events of
+   * the released calendars (`released.ts`).
+   */
+  keptWork(what: 'day' | 'area' | 'calendars'): string | null {
     return this.deps.prefs?.get(WORK_PREF + what) || null;
   }
 
-  keepWork(what: 'day' | 'area', value: string): void {
+  keepWork(what: 'day' | 'area' | 'calendars', value: string): void {
     this.deps.prefs?.set(WORK_PREF + what, value);
   }
 
@@ -1455,6 +1466,14 @@ export class App {
       const orders = kept?.orders.filter((o) => isFresh(o, this.deps.now()) && view.areas.some((a) => a.name === o.area)) ?? [];
       return kept && orders.length === kept.orders.length ? kept : { orders };
     });
+  }
+
+  /** The same for an answer its view keeps: disconnected meanwhile, nothing goes back onto the phone just emptied. */
+  private async toKeep(read: (source: DataSource) => Promise<unknown>): Promise<unknown> {
+    const epoch = this.deviceEpoch;
+    const doc = await this.unchecked(read);
+    if (epoch !== this.deviceEpoch) throw new Unreachable();
+    return doc;
   }
 
   private unchecked(read: (source: DataSource) => Promise<unknown>): Promise<unknown> {
@@ -1895,6 +1914,7 @@ export class App {
     await this.deps.viewStore.clear();
     this.keepWork('day', '');
     this.keepWork('area', '');
+    this.keepWork('calendars', '');
     forgetBrief();
     this.briefOffered = false;
     await this.queue.clear();

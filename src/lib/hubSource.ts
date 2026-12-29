@@ -13,6 +13,8 @@ import type { CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DataClass,
 export const READ_TIMEOUT_MS = 15_000;
 /** How long a write may take; after that its fate is unknown (`AnswerLost`). */
 export const WRITE_TIMEOUT_MS = 30_000;
+/** How long the calendars of other programs may take: the hub asks their links first, for up to 50 s. */
+export const CALENDAR_TIMEOUT_MS = 60_000;
 /** How long a file may take on its way (a voice note over a slow tunnel); after that its fate is unknown. */
 export const UPLOAD_TIMEOUT_MS = 120_000;
 /** How many alternatives the page asks `next` for (the hub allows 0 to 10). */
@@ -60,10 +62,10 @@ export class HubSource implements DataSource {
     this.client.setToken(token);
   }
 
-  private async read(path: string): Promise<unknown> {
+  private async read(path: string, limit = READ_TIMEOUT_MS): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.client.request(path, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+      response = await this.client.request(path, { signal: AbortSignal.timeout(limit) });
     } catch (error) {
       throw new Unreachable(error);
     }
@@ -213,6 +215,10 @@ export class HubSource implements DataSource {
 
   worktime(date: string): Promise<unknown> {
     return this.read(`/api/tasks/worktime?date=${encodeURIComponent(date)}`);
+  }
+
+  released(query: string): Promise<unknown> {
+    return this.read(`/api/tasks/calendar_released?${query}`, CALENDAR_TIMEOUT_MS);
   }
 
   workOrder(area: string, variant: string): Promise<unknown> {

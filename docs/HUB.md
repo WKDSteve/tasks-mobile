@@ -91,6 +91,10 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   kept on the phone. "Work from now" is `time_add` of `ops` with `area`, `date` and `entry` `{"type": "work", "start":
   "HH:MM", "open": true}`, or `"end"` in the place of `open` when both were pressed without the PC, at the level
   `create`; "End now" is `time_set` with `patch` `{"end": "HH:MM"}` and `if_match`, at the level `change`);
+  `/api/tasks/calendar_released?from=&to=&tz=` (`hub.calendar_released`: the calendars of other programs released to phones,
+  of each `id`, `name`, `ok` and `events` with `key`, `date`, `all_day`, `start`, `end`, `title`, `link`; the page asks for
+  today and the next 13 days when the day of the meetings is open, waits up to 60 s, and keeps the last reading. A hub
+  that answers `403 not_for_devices` or `404` gives none, and the page deletes what it kept);
   `POST /api/tasks/ops` (one operation per request), `POST /api/tasks/testing_start` (with `x-device-confirm`, the
   device's confirmation of that very request), `POST /api/tasks/upload?id=` (a file of a captured task, after the
   `new`, or of an open task; the body is the file, `X-Upload-Name` its name; with `kind=image` or `kind=audio` a photo or a voice note of a

@@ -88,6 +88,7 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       workOrder: (area, variant) => gate(() => fake.workOrder(area, variant)),
       decisions: () => gate(() => fake.decisions()),
       worktime: (date) => gate(() => fake.worktime(date)),
+      released: (query) => gate(() => fake.released(query)),
       reorder: (id, op, dry) => gate(() => fake.reorder(id, op, dry)),
       contact: (id) => gate(() => fake.contact(id)),
       lists: () => gate(() => fake.lists()),
@@ -3007,5 +3008,68 @@ describe('the short report on the phone', () => {
     await app.start(null);
     expect(held.has(KEY)).toBe(false);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('the released calendars kept on the phone', () => {
+  const kept = (at: Date) => `${at.getTime()} {"zone":"UTC","read":{}}`;
+  const KEY = 'tasks-mobile.worktime-calendars';
+  function withPrefs(value: string): { held: Map<string, string>; prefs: AppDeps['prefs'] } {
+    const held = new Map([[KEY, value]]);
+    return { held, prefs: { get: (k) => held.get(k) ?? null, set: (k, v) => void held.set(k, v) } };
+  }
+
+  it('go at a start after 14 days, also when the day is never opened', async () => {
+    const d = deps(new FakeSource());
+    const young = withPrefs(kept(new Date(d.now().getTime() - 13 * 86_400_000)));
+    await new App({ ...d, prefs: young.prefs }).start(null);
+    expect(young.held.get(KEY)).not.toBe('');
+    const old = withPrefs(kept(new Date(d.now().getTime() - 15 * 86_400_000)));
+    await new App({ ...deps(new FakeSource()), prefs: old.prefs }).start(null);
+    expect(old.held.get(KEY)).toBe('');
+  });
+
+  it('go when the phone is disconnected here, and when the PC took the pairing back', async () => {
+    const here = deps(new FakeSource());
+    const mine = withPrefs(kept(here.now()));
+    const app = new App({ ...here, prefs: mine.prefs });
+    await app.start(null);
+    expect(mine.held.get(KEY)).not.toBe('');
+    await app.forget();
+    expect(mine.held.get(KEY)).toBe('');
+
+    // Taken back while the page is open, and before a start (the device key is refused, or gone).
+    const device = fakeDevice(true);
+    const dead = new Set<string | null>();
+    const fake = new FakeSource();
+    const there = deps(fake, { fake: false, device, source: sourceFor(fake, dead) });
+    const lost = withPrefs(kept(there.now()));
+    const open = new App({ ...there, prefs: lost.prefs });
+    await open.start(null);
+    expect(lost.held.get(KEY)).not.toBe('');
+    dead.add(String(device.logins).padStart(64, '0'));
+    device.revoked = true;
+    await open.refresh();
+    expect(open.screen).toBe('pair');
+    expect(lost.held.get(KEY)).toBe('');
+
+    const never = withPrefs(kept(there.now()));
+    await new App({ ...deps(new FakeSource(), { fake: false, device: fakeDevice(false) }), prefs: never.prefs }).start(null);
+    expect(never.held.get(KEY)).toBe('');
+  });
+
+  it('an answer under way while the phone is disconnected is given to no view', async () => {
+    const fake = new FakeSource();
+    let answer = (_doc: unknown): void => {};
+    fake.released = () => new Promise((resolve) => (answer = resolve));
+    const app = new App(deps(fake));
+    await app.start(null);
+    const read = app.released('').then(
+      () => 'given',
+      () => 'refused',
+    );
+    await app.forget();
+    answer({});
+    expect(await read).toBe('refused');
   });
 });
