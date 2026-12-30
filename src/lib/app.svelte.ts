@@ -14,6 +14,7 @@ import { AnswerLost, Blocked, HubBusy, HubRefused, NotStarted, Unpaired, Unreach
 import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './learn';
 import type { Shortcut } from './shortcut';
 import type { LocalState, LocalWay } from './localWay';
+import type { MirrorState, MirrorWay } from './mirrorWay';
 import { freshAt, isFresh, type KeptLists, type KeptOrders, type KeptView, keptMeeting } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
@@ -36,6 +37,9 @@ const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 /** What the view of the work time and the day of the meetings (the calendars of other programs) keep on this phone. */
 const WORK_PREF = 'tasks-mobile.worktime-';
 
+/** The way "Mirror" at work, loaded only where the page has it. */
+const mirrorPart = () => import('./mirror');
+
 export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'questions' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
 export type Connection = 'checking' | 'live' | 'offline';
 
@@ -48,6 +52,8 @@ export interface AppDeps {
   fake: boolean;
   /** The way "folder or repository on the phone" (`localWay.ts`); without it the page offers nothing of that way. */
   localWay?: LocalWay;
+  /** The way "Mirror" (`mirrorWay.ts`); without it the page offers nothing of that way. */
+  mirrorWay?: MirrorWay | undefined;
   viewStore: CacheStore<KeptView>;
   queueStore: QueueStore;
   /** The ids and titles of the lists, so that an entry can be written without the PC after a restart. */
@@ -213,12 +219,14 @@ export class App {
 
   /** The way "folder or repository on the phone" as set up on this phone (`null`: not set up, or not offered). */
   local = $state<LocalState | null>(null);
-  /** A task was just made in that way and its changes can go out: how many, for the question "send now?". */
+  /** The way "Mirror" as it is in use on this phone (`null`: not in use, or not offered). */
+  mirror = $state<MirrorState | null>(null);
+  /** Something new was just made in one of these ways and can go out: how many changes, for the question "send now?". */
   sendAsk = $state<number | null>(null);
 
   readonly queue: WriteQueue;
   private token: string | null = null;
-  private source: DataSource | null = null;
+  source: DataSource | null = null;
 
   constructor(private readonly deps: AppDeps) {
     this.queue = new WriteQueue(
@@ -258,7 +266,7 @@ export class App {
       return;
     }
     if (left) {
-      if (left.state !== 'waiting' && left.state !== 'sending') {
+      if (left.state !== 'waiting' && left.state !== 'sending' && left.state !== 'sent') {
         this.notice = { key: 'capture.not_taken', params: notice.params, tone: 'error' };
       }
       return;
@@ -299,6 +307,21 @@ export class App {
     return this.deps.localWay;
   }
 
+  /** The way "Mirror", where this page has one; what it does (`mirror.ts`) is loaded only then. */
+  get mirrorWay(): MirrorWay | undefined {
+    return this.deps.mirrorWay;
+  }
+
+  get prefs(): AppDeps['prefs'] {
+    return this.deps.prefs;
+  }
+
+  /** Read from another source from now on (null: none yet); an answer of the one before is dropped. */
+  switchSource(source: DataSource | null): void {
+    this.deviceEpoch += 1;
+    this.source = source;
+  }
+
   /** The areas new tasks may go to. */
   get areas(): string[] {
     return this.view?.areas.map((a) => a.name) ?? [];
@@ -311,11 +334,12 @@ export class App {
   async start(pairingCode: string | null): Promise<void> {
     await this.restoreForm();
     if (this.deps.localWay) await (await import('./localWay')).readLocal(this);
+    if (this.deps.mirrorWay) (await mirrorPart()).resumeMirror(this);
     // One too old goes, also when nobody opens it.
     keptBrief(this.deps.now());
     if (!freshAt(parseInt(this.keptWork('calendars') ?? ''), this.deps.now())) this.keepWork('calendars', '');
     let kept = await this.deps.viewStore.load();
-    if (kept && !isFresh(kept, this.deps.now())) {
+    if (kept && !isFresh({ at: kept.readAt ?? kept.at }, this.deps.now())) {
       // Too old to stand for the vault: gone, not shown (MOB-08, MSEC-12).
       await this.deps.viewStore.clear();
       kept = null;
@@ -336,17 +360,16 @@ export class App {
     await this.writeOrders((kept) => kept && { orders: kept.orders.filter((o) => isFresh(o, this.deps.now())) });
     await this.queue.load(kept ? new Set(kept.view.areas.map((a) => a.name)) : null);
     await this.readPush();
-    if (this.deps.fake) {
-      this.connect(null);
-    } else if (pairingCode !== null) {
-      await this.pair(pairingCode, DEFAULT_DEVICE_NAME);
-      return;
-    } else if (!(await this.login())) {
-      // No hub at the start: the device waits for its login, and the next try is planned like after any run.
-      this.planRetry();
-      return;
-    }
-    await this.refresh();
+    if (pairingCode !== null && !this.deps.fake) await this.pair(pairingCode, DEFAULT_DEVICE_NAME);
+    else await this.enter();
+  }
+
+  /** Read from the hub of this phone, unless another source is in use. */
+  async enter(): Promise<void> {
+    if (this.deps.fake && !this.source) this.connect(null);
+    // No hub at the start: the device waits for its login, and the next try is planned like after any run.
+    if (this.source || (await this.login())) await this.refresh();
+    else this.planRetry();
   }
 
   /**
@@ -414,6 +437,7 @@ export class App {
     }
     try {
       const token = await this.deps.device.pair(clean, name.trim() === '' ? DEFAULT_DEVICE_NAME : name.trim());
+      if (this.mirror) (await mirrorPart()).mirrorOff(this);
       this.connect(token);
       this.notice = null;
       this.screen = 'today';
@@ -451,6 +475,8 @@ export class App {
       return;
     }
     if (error instanceof ShapeError) this.notice = { key: 'error.shape', tone: 'error' };
+    // the page's own words (`mirror.ts`), not the PC's
+    else if (error instanceof HubRefused && error.code === 'mirror') this.notice = { key: 'error.say', params: { text: error.message }, tone: 'error' };
     // the code goes with it: a phone gets no words of the engine (the hub cuts them), the page says the code in its own
     else if (error instanceof HubRefused) this.notice = { key: 'error.refused', params: { message: error.message, code: error.code }, tone: 'error' };
     else this.notice = { key: 'error.refused', params: { message: error instanceof Error ? error.message : String(error) }, tone: 'error' };
@@ -488,7 +514,7 @@ export class App {
 
   /** Whether there is a hub to ask again: a session, or a device whose login is still to be made. */
   get canRetry(): boolean {
-    return this.paired || this.loginPending;
+    return this.paired || this.loginPending || this.mirror !== null;
   }
 
   /** After a run: offline in front, the next try is set (one at a time); live, the waits start over. */
@@ -535,6 +561,8 @@ export class App {
     if (!this.source && this.loginPending && !(await this.login())) return;
     const source = this.source;
     if (!source) return;
+    // Unpaired, or on another source, while an answer was on its way: nothing of it is shown or kept.
+    const epoch = this.deviceEpoch;
     this.connection = 'checking';
     try {
       const hello = await source.hello();
@@ -542,29 +570,30 @@ export class App {
       this.engineProblem = hello.engineReady ? null : (hello.engineProblem ?? '?');
       this.capabilities = hello.capabilities;
       await this.readLevel(source);
-      const report = await this.queue.flush(source);
-      if (report.stopped === 'unpaired') {
+      // Through the mirror a change goes out when the person says so, or each at once if they chose that.
+      const report = !this.mirror || this.mirror.always ? await this.queue.flush(source) : null;
+      if (report?.stopped === 'unpaired') {
         if (retry && (await this.renew())) return this.load(false);
         // No hub to ask, or one with too many logins right now: the device is kept and asked again (`planRetry`).
         if (this.screen !== 'pair' && !this.loginPending) this.unpaired();
         return;
       }
-      // Unpaired while an answer was on its way: nothing of it is shown or kept, the phone was just emptied.
-      const epoch = this.deviceEpoch;
       const view = await source.vault();
       if (epoch !== this.deviceEpoch) return;
       this.view = view;
-      this.viewAt = this.deps.now().toISOString();
+      const readAt = this.deps.now().toISOString();
+      this.viewAt = source.asOf ?? readAt;
+      const kept: KeptView = { view, at: this.viewAt, ...(source.asOf ? { readAt } : {}) };
       this.fromFile = false;
       this.connection = 'live';
       // An error of the hub said before (`error.*`) is over once the hub answered in full. What a write came to (not
       // taken, a file that waits) stays until the person moves on: it is about the write, not about the hub.
       if (this.notice?.tone === 'error' && this.notice.key.startsWith('error.')) this.notice = null;
-      await this.deps.viewStore.save({ view, at: this.viewAt });
+      await this.deps.viewStore.save(kept);
       await this.pruneOrders(view);
       await this.readMeetings(source);
       if (epoch !== this.deviceEpoch) return;
-      if (this.meetings && !this.fromFile) await this.deps.viewStore.save({ view, at: this.viewAt, meetings: this.meetings.map(keptMeeting) });
+      if (this.meetings && !this.fromFile) await this.deps.viewStore.save({ ...kept, meetings: this.meetings.map(keptMeeting) });
       if (this.listsKept) await this.readLists();
       if (this.screen === 'checklist' && this.openedList) await this.readList(this.openedList);
       await this.renewPush(source);
@@ -802,6 +831,7 @@ export class App {
       this.notice = { key: 'file.read_only', tone: 'info' };
       return false;
     }
+    if (this.mirror && !(await mirrorPart()).takes(this, 'meeting_file', 1)) return false;
     if (!this.may('change')) {
       this.notice = { key: 'task.not_allowed', tone: 'error' };
       return false;
@@ -1099,7 +1129,8 @@ export class App {
       this.learnSteps = read.steps;
       this.learnPartial = read.partial;
       this.learnNoSteps = false;
-      this.learnTicked = new Set();
+      // A tick that still waits for its answer is not in what was read: that path stays ticked.
+      this.learnTicked = new Set(this.queue.items.flatMap(({ op, state }) => (op.op === 'node_set' && state !== 'conflict' && state !== 'refused' ? [op.id] : [])));
     } catch (error) {
       // A hub that keeps them on the PC: the page says so and shows the rest.
       if (error instanceof HubRefused) this.learnNoSteps = true;
@@ -1653,6 +1684,7 @@ export class App {
       this.notice = { key: 'file.read_only', tone: 'info' };
       return null;
     }
+    if (this.mirror && !(await mirrorPart()).takes(this, op.op, files.length)) return null;
     // A file of a new task is an upload, which changes the task: `change`.
     if (!allows(this.rights, op) || (files.length > 0 && !this.may('change'))) {
       this.notice = { key: 'task.not_allowed', tone: 'error' };
@@ -1674,7 +1706,8 @@ export class App {
       else this.notice = { key: 'queue.full', tone: 'error' };
       return null;
     }
-    if (this.source && this.connection !== 'offline') await send();
+    if (this.mirror) await (await mirrorPart()).queued(this, item);
+    else if (this.source && this.connection !== 'offline') await send();
     return item;
   }
 
@@ -1747,7 +1780,7 @@ export class App {
       else if (!left) {
         this.notice = { key: 'capture.created', params, tone: 'info' };
         if (this.local) await (await import('./localWay')).askToSend(this);
-      } else if (left.state === 'waiting' || left.state === 'sending') {
+      } else if (left.state === 'waiting' || left.state === 'sending' || left.state === 'sent') {
         this.notice = { key: 'capture.queued', params, tone: 'info', op: item.clientOpId, files: keys };
       }
       else this.notice = { key: 'capture.not_taken', params, tone: 'error' };
@@ -1889,12 +1922,13 @@ export class App {
   }
 
   async sendNow(): Promise<void> {
-    await this.refresh();
+    if (this.mirror) await (await mirrorPart()).sendMirror(this);
+    else await this.refresh();
   }
 
   async retry(clientOpId: string): Promise<void> {
     await this.queue.retry(clientOpId);
-    await this.refresh();
+    await this.sendNow();
   }
 
   async drop(clientOpId: string): Promise<void> {
@@ -1952,6 +1986,7 @@ export class App {
     this.fromFile = false;
     // The token and the working copy of the way "folder or repository on the phone" go with the rest.
     this.sendAsk = null;
+    if (this.deps.mirrorWay && !(await (await mirrorPart()).forgetMirror(this))) left = true;
     if (this.deps.localWay && !(await (await import('./localWay')).forgetLocal(this))) left = true;
     this.rights = DEFAULT_RIGHTS;
     this.level = null;

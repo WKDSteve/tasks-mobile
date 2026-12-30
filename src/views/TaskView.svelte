@@ -11,6 +11,7 @@
   import { everyOf, roundOf, waitsFor } from '../lib/routine';
   import { remindPatch } from '../lib/remind';
   import { dayText } from '../lib/format';
+  import MirrorPart from './MirrorPart.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -129,7 +130,9 @@
           {/if}
         </div>
       </form>
-      {#if !__SHELL__ && !app.fromFile}
+      {#if app.mirror}
+        <MirrorPart {app} part="files" />
+      {:else if !__SHELL__ && !app.fromFile}
         {#await import('./TaskAttach.svelte') then attach}<attach.default {app} {t} {task} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
       {/if}
     {/if}

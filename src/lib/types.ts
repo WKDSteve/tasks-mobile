@@ -482,7 +482,8 @@ export type OpErrorCode =
 
 /** What the engine said to one write. */
 export type OpOutcome =
-  | { ok: true; id: string | null; routinesStarted?: RoutineStarted[] }
+  /** `sent`: it lies where the PC looks later (`mirror.ts`); nothing was carried out yet. */
+  | { ok: true; id: string | null; routinesStarted?: RoutineStarted[]; sent?: true }
   | { ok: false; code: OpErrorCode; message: string; retryable: boolean };
 
 /** What finishing a task would do, and the word that confirms exactly that. */

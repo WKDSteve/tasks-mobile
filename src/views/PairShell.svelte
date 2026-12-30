@@ -8,6 +8,7 @@
   import { pairingLinkOf } from '../lib/shellDevice';
   import { shellText, type ShellTextKey } from '../lib/shellTexts';
   import ExportPick from './ExportPick.svelte';
+  import MirrorPart from './MirrorPart.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
   const st = (key: ShellTextKey, params?: Record<string, string | number>) => shellText(lang, key, params);
@@ -101,5 +102,8 @@
     <input id="pair-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="words" translate="no" placeholder={DEFAULT_DEVICE_NAME} bind:value={name} />
     <p><button type="submit" disabled={sending}>{t('pair.go')}</button></p>
   </form>
+  {#if app.mirrorWay}
+    <MirrorPart {app} part="card" />
+  {/if}
   <ExportPick {app} {t} />
 </section>

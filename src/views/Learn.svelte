@@ -8,9 +8,11 @@
   // one tap away. Texts of the paths are untrusted: text only, hidden characters made visible.
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
-  import type { Translate } from '../lib/i18n';
+  import { chooseLang, type Translate } from '../lib/i18n';
   import { changeOf, knownDays, knowsAll, LEARN_PERIODS, sumSpan, type Figures, type LearnPeriod } from '../lib/learn';
   import type { LearnStep } from '../lib/types';
+  import { mirrorTexts } from '../lib/mirrorTexts';
+  import MirrorWords from './MirrorWords.svelte';
   import QuestionsTile from './QuestionsTile.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
@@ -111,7 +113,7 @@
     </dl>
     {#if app.connection === 'live'}
       <p class="muted" role="note" data-testid="learn-note">
-        {#if app.learnNoSeries}{t('learn.no_series')}{:else if series}{t('learn.series_none')}{:else}{t('learn.reading')}{/if}
+        {#if app.learnNoSeries}{app.mirror ? mirrorTexts(chooseLang(navigator.languages))('missing.part') : t('learn.no_series')}{:else if series}{t('learn.series_none')}{:else}{t('learn.reading')}{/if}
       </p>
     {/if}
   {:else}
@@ -154,7 +156,9 @@
 
 <section class="tile" aria-labelledby="learn-next">
   <h3 id="learn-next">{t('learn.next')}</h3>
-  {#if app.learnNoSteps}
+  {#if app.learnNoSteps && app.mirror}
+    <MirrorWords say="missing.part" />
+  {:else if app.learnNoSteps}
     <p class="muted">{t('learn.next.no_hub')}</p>
   {:else if app.learnSteps === null}
     {#if app.connection === 'live'}<p class="muted" role="status">{t('paths.loading')}</p>{/if}

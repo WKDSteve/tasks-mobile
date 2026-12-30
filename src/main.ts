@@ -103,6 +103,7 @@ async function main(): Promise<void> {
 
   let makeSource: (token: string | null) => DataSource;
   let localWay: AppDeps['localWay'];
+  let mirrorWay: AppDeps['mirrorWay'];
   if (__FAKE__) {
     // Only in the build `--mode fake`; the production build has no synthetic vault in it (e2e/bundle.spec.ts).
     const { FakeSource } = await import('./lib/fakeSource');
@@ -113,6 +114,10 @@ async function main(): Promise<void> {
     const { FakeLocalWay } = await import('./lib/fakeLocalWay');
     localWay = new FakeLocalWay(fake, () => new Date());
     (window as unknown as { __fakeLocal: unknown }).__fakeLocal = localWay;
+    // Nothing carries the way "Mirror" yet either.
+    const { FakeMirror } = await import('./lib/fakeMirror');
+    mirrorWay = new FakeMirror(fake, () => new Date());
+    (window as unknown as { __fakeMirror: unknown }).__fakeMirror = mirrorWay;
   } else if (__SHELL__) {
     makeSource = () => shell!.source;
   } else {
@@ -130,6 +135,7 @@ async function main(): Promise<void> {
     ...(__SHELL__ ? { linkOf: shell!.linkOf, scan: shell!.scan, paste: shell!.paste } : {}),
     fake: __FAKE__,
     ...(localWay ? { localWay } : {}),
+    mirrorWay,
     listStore: db ? listStore(db, suffix) : memoryStore(),
     orderStore: db ? orderStore(db, suffix) : memoryStore(),
     viewStore: db ? viewStore(db, suffix) : memoryStore(),

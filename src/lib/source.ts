@@ -75,8 +75,10 @@ export class AnswerLost extends Error {
 }
 
 export interface DataSource {
-  /** `hub` or `fake`: the page names it, so a test page is never mistaken for the real vault. */
-  readonly kind: 'hub' | 'fake';
+  /** `hub` or `fake`: the page names it, so a test page is never mistaken for the real vault; `mirror`: `mirror.ts`. */
+  readonly kind: 'hub' | 'fake' | 'mirror';
+  /** From when what it gives is (ISO time), for a source that does not answer with the state of now. */
+  readonly asOf?: string | undefined;
   hello(): Promise<HubHello>;
   /** The level this device has now (`HubRefused` from a hub that does not tell it). */
   level(): Promise<Right>;
