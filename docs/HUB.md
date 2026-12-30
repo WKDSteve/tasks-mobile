@@ -119,6 +119,13 @@ a list of fields that carry nothing of another task; a snapshot gets a `rev` of 
 The page still drops what is not of a released class (the tasks and areas, the picks of `next`, the counts) as a
 second wall, and the export file (`tasks-hub phone export`) is cut by the same code.
 
+The page can also read such a document from a mirror (`src/lib/mirrorWay.ts`; no build but the fake one offers it, and
+the hub writes and answers nothing of the kind yet). The shape the page reads is provisional: the export file with an
+optional `documents` beside it (the answers of `paths`, `learn_next`, `meetings`, `contacts`, and per id `task`, `path`,
+`meeting`, `contact`), and per wish one result `{ kind: "tasks.wish_result", schema: 1, id, outcome: "applied" |
+"conflict" | "refused", code?, message?, current? }`. Every id and area in `documents` must be of a released area: the
+page refuses the whole document at the first that is not, so the hub has to cut references too.
+
 ## 3. Devices (MOB-03, MOB-04) — done
 
 A key per paired phone (made by the page, not extractable), listed and revocable one by one on the PC

@@ -204,6 +204,27 @@ The page refuses a file that holds anything of another class, or that is older t
 list with "From a file: as of ...", read only: creating, changing and finishing say that they need the PC. Once the
 phone is paired and reaches the hub, the hub's list takes the place of the file.
 
+### A mirror instead of a file
+
+**Not offered yet**: neither the page the hub serves nor the Android app shows this way, because the parts outside the
+page (the transport, and what carries the wishes out on the PC) are not there. It can be tried with synthetic data in
+the fake build (`pnpm build:fake`). What it does there:
+
+**Set up the mirror** under **Waiting** (or on the pairing screen) makes the page read the last state the PC left at a
+place both reach. The status bar says from when it is, however old. *Today*, the list, a task, meetings, contacts and
+learning paths come from it; what it does not hold is said, not shown as empty. The page refuses the whole document when
+any part of it names an area of another class.
+
+A new task, an answer, a status, a reminder, a line of the minutes, a contact and a learning point are kept on the phone as
+wishes. After something new the page asks **Saved. Send now?** (**Send** or **Later**; no question without a network);
+**Send n wishes** on *Today* sends the rest, and **Always send at once** under **Waiting** does it without asking.
+*Sent* is not done: the wish stays under **Waiting** until the PC answered. A conflict shows what the PC has now and
+overwrites nothing. Two changes of the same task before the PC answered: the second is likely a conflict, and the page
+says so. Dropping a sent wish takes it off the list only; the PC may still carry it out.
+
+Files (photos, voice notes), finishing a task, lists, work time, the work order and test runs need a connection to the PC.
+**Back to the PC** ends the use of the mirror, **Disconnect and delete the data** deletes what it keeps on the phone.
+
 ## 8. Disconnect
 
 **Disconnect and delete the data** (at the bottom of **Waiting**, after a question) removes the device key, the kept list
