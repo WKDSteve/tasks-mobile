@@ -84,6 +84,12 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
 
   await home(page, 'Learn');
   await look(page, 'learn', '[data-testid="learn-all-paths"]');
+  await page.getByTestId('learn-questions-open').click();
+  await look(page, 'questions', '[data-testid="questions-start"]');
+  await page.getByTestId('questions-start').click();
+  await page.getByTestId('question-compare').click();
+  await look(page, 'question-card', '[data-testid="question-known"]');
+  await home(page, 'Learn');
   await page.getByTestId('learn-all-paths').click();
   await look(page, 'paths', '[data-testid="paths"]');
   await page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click();

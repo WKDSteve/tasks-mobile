@@ -29,12 +29,12 @@ export async function open(page: Page, path = '/', screen: 'list' | 'start' = 'l
 /** Control the synthetic hub of the page (only in the fake build). */
 export async function fakeHub(
   page: Page,
-  change: { offline?: boolean; loseNextAnswer?: boolean; loseNextUploadAnswer?: boolean; touch?: string; holdTasks?: boolean; releaseTasks?: boolean; deviceLevel?: string | null; runEnd?: Record<string, unknown>; statusOnlyHub?: boolean; requiresCut?: boolean; milestoneRoute?: boolean; finishedRoute?: boolean; reportRoute?: boolean; reportFails?: boolean; orderRoute?: boolean; orderFails?: boolean; forgetSessionOnFinished?: boolean; finishedPartial?: boolean; busyOnFinished?: number; testingProblem?: string | null; pathNeedsResult?: boolean; decisionOther?: boolean },
+  change: { offline?: boolean; loseNextAnswer?: boolean; loseNextUploadAnswer?: boolean; touch?: string; holdTasks?: boolean; releaseTasks?: boolean; deviceLevel?: string | null; runEnd?: Record<string, unknown>; statusOnlyHub?: boolean; requiresCut?: boolean; milestoneRoute?: boolean; finishedRoute?: boolean; reportRoute?: boolean; reportFails?: boolean; orderRoute?: boolean; orderFails?: boolean; forgetSessionOnFinished?: boolean; finishedPartial?: boolean; busyOnFinished?: number; testingProblem?: string | null; pathNeedsResult?: boolean; decisionOther?: boolean; questionRoute?: boolean; questionEngine?: boolean; questionsFail?: boolean; dropNextAnswer?: boolean; questionLimit?: number },
 ): Promise<void> {
   await page.evaluate((c) => {
     const hub = (
       window as unknown as {
-        __fakeHub: { offline: boolean; loseNextAnswer: boolean; loseNextUploadAnswer: boolean; holdTasks: boolean; deviceLevel: string | null; runEnd: Record<string, unknown>; statusOnlyHub: boolean; requiresCut: boolean; milestoneRoute: boolean; finishedRoute: boolean; reportRoute: boolean; reportFails: boolean; orderRoute: boolean; orderFails: boolean; forgetSessionOnFinished: boolean; finishedPartial: boolean; busyOnFinished: number; testingProblem: string | null; pathNeedsResult: boolean; decisionOther: boolean; ownAnswers: string[]; touch(id: string): void; releaseTasks(): void };
+        __fakeHub: { offline: boolean; loseNextAnswer: boolean; loseNextUploadAnswer: boolean; holdTasks: boolean; deviceLevel: string | null; runEnd: Record<string, unknown>; statusOnlyHub: boolean; requiresCut: boolean; milestoneRoute: boolean; finishedRoute: boolean; reportRoute: boolean; reportFails: boolean; orderRoute: boolean; orderFails: boolean; forgetSessionOnFinished: boolean; finishedPartial: boolean; busyOnFinished: number; testingProblem: string | null; pathNeedsResult: boolean; decisionOther: boolean; questionRoute: boolean; questionEngine: boolean; questionsFail: boolean; dropNextAnswer: boolean; questionLimit: number; ownAnswers: string[]; touch(id: string): void; releaseTasks(): void };
       }
     ).__fakeHub;
     if (c.offline !== undefined) hub.offline = c.offline;
@@ -59,6 +59,11 @@ export async function fakeHub(
     if (c.testingProblem !== undefined) hub.testingProblem = c.testingProblem;
     if (c.pathNeedsResult !== undefined) hub.pathNeedsResult = c.pathNeedsResult;
     if (c.decisionOther !== undefined) hub.decisionOther = c.decisionOther;
+    if (c.questionRoute !== undefined) hub.questionRoute = c.questionRoute;
+    if (c.questionEngine !== undefined) hub.questionEngine = c.questionEngine;
+    if (c.questionsFail !== undefined) hub.questionsFail = c.questionsFail;
+    if (c.dropNextAnswer !== undefined) hub.dropNextAnswer = c.dropNextAnswer;
+    if (c.questionLimit !== undefined) hub.questionLimit = c.questionLimit;
   }, change);
 }
 

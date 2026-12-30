@@ -1,6 +1,7 @@
 // The hub of tasks-desktop as the data source. The transport (the bearer token, no cookie, no cache, no referrer) is
 // the kit's `HubClient`; this file maps the routes and turns every failure into one of the errors of `source.ts`.
 
+import type { QuestionOp } from './questions';
 import type { ReorderOp } from './reorder';
 import { HubClient } from 'appkit-ui/client';
 import { areaClasses, codePlaces, contactDetail, contactList, listDetail, listList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, OP_ERROR_CODES, opOutcome, pathDetail, pathList, pathMapData, taskDetail, testingRun, testingSheets, vaultView } from './parse';
@@ -260,7 +261,20 @@ export class HubSource implements DataSource {
     return opOutcome(await this.body(response));
   }
 
-  async reorder(clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown> {
+  reorder(clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown> {
+    return this.sendOp(clientOpId, op, dryRun);
+  }
+
+  questions(path?: string): Promise<unknown> {
+    return this.read(`/api/tasks/learn_questions?all=1${path === undefined ? '' : `&path=${idParam(path)}`}`);
+  }
+
+  answerQuestion(clientOpId: string, op: QuestionOp): Promise<unknown> {
+    return this.sendOp(clientOpId, op, false);
+  }
+
+  /** An operation sent at once whose answer its view reads; a refusal of the engine comes as such an answer. */
+  private async sendOp(clientOpId: string, op: ReorderOp | QuestionOp, dryRun: boolean): Promise<unknown> {
     const response = await this.send('/api/tasks/ops', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

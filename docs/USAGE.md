@@ -235,6 +235,27 @@ The next step on **Learn** carries no note: an exercise point that asks for a pr
 step. Where the engine on the PC says so (`needs_result`), such a step has no **Learned** but **Enter the result**,
 which opens its path with the sheet of the exercise; an older PC shows **Learned**, and the tick is refused there.
 
+### Question cards
+
+Where the engine on the PC asks the questions of a self check one by one (`## Selbstcheck` of a path), **Learn** says how
+many are due today, and **To the question cards** opens them:
+
+- **Answer the due questions** goes through them card by card. **Begin new questions** starts the ones of a path that were
+  never answered; they are not due before that.
+- A card shows the question and the field **Your answer**. What you type is only for you: it is not sent and not saved, and
+  is gone when the app is closed or updated.
+- **Compare** shows the answer noted in the path. Without one the card says so and leads to the path; the way back returns
+  to the card as you left it. (The path itself shows its questions with their answers uncovered.)
+- **Knew it** or **Did not know it** tells the PC, and the card says on which day the question comes again. A wrong tap can be
+  changed on the same day, on the card or under **Answered today**.
+- Once all questions of a path are answered, the page leads to the path. Nothing is ticked by itself: tick the point of the
+  self check there.
+
+It needs the PC: nothing is answered without it and nothing waits in **Waiting**, because the PC counts an answer on the day
+it arrives. When the PC's confirmation is lost, the page reads the questions again and says whether the answer arrived; it
+never sends it a second time by itself. A device of the level `read` can compare but not say whether it knew. A PC with an
+older tasks-desktop does not give the questions to a phone, and **Learn** says so.
+
 ### The competence map
 
 **Learn** › **Competence map** shows which path builds on which (`requires:` in the path's file), drawn or as a list

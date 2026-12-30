@@ -56,6 +56,12 @@ function source(answers: ((op: QueueOp) => OpOutcome | Error)[]): DataSource & {
     reorder: async () => {
       throw new Error('not moved here');
     },
+    questions: async () => {
+      throw new Error('not read here');
+    },
+    answerQuestion: async () => {
+      throw new Error('not answered here');
+    },
     decisions: async () => {
       throw new Error('not read here');
     },

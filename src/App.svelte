@@ -111,6 +111,11 @@
     {#await import('./views/Learn.svelte') then view}<view.default {app} {t} />{:catch}<p role="alert" data-testid="screen-load-failed"
         >{t('screen.load_failed')}</p
       >{/await}
+  {:else if app.screen === 'questions'}
+    <!-- Read live, like the decisions: loaded when first opened. -->
+    {#await import('./views/Questions.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'paths'}
     <PathList {app} {t} />
   {:else if app.screen === 'pathmap'}
@@ -192,7 +197,7 @@
     <button aria-current={app.screen === 'today' ? 'page' : undefined} onclick={() => (app.screen = 'today')}>{t('nav.today')}</button>
     <button aria-current={app.screen === 'list' || app.screen === 'taskcalendar' || app.screen === 'workorder' || app.screen === 'decisions' ? 'page' : undefined} onclick={() => (app.screen = 'list')}>{t('nav.list')}</button>
     {#if app.hasPaths}
-      <button aria-current={app.screen === 'learn' || app.screen === 'paths' || app.screen === 'pathmap' || app.screen === 'path' ? 'page' : undefined} onclick={() => void app.openLearn()}
+      <button aria-current={app.screen === 'learn' || app.screen === 'questions' || app.screen === 'paths' || app.screen === 'pathmap' || app.screen === 'path' ? 'page' : undefined} onclick={() => void app.openLearn()}
         >{t('nav.paths')}</button
       >
     {/if}
