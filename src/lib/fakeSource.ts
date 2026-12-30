@@ -665,7 +665,7 @@ export class FakeSource implements DataSource, FakeControls {
     return areaClasses(this.areasDoc());
   }
 
-  private areasDoc(): unknown {
+  areasDoc(): { kind: string; areas: { name: string; data_class?: string }[] } {
     return {
       ...HEAD,
       kind: 'tasks.areas',
@@ -841,8 +841,14 @@ export class FakeSource implements DataSource, FakeControls {
 
   async vault(): Promise<VaultView> {
     this.reachable();
+    return vaultView(this.snapshotDoc(), this.classes(), this.nextDoc());
+  }
+
+  // The raw documents, as the hub would send them: read through the checks above and below, and cut into the document
+  // of the fake mirror (`fakeMirror.ts`).
+  snapshotDoc(): Record<string, unknown> {
     const open = this.tasks.filter((t) => t.status !== 'done');
-    const doc = {
+    return {
       ...HEAD,
       kind: 'tasks.snapshot',
       rev: `r${this.rev}`,
@@ -864,15 +870,14 @@ export class FakeSource implements DataSource, FakeControls {
         { id: 'vault-secret/plan-hidden', title: 'SECRET-MARKER plan', areas: ['vault-secret'], phase_order: [], valid: true },
       ],
     };
-    return vaultView(doc, this.classes(), this.nextDoc(open));
   }
 
   /**
    * Like the engine's `next`: the pick and its alternatives over the whole vault, by prio here (the fake's own
    * order). The task of the area that stays on the PC comes first, so the page has to drop it.
    */
-  private nextDoc(open: FakeTask[]): unknown {
-    const ranked = open
+  nextDoc(): Record<string, unknown> {
+    const ranked = this.tasks
       .filter((t) => t.status === 'open' || t.status === 'doing')
       .sort((a, b) => (a.prio ?? 9) - (b.prio ?? 9) || a.id.localeCompare(b.id));
     const secret = ranked.filter((t) => t.area === 'vault-secret');
@@ -890,11 +895,15 @@ export class FakeSource implements DataSource, FakeControls {
     this.reachable();
     this.taskReads.push(id);
     if (this.holdTasks) await new Promise<void>((go) => this.held.push(go));
+    return taskDetail(this.taskDoc(id), this.classes());
+  }
+
+  taskDoc(id: string): Record<string, unknown> {
     const t = this.tasks.find((x) => x.id === id);
     if (!t) throw new Error('not found');
     // Like the engine: a finished task is not served as a task any more.
     if (t.status === 'done') throw new HubRefused(404, 'not_found', `no such task: ${id}`);
-    const doc = {
+    return {
       ...HEAD,
       kind: 'tasks.task',
       rev: `r${this.rev}`,
@@ -917,7 +926,6 @@ export class FakeSource implements DataSource, FakeControls {
         })),
       })),
     };
-    return taskDetail(doc, this.classes());
   }
 
   /** The leaves below point `index` (1-based), or the point itself when it has none. */
@@ -1035,13 +1043,16 @@ export class FakeSource implements DataSource, FakeControls {
 
   async paths(): Promise<{ paths: PathBrief[]; partial: boolean }> {
     this.reachable();
-    const doc = {
+    return pathList(this.pathsDoc(), this.classes());
+  }
+
+  pathsDoc(): Record<string, unknown> {
+    return {
       ...HEAD,
       kind: 'tasks.paths',
       items: [...this.learning.map((p) => this.pathEntry(p)), { id: 'vault-secret/lernpfad', area: 'vault-secret', title: 'SECRET-MARKER' }],
       partial: false,
     };
-    return pathList(doc, this.classes());
   }
 
   private meetingEntry(m: FakeMeeting): Record<string, unknown> {
@@ -1065,7 +1076,11 @@ export class FakeSource implements DataSource, FakeControls {
   /** The window is the hub's to apply; the fake vault's meetings lie around the day of the real clock, whatever the page's is. */
   async meetings(_since: string, _until: string): Promise<{ meetings: MeetingBrief[]; partial: boolean }> {
     this.reachable();
-    const doc = {
+    return meetingList(this.meetingsDoc(), this.classes());
+  }
+
+  meetingsDoc(): Record<string, unknown> {
+    return {
       ...HEAD,
       kind: 'tasks.meetings',
       items: [
@@ -1074,27 +1089,27 @@ export class FakeSource implements DataSource, FakeControls {
       ],
       partial: false,
     };
-    return meetingList(doc, this.classes());
   }
 
   async meeting(id: string): Promise<MeetingDetail> {
     this.reachable();
+    return meetingDetail(this.meetingDoc(id), this.classes());
+  }
+
+  meetingDoc(id: string): Record<string, unknown> {
     const m = this.gatherings.find((x) => x.id === id);
     if (!m) throw new HubRefused(404, 'not_found', `no such meeting: ${id}`);
     const body = `Kurz.\n\n## Protokoll\n\n${m.minutes.map((l) => `- ${l}`).join('\n')}\n`;
-    return meetingDetail(
-      {
-        ...HEAD,
-        kind: 'tasks.meeting',
-        meeting: this.meetingEntry(m),
-        body,
-        agenda: m.agenda.map((text, i) => ({ n: i + 1, text, ticked: false })),
-        followups: [],
-        // As the hub cuts it: the people of a public area, an internal one only when the PC released them (not here).
-        participants: CLASSES[m.area] === 'public' ? (m.people ?? []).map((x, i) => ({ n: i + 1, ...x })) : [],
-      },
-      this.classes(),
-    );
+    return {
+      ...HEAD,
+      kind: 'tasks.meeting',
+      meeting: this.meetingEntry(m),
+      body,
+      agenda: m.agenda.map((text, i) => ({ n: i + 1, text, ticked: false })),
+      followups: [],
+      // As the hub cuts it: the people of a public area, an internal one only when the PC released them (not here).
+      participants: CLASSES[m.area] === 'public' ? (m.people ?? []).map((x, i) => ({ n: i + 1, ...x })) : [],
+    };
   }
 
   /** A contact as the hub cuts it: the addresses, numbers and notes of a public area only, never `file`. */
@@ -1197,8 +1212,11 @@ export class FakeSource implements DataSource, FakeControls {
 
   async contacts(): Promise<{ contacts: ContactBrief[]; partial: boolean }> {
     this.reachable();
-    const doc = { ...HEAD, kind: 'tasks.contacts', items: this.people.map((c) => this.contactEntry(c)), partial: false };
-    return contactList(doc, this.classes());
+    return contactList(this.contactsDoc(), this.classes());
+  }
+
+  contactsDoc(): Record<string, unknown> {
+    return { ...HEAD, kind: 'tasks.contacts', items: this.people.map((c) => this.contactEntry(c)), partial: false };
   }
 
   /**
@@ -1247,20 +1265,21 @@ export class FakeSource implements DataSource, FakeControls {
 
   async contact(id: string): Promise<ContactDetail> {
     this.reachable();
+    return contactDetail(this.contactDoc(id), this.classes());
+  }
+
+  contactDoc(id: string): Record<string, unknown> {
     const c = this.people.find((x) => x.id === id);
     if (!c || (CLASSES[c.area] !== 'public' && CLASSES[c.area] !== 'internal')) throw new HubRefused(404, 'not_found', `no such contact: ${id}`);
     const open = CLASSES[c.area] === 'public';
-    return contactDetail(
-      {
-        ...HEAD,
-        kind: 'tasks.contact',
-        contact: this.contactEntry(c),
-        body: '',
-        notes: open ? c.notes : '',
-        history: [{ id: 'garden/zaun-besprechen', title: 'Zaun besprechen', present: true }],
-      },
-      this.classes(),
-    );
+    return {
+      ...HEAD,
+      kind: 'tasks.contact',
+      contact: this.contactEntry(c),
+      body: '',
+      notes: open ? c.notes : '',
+      history: [{ id: 'garden/zaun-besprechen', title: 'Zaun besprechen', present: true }],
+    };
   }
 
   /** The fields of a write as the fake keeps them (the engine's own checks are not repeated here). */
@@ -1276,6 +1295,10 @@ export class FakeSource implements DataSource, FakeControls {
   async learnNext(): Promise<{ steps: LearnStep[]; partial: boolean }> {
     this.reachable();
     if (!this.learnRoutes) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    return learnSteps(this.learnNextDoc(), this.classes());
+  }
+
+  learnNextDoc(): Record<string, unknown> {
     const items = this.learning.flatMap((p) => {
       const leaves = p.points.filter((_, i) => !p.points.some((x) => x.parent === i + 1));
       const next = leaves.find((x) => !CLOSED.has(x.state));
@@ -1305,13 +1328,12 @@ export class FakeSource implements DataSource, FakeControls {
         },
       ];
     });
-    const doc = {
+    return {
       ...HEAD,
       kind: 'tasks.learn_next',
       items: [...items, { path: 'vault-secret/lernpfad', area: 'vault-secret', title: 'SECRET-MARKER', points: [{ index: 1, key: 'x', label: 'SECRET-MARKER' }] }],
       partial: false,
     };
-    return learnSteps(doc, this.classes());
   }
 
   async learnHistory(since: string, until: string): Promise<LearnSeries> {
@@ -1342,6 +1364,10 @@ export class FakeSource implements DataSource, FakeControls {
 
   async path(id: string): Promise<PathDetail> {
     this.reachable();
+    return pathDetail(this.pathDoc(id), this.classes());
+  }
+
+  pathDoc(id: string): Record<string, unknown> {
     const p = this.learning.find((x) => x.id === id);
     if (!p) throw new HubRefused(404, 'not_found', `no such path: ${id}`);
     const nodes = p.points.map((pt, i) => {
@@ -1367,7 +1393,7 @@ export class FakeSource implements DataSource, FakeControls {
         ...(this.pathNeedsResult && children === 0 && needsResult(pt.note) ? { needs_result: true } : {}),
       };
     });
-    return pathDetail({ ...HEAD, kind: 'tasks.path', path: this.pathEntry(p), body: 'Vom Einstieg bis Async.', nodes }, this.classes());
+    return { ...HEAD, kind: 'tasks.path', path: this.pathEntry(p), body: 'Vom Einstieg bis Async.', nodes };
   }
 
   /** A tick of today in the series: learned and seen count up, opening one again counts it down (a difference). */
