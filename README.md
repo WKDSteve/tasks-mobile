@@ -100,6 +100,12 @@ What is there:
 - **An export file** instead of a connection: `tasks-hub phone export <file>` on the PC writes the released areas to a
   file; the page opens it read only, refuses it whole when it holds an area of another class than `public` or
   `internal` (`phoneExport` in `src/lib/parse.ts`), and says that creating and changing need the PC.
+- **A mirror** (prepared, **not offered by the real build yet**): the PC leaves the released areas at a place the phone
+  reaches too, and the phone leaves its changes there as wishes. The page has everything of it but the way there and
+  back: it speaks to a narrow interface (`src/lib/mirrorWay.ts`), and only the fake build has an implementation. The
+  interface carries no key: whoever does the transport keeps it out of the page. The document is read like the export
+  file (`src/lib/mirrorDoc.ts`, refused whole at the first area of another class); a wish is *sent* until the PC's
+  result says that it is done, refused, or a conflict ([USAGE.md](docs/USAGE.md#a-mirror-instead-of-a-file)).
 - **Notifications** (turned on under Waiting): a reminder that is due, a task that waits for your decision, a meeting
   that begins soon or has just ended, and a milestone reached. The notification names only its kind, never a title or
   text; tapping it opens the task, meeting or milestone, which loads over the paired way then. The browser asks for the
