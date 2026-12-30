@@ -39,8 +39,13 @@ import { gzipSync } from 'node:zlib';
  * what does not read back, holds the limit of the waiting files, and reads the kept titles of the lists. The view, its
  * writes, what is left of a refused write and their texts load later. Provisional (session orch-w16-tdesk), to be
  * confirmed by Stefan. Measured before: 291,947 B raw, 88,436 B gzip; after: 296,223 B raw, 89,856 B gzip.
+ *
+ * Raised 2026-12-30 by 1.5 kB raw and 600 B gzip for the way "Mirror" (`mirrorWay.ts`): the start holds one lazy
+ * import for all its parts, the switch of the source, the state "sent" of a write beside "waiting", the time a copy was
+ * read beside the time it is from, and the places where a part shows. Its reading, texts and views load later, and only
+ * where a build has such a way. Measured before: 294,834 B raw, 89,362 B gzip; after: 297,492 B raw, 90,237 B gzip.
  */
-export const BUDGET = { rawBytes: 296_500, gzipBytes: 89_900 };
+export const BUDGET = { rawBytes: 298_000, gzipBytes: 90_500 };
 
 const START = new Set(['.html', '.js', '.css']);
 

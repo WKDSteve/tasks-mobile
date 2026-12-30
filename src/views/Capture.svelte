@@ -15,6 +15,7 @@
   import { shellText } from '../lib/shellTexts';
   import { clock } from '../lib/recorder';
   import { voiceNote } from '../lib/voice.svelte';
+  import MirrorPart from './MirrorPart.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
   // The problems of an earlier try belong to that form: a form opened anew starts without them (once, on mounting).
@@ -172,6 +173,8 @@
 
   {#if __SHELL__}
   <p class="muted" data-testid="no-files">{shellText(chooseLang(navigator.languages), 'no_files')}</p>
+  {:else if app.mirror}
+  <MirrorPart {app} part="files" />
   {:else if !app.may('change')}
   <p class="muted" data-testid="no-files">{t('rights.files_none', { level: app.level ?? '' })}</p>
   {:else}

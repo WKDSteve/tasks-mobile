@@ -18,6 +18,7 @@
   import { voiceNote } from '../lib/voice.svelte';
   import { CAPTURE_KINDS, type CaptureKind } from '../lib/types';
   import { originalTime } from '../lib/zones';
+  import MirrorWords from './MirrorWords.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -102,7 +103,9 @@
       >
     </p>
   {/if}
-  {#if app.meetingView === null}
+  {#if app.meetingView === null && app.mirror}
+    <MirrorWords say="missing" />
+  {:else if app.meetingView === null}
     <p class="muted" role="status">{app.connection === 'live' ? t('paths.loading') : t('meetings.unread')}</p>
   {:else}
     {#if app.meetingView.agenda.length > 0}
@@ -164,7 +167,9 @@
           {/each}
         </div>
       </form>
-      {#if !__SHELL__}
+      {#if app.mirror}
+      <MirrorWords say="files" testid="no-files" />
+      {:else if !__SHELL__}
       <div class="actions media" role="group" aria-label={t('meeting.media')}>
         <input
           bind:this={photoInput}
