@@ -20,7 +20,8 @@
       area,
       tasks: new Set(app.view?.tasks.map((x) => x.id)),
       paths: new Set(paths.map((x) => x.id)),
-      points: new Set(app.pathView?.points.map((x) => x.key)),
+      // Only the page of the path has its points to go to.
+      points: new Set(app.screen === 'path' ? app.pathView?.points.map((x) => x.key) : []),
     }),
   );
 
@@ -38,7 +39,7 @@
     if (to?.kind === 'point') void toPoint(to.id);
     if (to?.kind === 'task') void app.openById(to.id);
     const path = to?.kind === 'path' ? paths.find((x) => x.id === to.id) : undefined;
-    if (path) void app.openPath(path, app.pathFrom);
+    if (path) void app.openPath(path, app.screen === 'questions' ? 'questions' : app.pathFrom);
   }
 </script>
 

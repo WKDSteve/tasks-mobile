@@ -91,7 +91,8 @@ What is there:
   paths of the released areas with their progress; one path as a tree of its points, each opened as a link (web
   addresses only) and ticked as learned, or as looked at or not needed with a reason. Shown only when the engine has
   the learning paths; read only while the PC can be reached; a tick waits in the queue like any change. A hub without
-  the next steps or the series says so and shows today's state.
+  the next steps or the series says so and shows today's state. **Question cards** ask the questions of the self checks
+  that are due: answer for yourself, compare, say whether you knew it ([USAGE.md](docs/USAGE.md#question-cards)).
 - **Offline**: the last list stays readable; what you create or change offline waits in a queue and is sent when the
   hub is reached again. Nothing is shown as done before the engine said so; a change the file moved on from is a
   conflict you see, never an overwrite. The queue is the one of appkit (`appkit-ui/queue`); only the files of a new

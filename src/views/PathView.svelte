@@ -2,6 +2,8 @@
   import { tick as settled } from 'svelte';
   import { pointReason, pointResult } from '../lib/typed.svelte';
   import { hasBlock, parseExercise } from '../lib/exercise';
+  import { pageLang } from '../lib/format';
+  import { questionsTranslator } from '../lib/questionsTexts';
   import PointExercise from './PointExercise.svelte';
   import LearnText from './LearnText.svelte';
   // One learning path: its points as a tree, each with its state and, for a point with points below it, the state of
@@ -63,6 +65,8 @@
 <p>
   {#if app.pathFrom === 'pathmap'}
     <button onclick={() => void app.openPathMap()}>← {t('pathmap.title')}</button>
+  {:else if app.pathFrom === 'questions'}
+    <button onclick={() => (app.screen = 'questions')} data-testid="path-back-questions">← {questionsTranslator(pageLang() === 'de' ? 'de' : 'en')('title')}</button>
   {:else}
     <button onclick={() => void app.openPaths()}>← {t('paths.back')}</button>
   {/if}
