@@ -88,3 +88,17 @@
   {onclose}
   {labels}
 />
+
+<style>
+  /* The words the kit's window has only for a screen reader: this page does not load the kit's base styles. */
+  :global([data-video-float] .sr-only) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

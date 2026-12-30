@@ -73,6 +73,10 @@ test('a place in a recording plays it from its second, with its chapters', async
   const chapters = player.getByRole('list', { name: 'Chapters' }).getByRole('button');
   await expect(chapters).toHaveText([/00:00\s*The south beds/, /05:00\s*The north bed/]);
   await expect(chapters.nth(1)).toHaveAttribute('aria-current', 'true');
+  // What only a screen reader is told takes no room on the screen.
+  const told = player.locator('[data-video-now]');
+  await expect(told).toHaveText('Chapter: The north bed');
+  expect((await told.boundingBox())!.height).toBeLessThanOrEqual(1);
   await chapters.first().click();
   await expect.poll(() => secondOf(page)).toBeLessThan(60);
   // The same place again leads there again, and reads nothing a second time.
