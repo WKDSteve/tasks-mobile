@@ -5,6 +5,7 @@
 
 import type { Chapter } from 'appkit-ui/video-time';
 import { markHidden } from 'appkit-ui/text';
+import { idParam } from './hubSource';
 
 /** How long one part (4 MiB at most) may take, its bytes included, and the chapters. */
 const PART_TIMEOUT_MS = 120_000;
@@ -19,14 +20,14 @@ const escaped = (part: string): string =>
 
 /** The requests for the parts of the recording `file` (`assets/...`) of a report. */
 export function partsOf(ask: Ask, report: string, file: string): PartRequest {
-  const query = `media?kind=report&id=${encodeURIComponent(report)}&file=${file.split('/').map(escaped).join('/')}`;
+  const query = `media?kind=report&id=${idParam(report)}&file=${file.split('/').map(escaped).join('/')}`;
   return (headers, signal) => ask(query, { headers, signal: AbortSignal.any([signal, AbortSignal.timeout(PART_TIMEOUT_MS)]) });
 }
 
 /** The chapters of the recording `file` of a report; none where the hub or the engine gives none. */
 export async function askChapters(ask: Ask, report: string, file: string): Promise<Chapter[]> {
   try {
-    const answer = await ask(`chapters?kind=report&id=${encodeURIComponent(report)}`, { signal: AbortSignal.timeout(CHAPTERS_TIMEOUT_MS) });
+    const answer = await ask(`chapters?kind=report&id=${idParam(report)}`, { signal: AbortSignal.timeout(CHAPTERS_TIMEOUT_MS) });
     return answer.ok ? chaptersFor(await answer.json(), file) : [];
   } catch {
     // the recording plays all the same

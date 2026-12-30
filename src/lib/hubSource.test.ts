@@ -53,6 +53,12 @@ describe('HubSource', () => {
     expect(h.calls[0]!.url).toBe('/api/tasks/upload?id=garden/a&exact=1');
   });
 
+  it('asks for a report with the plain `/` of its id: the hub refuses an escaped one', async () => {
+    const h = hub({ '/api/tasks/report': () => json({}) });
+    await new HubSource(h.fetch, TOKEN).reports('garden/ref/soils');
+    expect(h.calls[0]!.url).toBe('/api/tasks/report?id=garden/ref/soils');
+  });
+
   it('hands on what the player of a recording asks, and a refusal; a session that is gone is said as such', async () => {
     const h = hub({ '/api/tasks/media': () => new Response('', { status: 403 }) });
     const answer = await new HubSource(h.fetch, TOKEN).recording('media?kind=report', { headers: { Range: 'bytes=4-' } });

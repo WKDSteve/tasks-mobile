@@ -68,11 +68,11 @@ describe('a recording read in parts', () => {
 it('names the report and the file so that nothing of a name is read as part of the address', async () => {
   const ask = vi.fn(async (_query: string, _init: RequestInit) => new Response('', { status: 403 }));
   await partsOf(ask, 'garden/ref/a&b', "assets/a b/it's (1)#?.webm")({ Range: 'bytes=4-' }, never);
-  expect(ask.mock.calls[0]![0]).toBe('media?kind=report&id=garden%2Fref%2Fa%26b&file=assets/a%20b/it%27s%20%281%29%23%3F.webm');
+  expect(ask.mock.calls[0]![0]).toBe('media?kind=report&id=garden/ref/a%26b&file=assets/a%20b/it%27s%20%281%29%23%3F.webm');
   expect(ask.mock.calls[0]![1].headers).toEqual({ Range: 'bytes=4-' });
   // A hub without chapters for a phone, or one that is gone: none, and no error.
   expect(await askChapters(ask, 'garden/a', 'assets/a.webm')).toEqual([]);
-  expect(ask.mock.calls[1]![0]).toBe('chapters?kind=report&id=garden%2Fa');
+  expect(ask.mock.calls[1]![0]).toBe('chapters?kind=report&id=garden/a');
   expect(await askChapters(() => Promise.reject(new Error('gone')), 'garden/a', 'assets/a.webm')).toEqual([]);
 });
 
