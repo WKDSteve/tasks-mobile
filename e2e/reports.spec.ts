@@ -49,6 +49,24 @@ test('lists the reports newest first, filters them, and reads one with its refer
   await expect(list).toHaveCount(1);
 });
 
+test('a place in a recording is a button that says the video is not on the phone', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('open-reports').click();
+  await page.locator('[data-report="garden/2026-11-02_beds"]').click();
+  const note = page.getByTestId('report-recording');
+  await expect(note).toBeEmpty();
+  await page.getByTestId('report-text').getByRole('button', { name: '05:12' }).click();
+  await expect(note).toHaveText('The video walk.webm (05:12) is not on the phone. Open this report on the PC.');
+  await expect(note).toBeInViewport();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+  // Another report starts without the note of the one before.
+  await page.getByTestId('report-text').locator('a.ref[data-ref-kind="report"]').click();
+  await expect(note).toBeEmpty();
+});
+
 test('says when the hub gives the phone no reports', async ({ page }) => {
   await open(page, '/', 'start');
   await fakeHub(page, { reportRoute: false });

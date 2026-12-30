@@ -27,6 +27,7 @@ const de = {
   'failed': 'Das ließ sich nicht lesen.',
   'retry': 'Nochmal versuchen',
   'truncated': 'Der Text ist länger: der Rest steht am PC.',
+  'recording': 'Das Video {file} ({at}) ist nicht auf dem Handy. Öffne diesen Report am PC.',
 };
 
 export type ReportsTextKey = keyof typeof de;
@@ -54,6 +55,7 @@ const en: Record<ReportsTextKey, string> = {
   'failed': 'This could not be read.',
   'retry': 'Try again',
   'truncated': 'The text is longer: the rest is on the PC.',
+  'recording': 'The video {file} ({at}) is not on the phone. Open this report on the PC.',
 };
 
 export const REPORTS_TEXTS = { de, en } as const;

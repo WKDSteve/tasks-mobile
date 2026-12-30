@@ -452,6 +452,8 @@ function fakeReports(): FakeReport[] {
     '| north | 12 |',
     '',
     'See [the soils](../nachschlagewerke/soils.md) and <img src=x onerror=alert(1)>.',
+    '',
+    'The frost damage is at [05:12](assets/videos/walk.webm#t=312).',
   ];
   return [
     {
