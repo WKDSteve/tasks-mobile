@@ -77,8 +77,9 @@ What is there:
 - **Reports**: Today opens the reports and reference works of the shown areas, newest first, with a search and filters by
   area and kind. The reader shows the text with its tables; an open task it names opens in the page, another report in
   the reader, everything else is text. Shown only when the engine has the reports; read only while the PC can be
-  reached, and their files stay on the PC. A place in a recording (`05:12`) is a button that says the video is
-  not on the phone.
+  reached, and their files stay on the PC, but for recordings: a place in one (`05:12`) opens a player at the
+  lower edge that begins at that second and lists the chapters. The recording is read when the place is tapped (256 MB
+  at most) and held only while the player is open. With a hub that gives a phone no recordings the player says so.
 - **Report** (experimental; a tab of its own, only when the PC gives it to this phone): what happened in a span (one hour
   to a week, or a range of your own up to 32 days): the commits, features, fixes and tasks as figures, the decisions of
   that time, each with the way to its task, and the texts of the short reports by hour. Read only. Without the PC it

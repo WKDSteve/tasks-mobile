@@ -210,6 +210,13 @@ export class HubSource implements DataSource {
     return this.read(id === undefined ? '/api/tasks/reports' : `/api/tasks/report?id=${encodeURIComponent(id)}`);
   }
 
+  /** What `fetch` throws goes on as it is: the player says of every failure that is no answer the same. */
+  async recording(query: string, init: RequestInit): Promise<Response> {
+    const response = await this.client.request(`/api/tasks/${query}`, init);
+    if (response.status === 401) throw new Unpaired();
+    return response;
+  }
+
   decisions(): Promise<unknown> {
     return this.read('/api/tasks/decisions');
   }

@@ -119,6 +119,11 @@ export interface DataSource {
   finished(query: string): Promise<unknown>;
   /** The reports of the shown areas, or the one with `id`, unchecked like `finished`: their view checks them. */
   reports(id?: string): Promise<unknown>;
+  /**
+   * What the player of a report's recordings asks (`media?…`, `chapters?…`), as the hub answers it, refusals too:
+   * `recording.ts` makes the question and reads the answer. Without it the source has no recordings.
+   */
+  recording?(query: string, init: RequestInit): Promise<Response>;
   /** Whether the PC gives this phone the short report, as the last `level()` said. */
   offersBrief?(): boolean;
   /** The short report of a span in seconds since 1970 (`hub.brief`), unchecked: its view reads it. */

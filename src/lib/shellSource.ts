@@ -97,6 +97,11 @@ export class ShellSource extends HubSource {
     }
   }
 
+  /** Nor does it carry the bytes of a recording: the page says that the video is not on the phone. */
+  override recording(): Promise<Response> {
+    return Promise.resolve(new Response('', { status: 403 }));
+  }
+
   /** The session is the shell's and ends with `phone_forget`. */
   override signOut(): Promise<void> {
     return Promise.resolve();

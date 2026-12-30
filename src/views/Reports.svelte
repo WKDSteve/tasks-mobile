@@ -7,13 +7,13 @@
   import Blocks from 'appkit-ui/Blocks.svelte';
   import { parseMarkdown, type RefInline } from 'appkit-ui/markdown';
   import { markHidden } from 'appkit-ui/text';
-  import { stampText } from 'appkit-ui/video-time';
   import type { App } from '../lib/app.svelte';
   import { dayText } from '../lib/format';
   import type { Lang } from '../lib/i18n';
   import { filterReports, place, refsOf, reportDetail, reportList, type ReportBrief, type ReportDetail } from '../lib/reports';
   import { reportsTranslator } from '../lib/reportsTexts';
   import { HubRefused } from '../lib/source';
+  import RecordingPlayer from './RecordingPlayer.svelte';
 
   let { app, lang }: { app: App; lang: Lang } = $props();
 
@@ -31,8 +31,8 @@
   let list = $state.raw<Read<{ items: ReportBrief[]; partial: boolean }>>({ state: 'loading' });
   let doc = $state.raw<Read<ReportDetail>>({ state: 'loading' });
   let again = $state(0);
-  // The place in a recording that was tapped. The phone gets no video from the PC, so the page says that.
-  let missed = $state.raw<{ file: string; at: string } | null>(null);
+  // The place in a recording that was tapped: its player is open. `ask` counts, so the same place leads there again.
+  let playing = $state.raw<{ report: string; file: string; start: number; ask: number } | null>(null);
 
   const opened = $derived(trail.at(-1) ?? null);
   const live = $derived(app.connection === 'live');
@@ -104,19 +104,19 @@
   function show(id: string): void {
     if (trail.length === 0) place.scroll = window.scrollY;
     trail = [...trail, id];
-    missed = null;
+    playing = null;
     window.scrollTo(0, 0);
   }
 
   async function back(all: boolean): Promise<void> {
     trail = all ? [] : trail.slice(0, -1);
-    missed = null;
+    playing = null;
     await tick();
     window.scrollTo(0, trail.length === 0 ? place.scroll : 0);
   }
 
   function onrecording(file: string, start: number): void {
-    missed = { file: file.slice(file.lastIndexOf('/') + 1), at: stampText(start) };
+    if (opened !== null) playing = { report: opened, file, start, ask: (playing?.ask ?? 0) + 1 };
   }
 
   function onref(ref: RefInline): void {
@@ -188,16 +188,13 @@
     {@render unread(doc.state)}
   {:else}
     {@const report = doc.value.report}
-    <article aria-labelledby="report-title">
+    <article aria-labelledby="report-title" class:under-player={playing !== null}>
       <h2 id="report-title" class="untrusted" data-testid="report-title">{markHidden(report.title)}</h2>
       <p class="muted">{report.area} · {rt(`kind.${report.kind}`)}{#if report.date}{` · ${dayText(report.date, lang)}`}{/if}</p>
       <div class="text" data-testid="report-text"><Blocks {blocks} headingBase={2} {onref} {onrecording} /></div>
       {#if doc.value.truncated}<p class="muted" role="note" data-testid="report-truncated">{rt('truncated')}</p>{/if}
-      <!-- Always in the page, so the change is announced; sticky, so it is seen from anywhere in a long report. -->
-      <p class="recording-note untrusted" role="status" data-testid="report-recording">
-        {#if missed}{rt('recording', { file: markHidden(missed.file), at: missed.at })}{/if}
-      </p>
     </article>
+    <RecordingPlayer {app} {lang} place={playing} onclose={() => (playing = null)} />
   {/if}
 {/if}
 
@@ -244,22 +241,11 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  /* The player is a sheet over the lower part of the page (at most 70vh): the end of the text can be scrolled above it. */
+  .under-player {
+    padding-block-end: 70vh;
+  }
   .text {
     overflow-wrap: anywhere;
-  }
-  .recording-note {
-    position: sticky;
-    /* above the fixed bar of the page */
-    bottom: calc(80px + env(safe-area-inset-bottom));
-    overflow-wrap: anywhere;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
-  }
-  .recording-note:empty {
-    padding: 0;
-    border: 0;
-    margin: 0;
   }
 </style>
