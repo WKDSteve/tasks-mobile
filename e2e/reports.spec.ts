@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, open, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { expect, fakeHub, open, smallTargets, test } from './fixtures';
 
 // The reports on the phone: the list of the shown areas (a report of a private area never reaches the page), the reader
 // with its table, the references the phone can open, and what the page says with an older hub.
@@ -49,22 +50,79 @@ test('lists the reports newest first, filters them, and reads one with its refer
   await expect(list).toHaveCount(1);
 });
 
-test('a place in a recording is a button that says the video is not on the phone', async ({ page }) => {
+async function openBeds(page: Page): Promise<void> {
   await open(page, '/', 'start');
   await page.getByTestId('open-reports').click();
   await page.locator('[data-report="garden/2026-11-02_beds"]').click();
-  const note = page.getByTestId('report-recording');
-  await expect(note).toBeEmpty();
-  await page.getByTestId('report-text').getByRole('button', { name: '05:12' }).click();
-  await expect(note).toHaveText('The video walk.webm (05:12) is not on the phone. Open this report on the PC.');
-  await expect(note).toBeInViewport();
+}
+const placeAt = (page: Page, at: string) => page.getByTestId('report-text').getByRole('button', { name: at });
+const secondOf = (page: Page) => page.locator('video').evaluate((v: HTMLVideoElement) => Math.floor(v.currentTime));
+
+test('a place in a recording plays it from its second, with its chapters', async ({ page }) => {
+  await openBeds(page);
+  const player = page.locator('[data-video-float]');
+  await expect(player).toBeHidden();
+  await fakeHub(page, { mediaHeld: true });
+  await placeAt(page, '05:12').click();
+  await expect(player.getByRole('heading', { name: 'walk.webm' })).toBeVisible();
+  await expect(player.locator('[data-video-loading]')).toContainText(/Reading the recording: \d+ %/);
+  await fakeHub(page, { mediaHeld: false });
+  await expect.poll(() => secondOf(page)).toBeGreaterThanOrEqual(312);
+  await expect(player.locator('video')).toHaveAttribute('src', /^blob:/);
+
+  const chapters = player.getByRole('list', { name: 'Chapters' }).getByRole('button');
+  await expect(chapters).toHaveText([/00:00\s*The south beds/, /05:00\s*The north bed/]);
+  await expect(chapters.nth(1)).toHaveAttribute('aria-current', 'true');
+  await chapters.first().click();
+  await expect.poll(() => secondOf(page)).toBeLessThan(60);
+  // The same place again leads there again, and reads nothing a second time.
+  const asked = () => page.evaluate(() => (window as unknown as { __fakeHub: { mediaAsked: string[] } }).__fakeHub.mediaAsked);
+  const parts = await asked();
+  expect(parts.length).toBeGreaterThan(1);
+  await placeAt(page, '05:12').click();
+  await expect.poll(() => secondOf(page)).toBeGreaterThanOrEqual(312);
+  expect(await asked()).toEqual(parts);
+
+  // A place stands in a sentence of the report, like a link; what the player brings is a target of its own.
+  expect((await smallTargets(page)).filter((t) => !t.startsWith('button.recording '))).toEqual([]);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   }
-  // Another report starts without the note of the one before.
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  // Closed, the address of the recording goes back to the browser, and its bytes with it.
+  const url = (await player.locator('video').getAttribute('src'))!;
+  await page.evaluate(() => {
+    const given: string[] = [];
+    (window as unknown as { __revoked: string[] }).__revoked = given;
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = (u) => (given.push(u), revoke(u));
+  });
+  await player.getByRole('button', { name: 'Close the player' }).click();
+  await expect(player).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { __revoked: string[] }).__revoked)).toEqual([url]);
+});
+
+test('says why a recording cannot be played, and another report starts without the player', async ({ page }) => {
+  await openBeds(page);
+  const player = page.locator('[data-video-float]');
+  const problem = player.getByRole('alert');
+  await placeAt(page, '00:20').click();
+  await expect(problem).toHaveText('This recording is no longer on the PC.');
+  // A hub that releases none for a phone (every one before the release).
+  await fakeHub(page, { mediaRoute: false });
+  await placeAt(page, '05:12').click();
+  await expect(problem).toHaveText('Your PC gives this phone no recordings. Open this report on the PC, the place is 05:12.');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // Asked again after a refusal, it is read again.
+  await fakeHub(page, { mediaRoute: true });
+  await placeAt(page, '05:12').click();
+  await expect(player.locator('video')).toBeVisible();
   await page.getByTestId('report-text').locator('a.ref[data-ref-kind="report"]').click();
-  await expect(note).toBeEmpty();
+  await expect(page.getByTestId('report-title')).toHaveText('Soils');
+  await expect(player).toBeHidden();
 });
 
 test('says when the hub gives the phone no reports', async ({ page }) => {

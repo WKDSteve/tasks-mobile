@@ -53,6 +53,16 @@ describe('HubSource', () => {
     expect(h.calls[0]!.url).toBe('/api/tasks/upload?id=garden/a&exact=1');
   });
 
+  it('hands on what the player of a recording asks, and a refusal; a session that is gone is said as such', async () => {
+    const h = hub({ '/api/tasks/media': () => new Response('', { status: 403 }) });
+    const answer = await new HubSource(h.fetch, TOKEN).recording('media?kind=report', { headers: { Range: 'bytes=4-' } });
+    expect(answer.status).toBe(403);
+    const headers = new Headers(h.calls[0]!.init.headers);
+    expect([headers.get('Range'), headers.get('Authorization')]).toEqual(['bytes=4-', `Bearer ${TOKEN}`]);
+    const gone = new HubSource(hub({ '/api/tasks/media': () => new Response('', { status: 401 }) }).fetch, TOKEN);
+    await expect(gone.recording('media?kind=report', {})).rejects.toBeInstanceOf(Unpaired);
+  });
+
   it('asks the paths of the competence map with the finished ones only where the engine knows requirements', async () => {
     const h = hub({ '/api/tasks/areas': areas, '/api/tasks/paths': () => json({ kind: 'tasks.paths', items: [], requires_cycles: [] }) });
     const source = new HubSource(h.fetch, TOKEN);

@@ -44,8 +44,12 @@ import { gzipSync } from 'node:zlib';
  * import for all its parts, the switch of the source, the state "sent" of a write beside "waiting", the time a copy was
  * read beside the time it is from, and the places where a part shows. Its reading, texts and views load later, and only
  * where a build has such a way. Measured before: 294,834 B raw, 89,362 B gzip; after: 297,492 B raw, 90,237 B gzip.
+ *
+ * Raised 2026-12-30 by 700 B raw and 200 B gzip for the recordings of the reports: the start holds the one request of
+ * the player and what the runtime of Svelte needs for it (shared module); the reader of the parts, the player and
+ * their texts load with the reports. Measured before: 297,492 B raw, 90,244 B gzip; after: 298,089 B raw, 90,385 B gzip.
  */
-export const BUDGET = { rawBytes: 298_000, gzipBytes: 90_500 };
+export const BUDGET = { rawBytes: 298_700, gzipBytes: 90_700 };
 
 const START = new Set(['.html', '.js', '.css']);
 

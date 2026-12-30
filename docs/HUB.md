@@ -79,6 +79,16 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   capability `reports`: the hub cuts the list to the released areas and the references of one report to the tasks and
   reports of released areas; the page checks both again against the areas of the snapshot. A hub that does not release
   the routes for a phone answers `not_for_devices`, and the view says so);
+  `/api/tasks/media?kind=report&id=&file=` and `/api/tasks/chapters?kind=report&id=` (a recording a report links to, and
+  the chapters of its recordings; **no hub releases them for a phone yet**, and the player then says that the PC gives
+  this phone no recordings). What the page expects: `id` is the id of the report (`<area>/<name>`,
+  `<area>/ref/<name>`), `file` the path as the report writes it (`assets/...`, relative to the folder of the report, each
+  part percent-encoded); only a report of a released area, and only a file its text links to, anything else
+  `404`. Parts by `Range` with `206`, `Content-Range`, `ETag` and `If-Range`, or a small file whole with `200`; `403`
+  for a phone that gets none, `404` for a file that is gone. The page asks on until it has the whole file, takes at
+  most 256 MB, and plays it from a `blob:` address (`media-src`), which it gives back when the player closes; nothing
+  of it is stored. The chapters are the engine's document `tasks.chapters`; without them the recording plays all the
+  same. The app of the Tauri shell asks neither: its bridge carries no bytes;
   `/api/tasks/brief?since=&until=` (the short report of a span, in seconds since 1970, at most 32 days; offered where
   `/api/tasks/device` says `brief: true`. A hub that does not give it answers `404 brief_off`, and the page deletes the
   report it kept);

@@ -494,7 +494,7 @@ function fakeReports(): FakeReport[] {
     '',
     'See [the soils](../nachschlagewerke/soils.md) and <img src=x onerror=alert(1)>.',
     '',
-    'The frost damage is at [05:12](assets/videos/walk.webm#t=312).',
+    'The frost damage is at [05:12](assets/videos/walk.webm#t=312), the gate at [00:20](assets/videos/gone.webm#t=20).',
   ];
   return [
     {
@@ -620,6 +620,11 @@ export class FakeSource implements DataSource, FakeControls {
   finishedRoute = true;
   /** Whether this fake hub gives a phone the reports; false: an older hub, which refuses them. */
   reportRoute = true;
+  /** Whether this fake hub gives a phone the recordings of the reports; false: an older hub, which refuses them. */
+  mediaRoute = true;
+  /** The parts of recordings asked for (`Range`), and whether the next ones wait until `mediaHeld` is false again. */
+  readonly mediaAsked: string[] = [];
+  mediaHeld = false;
   /** Whether this fake hub gives a phone the working order; false: an older hub, which refuses it. */
   orderRoute = true;
   /** Whether the working order fails with an error of the hub that is no refusal (a busy hub). */
@@ -1174,6 +1179,30 @@ export class FakeSource implements DataSource, FakeControls {
     const report = fakeReports().find((r) => r.id === id);
     if (!report) throw new HubRefused(404, 'not_found', `no such report: ${id}`);
     return { ...HEAD, kind: 'tasks.report', report: entry(report), text: report.text, refs: report.refs };
+  }
+
+  /** What the player asks: the one recording there is, in parts smaller than the hub's (so it takes several), and its chapters. */
+  async recording(query: string, init: RequestInit): Promise<Response> {
+    this.reachable();
+    const { pathname, searchParams } = new URL(query, 'http://hub.invalid/');
+    if (!this.mediaRoute) return new Response('', { status: 403 });
+    if (pathname === '/chapters') {
+      const chapters = [{ start_ms: 0, title: 'The south beds' }, { start_ms: 300_000, title: 'The north bed' }];
+      return Response.json({ ...HEAD, kind: 'tasks.chapters', recordings: [{ asset: 'assets/videos/walk.webm', chapters, problems: [] }] });
+    }
+    const range = new Headers(init.headers).get('Range') ?? '';
+    this.mediaAsked.push(range);
+    if (searchParams.get('id') !== 'garden/2026-11-02_beds' || searchParams.get('file') !== 'assets/videos/walk.webm') return new Response('', { status: 404 });
+    const { fakeRecording } = await import('./fakeRecording');
+    const whole = fakeRecording();
+    const start = Number(/^bytes=(\d+)-$/.exec(range)?.[1] ?? 0);
+    const part = whole.slice(start, start + 1024);
+    while (this.mediaHeld && start > 0) {
+      init.signal?.throwIfAborted();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const head = { 'Content-Type': 'video/webm', ETag: '"v1"', 'Content-Range': `bytes ${start}-${start + part.length - 1}/${whole.length}` };
+    return new Response(part, { status: 206, headers: head });
   }
 
   /**

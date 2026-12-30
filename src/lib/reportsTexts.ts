@@ -27,7 +27,17 @@ const de = {
   'failed': 'Das ließ sich nicht lesen.',
   'retry': 'Nochmal versuchen',
   'truncated': 'Der Text ist länger: der Rest steht am PC.',
-  'recording': 'Das Video {file} ({at}) ist nicht auf dem Handy. Öffne diesen Report am PC.',
+  'recording.not_here': 'Dein PC gibt diesem Handy keine Aufnahmen. Öffne diesen Report am PC, dort ist die Stelle {at}.',
+  'recording.missing': 'Diese Aufnahme gibt es am PC nicht mehr.',
+  'recording.changed': 'Die Aufnahme hat sich beim Lesen geändert. Tippe die Stelle noch einmal an.',
+  'recording.too_large': 'Die Aufnahme ist zu groß für das Handy. Öffne diesen Report am PC, dort ist die Stelle {at}.',
+  'recording.failed': 'Die Aufnahme ließ sich nicht lesen. Ist der PC erreichbar? Tippe die Stelle dann noch einmal an.',
+  'player.close': 'Player schließen',
+  'player.chapters': 'Kapitel',
+  'player.loading': 'Aufnahme wird gelesen',
+  'player.loading_percent': 'Aufnahme wird gelesen: {percent} %',
+  'player.position': 'Stelle',
+  'player.now': 'Kapitel: {title}',
 };
 
 export type ReportsTextKey = keyof typeof de;
@@ -55,7 +65,17 @@ const en: Record<ReportsTextKey, string> = {
   'failed': 'This could not be read.',
   'retry': 'Try again',
   'truncated': 'The text is longer: the rest is on the PC.',
-  'recording': 'The video {file} ({at}) is not on the phone. Open this report on the PC.',
+  'recording.not_here': 'Your PC gives this phone no recordings. Open this report on the PC, the place is {at}.',
+  'recording.missing': 'This recording is no longer on the PC.',
+  'recording.changed': 'The recording changed while it was read. Tap the place again.',
+  'recording.too_large': 'The recording is too large for the phone. Open this report on the PC, the place is {at}.',
+  'recording.failed': 'The recording could not be read. Can the PC be reached? Then tap the place again.',
+  'player.close': 'Close the player',
+  'player.chapters': 'Chapters',
+  'player.loading': 'Reading the recording',
+  'player.loading_percent': 'Reading the recording: {percent} %',
+  'player.position': 'Position',
+  'player.now': 'Chapter: {title}',
 };
 
 export const REPORTS_TEXTS = { de, en } as const;

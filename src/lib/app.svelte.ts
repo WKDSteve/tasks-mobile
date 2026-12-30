@@ -1345,6 +1345,11 @@ export class App {
     return this.unchecked((source) => source.reports(id));
   }
 
+  /** What the player of a report's recordings asks (`recording.ts`). */
+  recording(query: string, init: RequestInit): Promise<Response> {
+    return this.unchecked((source) => source.recording?.(query, init) ?? Promise.reject(new Unreachable()));
+  }
+
   /** Whether the engine moves a task in the working order of an area. */
   get hasReorder(): boolean {
     return this.capabilities?.includes('reorder_area') ?? false;
@@ -1526,7 +1531,7 @@ export class App {
     return doc;
   }
 
-  private unchecked(read: (source: DataSource) => Promise<unknown>): Promise<unknown> {
+  private unchecked<T>(read: (source: DataSource) => Promise<T>): Promise<T> {
     if (!this.source || this.connection !== 'live') return Promise.reject(new Unreachable());
     // A refused session goes the way of every other read (a new session, or pairing); the view still hears of it.
     return read(this.source).catch((error: unknown) => {
