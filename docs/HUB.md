@@ -80,9 +80,10 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   reports of released areas; the page checks both again against the areas of the snapshot. A hub that does not release
   the routes for a phone answers `not_for_devices`, and the view says so);
   `/api/tasks/media?kind=report&id=&file=` and `/api/tasks/chapters?kind=report&id=` (a recording a report links to, and
-  the chapters of its recordings; **no hub releases them for a phone yet**, and the player then says that the PC gives
-  this phone no recordings). What the page expects: `id` is the id of the report (`<area>/<name>`,
-  `<area>/ref/<name>`), `file` the path as the report writes it (`assets/...`, relative to the folder of the report, each
+  the chapters of its recordings; a hub that does not release them for a phone answers `403`, and the player then says
+  that the PC gives this phone no recordings; tasks-desktop releases the recordings alone, its engine knows no chapters
+  of a report). What the page expects: `id` is the id of the report (`<area>/<name>`,
+  `<area>/ref/<name>`, its `/` plain: the hub refuses an escaped one), `file` the path as the report writes it (`assets/...`, relative to the folder of the report, each
   part percent-encoded); only a report of a released area, and only a file its text links to, anything else
   `404`. Parts by `Range` with `206`, `Content-Range`, `ETag` and `If-Range`, or a small file whole with `200`; `403`
   for a phone that gets none, `404` for a file that is gone. The page asks on until it has the whole file, takes at

@@ -27,7 +27,8 @@ export const CONTACT_PAGES = 10;
 /** The entries of one list asked of the hub (it sends one page; `partial` says if more is left). */
 export const LIST_ENTRIES_ASKED = 200;
 
-function idParam(id: string): string {
+/** An id in a query: its `/` stays plain, the hub refuses an escaped one (`400 bad_query`). */
+export function idParam(id: string): string {
   return encodeURIComponent(id).replace(/%2F/gi, '/');
 }
 
@@ -207,7 +208,7 @@ export class HubSource implements DataSource {
   }
 
   reports(id?: string): Promise<unknown> {
-    return this.read(id === undefined ? '/api/tasks/reports' : `/api/tasks/report?id=${encodeURIComponent(id)}`);
+    return this.read(id === undefined ? '/api/tasks/reports' : `/api/tasks/report?id=${idParam(id)}`);
   }
 
   /** What `fetch` throws goes on as it is: the player says of every failure that is no answer the same. */
