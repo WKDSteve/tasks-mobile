@@ -7,6 +7,7 @@
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import type { Translate } from '../lib/i18n';
+  import MirrorWords from './MirrorWords.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -35,7 +36,9 @@
       {/each}
     </ul>
   {/if}
-  {#if app.contactView === null}
+  {#if app.contactView === null && app.mirror}
+    <MirrorWords say="missing" />
+  {:else if app.contactView === null}
     <p class="muted" role="status">{app.connection === 'live' ? t('paths.loading') : t('contacts.unread')}</p>
   {:else}
     {#if app.contactView.notes !== ''}

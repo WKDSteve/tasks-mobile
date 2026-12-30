@@ -20,6 +20,8 @@ export interface KeptView {
   at: string;
   /** `file`: read from an export file (`tasks-hub phone export`), not from the hub; read only. */
   from?: 'file';
+  /** When it was read (ISO time), where `at` is older than that (the mirror): the 14 days are counted from it. */
+  readAt?: string;
   /** The coming meetings as last read, for the day without the PC; never an address to join (MSEC-12). */
   meetings?: MeetingBrief[];
 }
@@ -126,6 +128,7 @@ export function restoreView(raw: unknown): KeptView | null {
   }).slice(0, MAX_NEXT);
   const kept: KeptView = { at: r['at'], view: { rev: view['rev'].slice(0, 200), tasks, areas, hiddenAreas: hidden, counts, next, plans } };
   if (r['from'] === 'file') kept.from = 'file';
+  if (typeof r['readAt'] === 'string') kept.readAt = r['readAt'];
   if (Array.isArray(r['meetings'])) {
     kept.meetings = r['meetings'].slice(0, MAX_MEETINGS).flatMap((m) => restoreMeeting(m, shown) ?? []);
   }

@@ -1,11 +1,12 @@
 <script lang="ts">
-  // "Saved. Send now?" after a task was made in the way "folder or repository on the phone": Send, or Later. Esc and
+  // "Saved. Send now?" after a task was made in the way "folder or repository on the phone" or the way "Mirror": Send, or Later. Esc and
   // the back gesture are "Later": nothing is lost either way, the changes stay counted in the status bar. A send that
   // did not go out is said here, and the question stays.
   import type { App } from '../lib/app.svelte';
   import type { Lang } from '../lib/i18n';
   import { sendLocal } from '../lib/localWay';
   import { localWayTexts } from '../lib/localWayTexts';
+  import { sendMirror } from '../lib/mirror';
   import { modal } from '../lib/modal';
 
   let { app, lang, changes }: { app: App; lang: Lang; changes: number } = $props();
@@ -18,7 +19,7 @@
     sending = true;
     failed = false;
     try {
-      failed = !(await sendLocal(app));
+      failed = !(await (app.mirror ? sendMirror(app) : sendLocal(app)));
     } finally {
       sending = false;
     }

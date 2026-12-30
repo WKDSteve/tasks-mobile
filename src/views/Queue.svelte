@@ -9,6 +9,7 @@
   import { modal } from '../lib/modal';
   import { remindText } from '../lib/remind';
   import ExportPick from './ExportPick.svelte';
+  import MirrorPart from './MirrorPart.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
   let forgetting = $state(false);
@@ -77,6 +78,8 @@
         </p>
         {#if item.current === GONE || (item.state === 'refused' && (item.op.op === 'entry_add' || item.op.op === 'upload'))}
           {#await import('./QueueLeft.svelte') then left}<left.default {app} {lang} {item} />{:catch}<!-- its words stand above -->{/await}
+        {:else if item.state === 'sent' || item.current instanceof Object}
+          <MirrorPart {app} part="item" {item} />
         {:else if item.message && item.state === 'conflict'}
           <!-- The engine's words name versions by hash: there for whoever wants them, not in the way. -->
           <details class="muted">
@@ -108,8 +111,12 @@
 {#if app.fromFile && !app.paired}
   <p><button class="primary" onclick={() => (app.screen = 'pair')} data-testid="file-pair">{t('file.pair')}</button></p>
 {/if}
+{#if app.mirrorWay && !app.local}
+  <!-- The way "Mirror", first of those without a connection to the PC: loaded only where the page offers it. -->
+  <MirrorPart {app} part="card" />
+{/if}
 <ExportPick {app} {t} />
-{#if app.localWay && !app.local}
+{#if app.localWay && !app.local && !app.mirror}
   <!-- The way "folder or repository on the phone": loaded only where the page offers it, not part of the start. -->
   {#await import('./LocalWayCard.svelte') then view}<view.default {app} {lang} />{/await}
 {/if}

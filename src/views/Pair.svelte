@@ -4,6 +4,7 @@
   import { tick } from 'svelte';
   import { focusFirstInvalid } from '../lib/formErrors';
   import ExportPick from './ExportPick.svelte';
+  import MirrorPart from './MirrorPart.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
   let code = $state('');
@@ -46,8 +47,11 @@
     <input id="pair-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="words" translate="no" placeholder={DEFAULT_DEVICE_NAME} bind:value={name} />
     <p><button class="primary" type="submit" disabled={sending}>{t('pair.go')}</button></p>
   </form>
+  {#if app.mirrorWay && !app.local}
+    <MirrorPart {app} part="card" />
+  {/if}
   <ExportPick {app} {t} />
-  {#if app.localWay && !app.local}
+  {#if app.localWay && !app.local && !app.mirror}
     <!-- The way "folder or repository on the phone": loaded only where the page offers it, not part of the start. -->
     {#await import('./LocalWayCard.svelte') then view}<view.default {app} {lang} />{/await}
   {/if}

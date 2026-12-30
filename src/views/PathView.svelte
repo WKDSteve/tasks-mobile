@@ -18,6 +18,7 @@
   import type { App } from '../lib/app.svelte';
   import type { Translate, TextKey } from '../lib/i18n';
   import type { PathPoint, PointState } from '../lib/types';
+  import MirrorWords from './MirrorWords.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -83,7 +84,9 @@
   {#if !canTick}
     <p class="muted" data-testid="no-tick">{t('rights.change_none', { level: app.level ?? '' })}</p>
   {/if}
-  {#if app.pathView === null}
+  {#if app.pathView === null && app.mirror}
+    <MirrorWords say="missing" />
+  {:else if app.pathView === null}
     {#if app.connection === 'live'}<p class="muted" role="status">{t('paths.loading')}</p>{:else}<p class="muted">{t('paths.offline')}</p>{/if}
   {:else}
     {#if app.pathView.body}<div class="body untrusted" data-testid="path-body"><LearnText {app} {t} text={app.pathView.body} area={path.area} /></div>{/if}

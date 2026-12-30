@@ -4,6 +4,7 @@
   // the vault when areas stay on the PC (MUI-06). A hub with too many logins at once (429) is said as such, not as offline.
   import type { App } from '../lib/app.svelte';
   import type { Lang, Translate } from '../lib/i18n';
+  import MirrorPart from './MirrorPart.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
 
@@ -16,6 +17,9 @@
     {#await import('./LocalWayStatus.svelte') then view}<view.default way={app.local} {lang} />{/await}
   {:else if app.fromFile && at}
     <span class="muted" data-testid="from-file">▤ {t('conn.file', { at })}</span>
+  {:else if app.mirror}
+    <!-- The mirror is a place beside the PC: from when it is, and what is still on its way. -->
+    <MirrorPart {app} part="status" />
   {:else if app.connection === 'live'}
     <span class="ok">● {t('conn.live')}</span>
   {:else if app.connection === 'checking'}

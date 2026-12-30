@@ -18,6 +18,7 @@
 import {
   WriteQueue as KitQueue,
   type FlushReport,
+  type HubAnswer,
   type Pending as KitPending,
   type PendingState,
   type QueueStore,
@@ -553,6 +554,7 @@ export class WriteQueue {
         ? { kind: 'conflict', message: outcome.message }
         : { kind: 'refused', code: outcome.code, message: outcome.message };
     }
+    if (outcome.sent) return { kind: 'sent' };
     if (op.op === 'upload') await this.fileStore.delete(op.file.key);
     if (op.op === 'done' && outcome.routinesStarted) this.started.set(op.id, outcome.routinesStarted);
     if (op.op === 'new') {
@@ -574,6 +576,11 @@ export class WriteQueue {
    */
   flush(source: DataSource): Promise<FlushReport> {
     return this.kit.flush((clientOpId, op) => this.sendOne(source, clientOpId, op));
+  }
+
+  /** The PC's answer to a write that was `sent` was read; false for a write that is not. */
+  answered(clientOpId: string, answer: HubAnswer): Promise<boolean> {
+    return this.kit.answered(clientOpId, answer);
   }
 
   /** The user looked and wants an `unknown` or refused write sent again (same id: a hub that tells a repeat can). */

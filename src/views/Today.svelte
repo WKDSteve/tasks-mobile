@@ -9,6 +9,7 @@
   import { todayOf } from '../lib/today';
   import type { TaskBrief } from '../lib/types';
   import MeetingList from './MeetingList.svelte';
+  import MirrorPart from './MirrorPart.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -29,6 +30,8 @@
 {#if app.connection === 'offline' && at}
   <p class="muted" data-testid="today-as-of">{t('today.as_of', { at })}</p>
 {/if}
+
+{#if app.mirror}<MirrorPart {app} part="send" />{/if}
 
 <section aria-labelledby="today-next">
   <h2 id="today-next">{t('today.next')}</h2>
