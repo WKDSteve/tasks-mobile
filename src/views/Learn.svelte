@@ -11,6 +11,7 @@
   import type { Translate } from '../lib/i18n';
   import { changeOf, knownDays, knowsAll, LEARN_PERIODS, sumSpan, type Figures, type LearnPeriod } from '../lib/learn';
   import type { LearnStep } from '../lib/types';
+  import QuestionsTile from './QuestionsTile.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -210,6 +211,8 @@
     </ul>
   {/if}
 </section>
+
+{#if app.hasQuestions}<QuestionsTile {app} />{/if}
 
 <p class="more">
   <button onclick={() => void app.openPaths()} data-testid="learn-all-paths">{t('learn.all_paths')} →</button>

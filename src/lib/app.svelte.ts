@@ -2,6 +2,7 @@
 // clock, the ids) comes in through `AppDeps`, so the tests run it without a browser (MTST-03).
 
 import { forgetBrief, keepBrief, keptBrief, type Kept as KeptBrief } from './briefKept';
+import type { CardRun, QuestionOp } from './questions';
 import type { ReorderOp } from './reorder';
 import { assetName, checkAttachment, MAX_WAITING_BYTES, ownName, type AttachmentProblem, type AttachmentRef, type FileStore, type NewAttachment } from './attach';
 import { checkDraft, emptyForm, formHolds, restoreDraft, type CaptureForm, type Draft, type DraftProblem, type KeptDraft } from './capture';
@@ -35,7 +36,7 @@ const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
 /** What the view of the work time and the day of the meetings (the calendars of other programs) keep on this phone. */
 const WORK_PREF = 'tasks-mobile.worktime-';
 
-export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
+export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'questions' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {
@@ -624,7 +625,7 @@ export class App {
   }
 
   /** The screen a task was opened from ("Today" or the list): "back" and a finish go there. */
-  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports' | 'decisions' | 'brief' | 'path'>('list');
+  returnTo = $state<'today' | 'list' | 'taskcalendar' | 'workorder' | 'reports' | 'decisions' | 'brief' | 'path' | 'questions'>('list');
 
   /** The meetings of the shown areas from today on (`MEETING_DAYS`), as last read; null: not read (offline, or a hub without them). */
   meetings = $state<MeetingBrief[] | null>(null);
@@ -1166,7 +1167,7 @@ export class App {
   pathView = $state<PathDetail | null>(null);
 
   /** Where the path opened came from: its back button returns there. */
-  pathFrom = $state<'paths' | 'pathmap'>('paths');
+  pathFrom = $state<'paths' | 'pathmap' | 'questions'>('paths');
 
   /** Whether the engine knows requirements between paths (capability `requires`): the competence map asks the finished ones too. */
   get hasRequires(): boolean {
@@ -1246,7 +1247,7 @@ export class App {
     await this.openPath(brief);
   }
 
-  async openPath(brief: PathBrief, from: 'paths' | 'pathmap' = 'paths'): Promise<void> {
+  async openPath(brief: PathBrief, from: 'paths' | 'pathmap' | 'questions' = 'paths'): Promise<void> {
     this.pathFrom = from;
     this.openedPath = brief;
     this.pathView = null;
@@ -1321,6 +1322,24 @@ export class App {
   /** Send one move (never queued, `reorder.ts`); the view checks the answer. */
   reorder(op: ReorderOp, dryRun: boolean): Promise<unknown> {
     return this.unchecked((source) => source.reorder(this.deps.newId(), op, dryRun));
+  }
+
+  /** Whether the engine asks the questions of the self checks one by one. */
+  get hasQuestions(): boolean {
+    return this.capabilities?.includes('learn_questions') ?? false;
+  }
+
+  /** The run through question cards, with what was typed: kept while the page runs, never stored or sent. */
+  cards = $state.raw<CardRun | null>(null);
+
+  /** The questions of the self checks, or those of one path, for their view, which checks them. */
+  questions(path?: string): Promise<unknown> {
+    return this.toKeep((source) => source.questions(path));
+  }
+
+  /** Say whether a question was known (never queued, `questions.ts`); the view checks the answer. */
+  answerQuestion(op: QuestionOp): Promise<unknown> {
+    return this.toKeep((source) => source.answerQuestion(this.deps.newId(), op));
   }
 
   /** How many decisions of sessions are open, for the way to them; null: none to be had (engine, hub or no connection). */
@@ -1486,7 +1505,7 @@ export class App {
   }
 
   async openTask(brief: TaskBrief): Promise<void> {
-    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports' || this.screen === 'decisions' || this.screen === 'brief' || this.screen === 'path') this.returnTo = this.screen;
+    if (this.screen === 'today' || this.screen === 'list' || this.screen === 'taskcalendar' || this.screen === 'workorder' || this.screen === 'reports' || this.screen === 'decisions' || this.screen === 'brief' || this.screen === 'path' || this.screen === 'questions') this.returnTo = this.screen;
     this.opened = brief;
     this.detail = null;
     this.preview = null;
@@ -1917,6 +1936,7 @@ export class App {
     this.keepWork('calendars', '');
     forgetBrief();
     this.briefOffered = false;
+    this.cards = null;
     await this.queue.clear();
     await this.deps.listStore?.clear();
     await this.writeOrders(() => null);

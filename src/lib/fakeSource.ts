@@ -6,6 +6,7 @@
 //
 // The names are neutral (APP-01): nothing here is a real area or a real task.
 
+import type { QuestionOp } from './questions';
 import type { ReorderOp } from './reorder';
 import { areaClasses, codePlaces, contactDetail, contactList, isEntryId, listDetail, listList, deviceLevel, donePreview, hubHello, learnSeries, learnSteps, meetingDetail, meetingList, milestoneDetail, testingRun, testingSheets, opOutcome, pathDetail, pathList, pathMapData, taskDetail, vaultView } from './parse';
 import { AnswerLost, HubRefused, Unpaired, Unreachable, type DataSource } from './source';
@@ -110,6 +111,18 @@ export interface FakeControls {
   testingProblem: 'testing_app_too_old' | 'testing_hub_too_old' | null;
   /** The runs started, by task, each with the confirmation it carried. */
   readonly testingStarts: { id: string; confirm: string }[];
+  /** The hub gives a phone the questions of the self checks and takes its answers; false: an older one, which refuses both. */
+  questionRoute: boolean;
+  /** Whether the engine asks single questions (capability `learn_questions`). */
+  questionEngine: boolean;
+  /** Reading the questions fails with an error of the hub that is no refusal. */
+  questionsFail: boolean;
+  /** The next answer to a question never reaches the hub, and the phone cannot tell. */
+  dropNextAnswer: boolean;
+  /** The engine cuts its list of questions after this many (it does after 1000). */
+  questionLimit: number;
+  /** The answers to questions as they arrived. */
+  readonly questionAnswers: QuestionOp[];
 }
 
 const HEAD = {
@@ -295,6 +308,34 @@ function initialPaths(): FakePath[] {
         },
       ],
     },
+  ];
+}
+
+interface FakeQuestion {
+  path: string;
+  title: string;
+  pathDone?: boolean;
+  key: string;
+  text: string;
+  answer?: string;
+  /** The answer that stands, and how often it was known in a row before that day. */
+  answered?: string;
+  known?: boolean;
+  streak: number;
+  before: number;
+  due?: string;
+}
+
+/** The self checks of the fake vault: two due, two never answered, one of a finished path, and one that stays on the PC. */
+function initialQuestions(): FakeQuestion[] {
+  const rust = { path: 'garden/lernpfad-rust', title: 'Rust lernen', streak: 0, before: 0 };
+  return [
+    { ...rust, key: '00000000000000a1', text: 'Was heißt **Ownership**? <img src=x onerror=alert(1)>', answer: 'ANSWER-ONE: Jeder Wert hat genau einen Besitzer.\n\n- `move`\n- `borrow`', answered: dayFrom(-1), known: false, due: dayFrom(0) },
+    { ...rust, key: '00000000000000a2', text: 'Wann ist ein `&mut` erlaubt?', answered: dayFrom(-7), known: true, streak: 1, before: 1, due: dayFrom(0) },
+    { path: 'kitchen/lernpfad-brot', title: 'Brot backen', key: '00000000000000b1', text: 'Wie lange geht der Teig?', answer: 'ANSWER-BREAD: Bis er doppelt so groß ist.', streak: 0, before: 0 },
+    { path: 'kitchen/lernpfad-brot', title: 'Brot backen', key: '00000000000000b2', text: 'Wozu dient das Salz?', answer: 'Geschmack und Struktur.', streak: 0, before: 0 },
+    { path: 'garden/lernpfad-kompost', title: 'Kompost', pathDone: true, key: '00000000000000c1', text: 'Was gehört nicht hinein?', answer: 'Gekochtes.', answered: dayFrom(-3), known: true, streak: 2, before: 1, due: dayFrom(25) },
+    { path: 'vault-secret/lernpfad', title: 'SECRET-MARKER', key: '00000000000000d1', text: 'SECRET-MARKER', answer: 'SECRET-MARKER', streak: 0, before: 0 },
   ];
 }
 
@@ -606,6 +647,13 @@ export class FakeSource implements DataSource, FakeControls {
   nodeResult = true;
   /** Whether the engine of this fake hub says in the tree of a path which point needs a result (capability `path_needs_result`). */
   pathNeedsResult = true;
+  private asked = initialQuestions();
+  questionRoute = true;
+  questionEngine = true;
+  questionsFail = false;
+  dropNextAnswer = false;
+  questionLimit = 1000;
+  readonly questionAnswers: QuestionOp[] = [];
   private gatherings = initialMeetings();
   private people = initialContacts();
   /** The lists of this fake vault with the class each says in its `list.md` (not always a word the hub knows). */
@@ -717,7 +765,7 @@ export class FakeSource implements DataSource, FakeControls {
       engine: {
         ready: true,
         problem: null,
-        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions', ...(this.decisionOther ? ['decision_other'] : []), 'reorder_area', 'time_open_entries'],
+        capabilities: ['paths', 'path', 'requires', ...(this.learnRoutes ? ['learn_next', 'learn_history'] : []), ...(this.nodeResult ? ['node_result'] : []), ...(this.learnRoutes ? ['learn_next_needs_result'] : []), ...(this.pathNeedsResult ? ['path_needs_result'] : []), 'finished_dates', 'finished_window', 'finished_window_dates', 'reports', 'work_order', 'decisions', ...(this.decisionOther ? ['decision_other'] : []), 'reorder_area', 'time_open_entries', ...(this.questionEngine ? ['learn_questions'] : [])],
       },
     });
   }
@@ -1462,6 +1510,65 @@ export class FakeSource implements DataSource, FakeControls {
       kind: 'tasks.result',
       ok: true,
       results: [{ ok: true, writes: this.orderWrites, ...(dryRun ? {} : { inverse: { op: 'reorder', id: op.id, ...back, basis: 'work_order', area: op.area, if_match: `e${task.etag}` } }) }],
+    };
+  }
+
+  async questions(path?: string): Promise<unknown> {
+    this.reachable();
+    if (!this.questionRoute) throw new HubRefused(403, 'not_for_devices', 'this route is not released for devices');
+    if (this.questionsFail) throw new HubRefused(503, 'busy', 'the hub is busy');
+    const today = dayFrom(0);
+    const here = this.asked.filter((q) => path === undefined || q.path === path);
+    const state = (q: FakeQuestion): string => (q.due === undefined ? 'new' : q.due <= today ? 'due' : 'later');
+    const head = (q: FakeQuestion) => ({ path: q.path, area: q.path.split('/')[0], title: q.title, ...(q.pathDone ? { path_done: true } : {}) });
+    const items = here.map((q) => ({
+      ...head(q),
+      index: this.asked.filter((x) => x.path === q.path).indexOf(q) + 1,
+      key: q.key,
+      text: q.text,
+      ...(q.answer ? { answer: q.answer } : {}),
+      state: state(q),
+      ...(q.answered ? { answered: q.answered, known: q.known, due: q.due } : {}),
+      streak: q.streak,
+    }));
+    const paths = [...new Map(here.map((q) => [q.path, q])).values()].map((first) => {
+      const of = here.filter((q) => q.path === first.path);
+      const later = of.flatMap((q) => (q.due && q.due > today ? [q.due] : [])).sort();
+      return { ...head(first), total: of.length, due: of.filter((q) => state(q) === 'due').length, new: of.filter((q) => state(q) === 'new').length, ...(later[0] ? { next_due: later[0] } : {}) };
+    });
+    // The engine puts what is due first, then cuts.
+    const order = ['due', 'later', 'new'];
+    items.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
+    const cut = path === undefined && items.length > this.questionLimit;
+    return { ...HEAD, kind: 'tasks.learn_questions', today, items: cut ? items.slice(0, this.questionLimit) : items, paths, truncated: cut, partial: false };
+  }
+
+  async answerQuestion(_clientOpId: string, op: QuestionOp): Promise<unknown> {
+    this.reachable();
+    if (!this.questionRoute) throw new HubRefused(403, 'not_for_devices', 'this operation, or one of its fields, is not released for devices');
+    if (this.dropNextAnswer) {
+      this.dropNextAnswer = false;
+      throw new AnswerLost();
+    }
+    this.questionAnswers.push(op);
+    const q = this.asked.find((x) => x.path === op.id && x.key === op.key);
+    if (!q) return { kind: 'tasks.result', ok: false, results: [{ ok: false, error: { code: 'not_found' } }] };
+    const today = dayFrom(0);
+    // The answer of the same day is replaced; an earlier one counts on.
+    if (q.answered !== today) q.before = q.streak;
+    q.answered = today;
+    q.known = op.known;
+    q.streak = op.known ? q.before + 1 : 0;
+    q.due = dayFrom(op.known ? ([7, 28][q.streak - 1] ?? 84) : 1);
+    this.rev += 1;
+    if (this.loseNextAnswer) {
+      this.loseNextAnswer = false;
+      throw new AnswerLost();
+    }
+    return {
+      kind: 'tasks.result',
+      ok: true,
+      results: [{ ok: true, id: q.path, outcome: 'changed', question: { key: q.key, text: q.text, state: 'later', answered: today, known: q.known, streak: q.streak, due: q.due } }],
     };
   }
 

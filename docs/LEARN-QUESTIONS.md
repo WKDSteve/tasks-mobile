@@ -1,9 +1,22 @@
 # Konzept: Fragen am Handy beantworten
 
-Stand: 2026-12-30. Entwurf, nichts davon ist gebaut. Er klärt, wer die Fragen stellt, wo der Fortschritt liegt und was
-sich in der Engine (tasks.nvim), im Hub (tasks-desktop) und in dieser Seite ändern muss.
+Stand: 2026-12-30. Option A ist entschieden und in ihrer ersten Fassung gebaut, im Hub und in dieser Seite (siehe
+[Was gebaut ist](#was-gebaut-ist)). Das Konzept klärt, wer die Fragen stellt, wo der Fortschritt liegt und was sich in der
+Engine (tasks.nvim), im Hub (tasks-desktop) und in dieser Seite ändern muss.
 
-## Was es heute gibt
+## Was gebaut ist
+
+- **Hub:** `learn_questions` für Geräte (Stufe `read`, nur freigegebene Areas, Feld für Feld), `question_answer` (Stufe `change`,
+  nur `id`, `key`, `known`) und `question` im Ergebnis.
+- **Seite:** die Zeile auf **Lernen** und die Fragekarten (`src/views/Questions.svelte`, `src/lib/questions.ts`), bedient wie in
+  [USAGE.md](USAGE.md#question-cards) beschrieben. Die Prüfung der Antwort des Hubs steht in `questions.ts` statt in
+  `parse.ts`, weil sie mit der Ansicht nachgeladen wird.
+- **Noch offen:** die beiden Zusätze der Engine (unten). Bis dahin führt der Abschluss nur in den Pfad, und ohne Verbindung
+  wird nichts beantwortet.
+
+Die Abschnitte darunter sind das Konzept, wie es entschieden wurde.
+
+## Was es vorher gab
 
 - **Eine mobile Learn-CLI gibt es nicht.** Das Neovim-Plugin `learn-cli.nvim` hat eigene Übungen und einen eigenen Stand,
   aber keine Verbindung zu den Lernpfaden, zum Hub oder zum Handy. Für Fragen am Handy wird es nicht gebraucht.
@@ -86,7 +99,9 @@ wiederholen.
 Zu beachten: Notierte Antworten stehen schon heute im Text des Pfads, den das Handy zeigt. Die Karte verdeckt sie, die
 Pfadansicht nicht.
 
-## Zu entscheiden
+## Entschieden
+
+Alle sechs Punkte wie empfohlen.
 
 1. **Option A?** Damit entfällt eine eigene Learn-App. *Empfehlung: ja.*
 2. **Neue Rechte fürs Handy:** Fragen samt Antworten freigegebener Areas lesen, „saß“ oder „saß nicht“ schreiben. *Empfehlung: ja, Schreiben

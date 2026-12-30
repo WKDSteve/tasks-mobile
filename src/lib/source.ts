@@ -2,6 +2,7 @@
 // tunnel today, over Tailscale Serve later, `docs/USAGE.md`) or, in the browser tests, a synthetic vault in memory.
 // No implementation computes a rule of the tasks: the engine behind the hub does (MOB-05).
 
+import type { QuestionOp } from './questions';
 import type { ReorderOp } from './reorder';
 import type { PushSubscriptionBody } from './push';
 import type { Right } from './rights';
@@ -130,6 +131,10 @@ export interface DataSource {
   released(query: string): Promise<unknown>;
   /** Move a task in the working order (`dryRun`: only ask what it would write); the answer unchecked (`reorder.ts`). */
   reorder(clientOpId: string, op: ReorderOp, dryRun: boolean): Promise<unknown>;
+  /** The questions of the self checks, or those of one path (`tasks.learn_questions`), unchecked: `questions.ts` reads them. */
+  questions(path?: string): Promise<unknown>;
+  /** Say whether a question was known (never queued); the answer unchecked (`questions.ts`). */
+  answerQuestion(clientOpId: string, op: QuestionOp): Promise<unknown>;
   /** One operation, one request: its own `client_op_id`, so the hub can tell a repeat. */
   write(clientOpId: string, op: Op): Promise<OpOutcome>;
   donePreview(id: string): Promise<DonePreview>;

@@ -90,6 +90,8 @@ function sourceFor(fake: FakeSource, dead: Set<string | null>): (token: string |
       worktime: (date) => gate(() => fake.worktime(date)),
       released: (query) => gate(() => fake.released(query)),
       reorder: (id, op, dry) => gate(() => fake.reorder(id, op, dry)),
+      questions: (path) => gate(() => fake.questions(path)),
+      answerQuestion: (id, op) => gate(() => fake.answerQuestion(id, op)),
       contact: (id) => gate(() => fake.contact(id)),
       lists: () => gate(() => fake.lists()),
       list: (id) => gate(() => fake.list(id)),
@@ -2167,6 +2169,31 @@ describe('App, the page Lernen', () => {
     expect(app.learnShown?.days.at(-1)?.learned).toBe(1);
     await app.tickStep(app.learnSteps![0]!, 'seen', '  kenne ich  ');
     expect(fake.writes[1]?.op).toEqual({ op: 'node_set', id: 'garden/lernpfad-rust', point: 'rustlings', state: 'seen', reason: 'kenne ich', if_match: 'e2' });
+  });
+
+  it('offers the question cards only where the engine asks them, and sends an answer at once, never through the queue', async () => {
+    const fake = new FakeSource();
+    const app = new App(deps(fake, { now: realNow }));
+    await app.start(null);
+    expect(app.hasQuestions).toBe(true);
+    const op = { op: 'question_answer', id: 'garden/lernpfad-rust', key: '00000000000000a1', known: true } as const;
+    await app.answerQuestion(op);
+    expect(fake.questionAnswers).toEqual([op]);
+    fake.offline = true;
+    await expect(app.answerQuestion(op)).rejects.toThrow();
+    expect(app.pending).toEqual([]);
+    app.capabilities = ['paths'];
+    expect(app.hasQuestions).toBe(false);
+    app.capabilities = null;
+    expect(app.hasQuestions).toBe(false);
+  });
+
+  it('forgets the run through the cards, with what was typed, when the phone is disconnected', async () => {
+    const app = new App(deps(new FakeSource(), { now: realNow }));
+    await app.start(null);
+    app.cards = { today: '2026-01-01', cards: [], at: 0 };
+    await app.forget();
+    expect(app.cards).toBeNull();
   });
 
   it('without the reads of the hub: the paths and a word, no error', async () => {

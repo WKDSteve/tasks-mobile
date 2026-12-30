@@ -46,6 +46,13 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   `/api/tasks/learn_next`, `/api/tasks/learn_history` (the page Lernen: the next steps and the series by day, asked of
   the engine for the released areas alone and cut by the hub; a next point with `needs_result`, capability
   `learn_next_needs_result`, leads to its sheet in the path instead of a tick),
+  `/api/tasks/learn_questions?all=1[&path=]` (the questions of the self checks, offered where `hello` names the capability
+  `learn_questions`: asked of the engine for the released areas alone and cut by the hub; of a question the page reads
+  `path`, `area`, `title`, `path_done`, `index`, `key`, `text`, `answer`, `state`, `answered`, `known`, `due`, of a path its
+  counts and `next_due`, checks the areas again and keeps nothing on the phone. A list with `truncated` is read whole path
+  by path. An answer is `question_answer` of `ops` with `id`, `key` and `known`, at the level `change`, nothing of what was
+  typed; it is sent at once and never queued, and `question` of its result says the day the question comes again. A hub that
+  does not release the route answers `not_for_devices`, and the page says so),
   `/api/tasks/meetings`, `/api/tasks/meeting` (the meetings, cut by the class of their area; a line of the minutes is
   written with `meeting_capture`, a participant ticked by name with `meeting_attend` where the hub gave the
   participants);

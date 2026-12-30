@@ -120,6 +120,29 @@ describe('HubSource', () => {
     expect(h.calls[0]?.init.method).toBe('POST');
   });
 
+  it('asks for the questions of the self checks, all or of one path', async () => {
+    const h = hub({ '/api/tasks/learn_questions': () => json({ kind: 'tasks.learn_questions' }) });
+    const source = new HubSource(h.fetch, TOKEN);
+    expect(await source.questions()).toEqual({ kind: 'tasks.learn_questions' });
+    await source.questions('garden/rust');
+    expect(h.calls.map((c) => c.url)).toEqual(['/api/tasks/learn_questions?all=1', '/api/tasks/learn_questions?all=1&path=garden/rust']);
+  });
+
+  it('sends whether a question was known as one operation; the refusal of the engine is an answer, a lost one is lost', async () => {
+    const op = { op: 'question_answer', id: 'garden/rust', key: 'e9a101d1fe8eea39', known: true } as const;
+    const h = hub({ '/api/tasks/ops': () => json({ kind: 'tasks.result', ok: true, results: [{ ok: true }] }) });
+    await new HubSource(h.fetch, TOKEN).answerQuestion('op-12345678', op);
+    expect(JSON.parse(String(h.calls[0]?.init.body))).toEqual({ client_op_id: 'op-12345678', ops: [op] });
+    const gone = hub({ '/api/tasks/ops': () => json({ error: { code: 'not_found', message: 'no', retryable: false } }, 404) });
+    expect(await new HubSource(gone.fetch, TOKEN).answerQuestion('op-12345678', op)).toEqual({ ok: false, results: [{ ok: false, error: { code: 'not_found' } }] });
+    const old = hub({ '/api/tasks/ops': () => json({ error: { code: 'not_for_devices', message: 'no' } }, 403) });
+    await expect(new HubSource(old.fetch, TOKEN).answerQuestion('op-12345678', op)).rejects.toMatchObject({ code: 'not_for_devices' });
+    const cut = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+    await expect(new HubSource(cut, TOKEN).answerQuestion('op-12345678', op)).rejects.toBeInstanceOf(AnswerLost);
+  });
+
   it("takes the engine's refusal of the whole request as its verdict, not as a failure of the hub", async () => {
     const h = hub({ '/api/tasks/ops': () => json({ error: { code: 'conflict', message: 'changed', retryable: false } }, 409) });
     expect(await new HubSource(h.fetch, TOKEN).write('op-12345678', { op: 'set', id: 'garden/a', patch: { status: 'doing' }, if_match: 'e1' })).toEqual({
