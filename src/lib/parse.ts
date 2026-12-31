@@ -60,6 +60,14 @@ export class ShapeError extends Error {
 export const MAX_LINE = 500;
 /** The longest body taken; the rest is dropped and the page says so. */
 export const MAX_BODY = 64 * 1024;
+/**
+ * The most capabilities kept from `hello`. Only a bound against a hostile or broken hub: the real set is a few hundred
+ * short tokens. It must stay well above the engine's own capability count PLUS the ones the hub appends after them
+ * (e.g. `decision_other`), because this is a head slice and an appended capability is the first to fall off when the
+ * list is too long. It was 200, just under the live count, so a few new engine capabilities dropped `decision_other`
+ * and the phone's "own answer" field vanished.
+ */
+export const MAX_CAPS = 512;
 
 type Obj = Record<string, unknown>;
 
@@ -967,7 +975,7 @@ export function hubHello(doc: unknown): HubHello {
     engineReady: doc['engine']['ready'] === true,
     engineProblem: str(doc['engine']['problem']),
     capabilities: Array.isArray(caps)
-      ? caps.filter((c): c is string => typeof c === 'string' && /^[a-z_]{1,64}$/.test(c)).slice(0, 200)
+      ? caps.filter((c): c is string => typeof c === 'string' && /^[a-z_]{1,64}$/.test(c)).slice(0, MAX_CAPS)
       : null,
   };
 }

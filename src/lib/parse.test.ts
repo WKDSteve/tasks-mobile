@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaClasses, codePlaces, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, milestoneDetail, pathDetail, pathList, pathMapData, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
+import { areaClasses, codePlaces, dataClassOf, deviceLevel, testingSheets, donePreview, ExportClassError, hubHello, isTaskId, learnSeries, learnSteps, MAX_CAPS, MAX_NEXT, nextPicks, opOutcome, meetingDetail, meetingList, minuteShown, minutesOf, milestoneDetail, pathDetail, pathList, pathMapData, phoneExport, ShapeError, statusCounts, taskBrief, taskDetail, testingRun, vaultView } from './parse';
 
 const classes = new Map([
   ['garden', 'public' as const],
@@ -759,5 +759,22 @@ describe('the page Lernen: the next steps and the series', () => {
   it('reads what the engine can from hello; a hub that does not say is null', () => {
     expect(hubHello({ version: '1', engine: { ready: true, capabilities: ['paths', 'learn_next', 'Bad Word', 7] } }).capabilities).toEqual(['paths', 'learn_next']);
     expect(hubHello({ version: '1', engine: { ready: true } }).capabilities).toBeNull();
+  });
+
+  it('keeps a capability the hub appends after a long engine list (decision_other regression)', () => {
+    // The hub serves the engine's capabilities and then appends its own (decision_other) at the end. With the engine
+    // past ~200 capabilities, the old head slice of 200 dropped the appended one and the phone's own-answer field
+    // vanished. The bound must keep every capability of a legitimate list.
+    const pad = Array.from({ length: 205 }, (_, i) => `pad_${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`);
+    const caps = [...pad, 'decisions', 'decision_other'];
+    const got = hubHello({ version: '1', engine: { ready: true, capabilities: caps } }).capabilities;
+    expect(got).toContain('decisions');
+    expect(got).toContain('decision_other');
+    expect(got?.length).toBe(caps.length);
+  });
+
+  it('bounds a hostile capability list at MAX_CAPS', () => {
+    const many = Array.from({ length: MAX_CAPS + 50 }, () => 'cap');
+    expect(hubHello({ version: '1', engine: { ready: true, capabilities: many } }).capabilities?.length).toBe(MAX_CAPS);
   });
 });
