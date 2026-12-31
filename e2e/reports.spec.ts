@@ -106,7 +106,8 @@ test('a place in a recording plays it from its second, with its chapters', async
   });
   await player.getByRole('button', { name: 'Close the player' }).click();
   await expect(player).toBeHidden();
-  expect(await page.evaluate(() => (window as unknown as { __revoked: string[] }).__revoked)).toEqual([url]);
+  // The dialog is hidden at once, its `close` event, which gives the address back, comes a task later.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __revoked: string[] }).__revoked)).toEqual([url]);
 });
 
 test('says why a recording cannot be played, and another report starts without the player', async ({ page }) => {
