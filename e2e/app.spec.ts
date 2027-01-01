@@ -207,7 +207,8 @@ test('disconnecting asks first, then deletes the kept list and what waits (MSEC-
 test('every control is at least 48 px (MUI-02)', async ({ page }) => {
   await open(page);
   for (const screen of ['List', 'New']) {
-    await page.getByRole('button', { name: screen, exact: true }).click();
+    if (screen === 'List') await go(page, 'list');
+    else await page.getByRole('button', { name: screen, exact: true }).click();
     const small = await page.evaluate(() =>
       [...document.querySelectorAll('button, select, input, textarea')]
         .filter((el) => (el as HTMLElement).offsetParent !== null)
@@ -288,7 +289,7 @@ test('installable: manifest with a share target, a service worker that keeps no 
 
 test('starts on Today: the engine picks, open questions, what is due and the counts of the shown areas', async ({ page }) => {
   await open(page, '/', 'start');
-  await expect(page.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('header h1')).toHaveText('Home');
   // The engine's first pick is in the area that stays on the PC: the page drops it.
   await expect(page.getByTestId('today-next').getByRole('button').first()).toHaveAttribute('data-id', 'garden/water-the-plants');
   await expect(page.getByTestId('today-questions').locator('[data-id="garden/choose-a-fence"]')).toBeVisible();
@@ -346,7 +347,7 @@ test('a tapped notice opens its task, and the id leaves the address (PWA-06)', a
   // An id that is not a task id opens nothing.
   await open(page, '/?task=..%2Fsecret', 'start');
   expect(new URL(page.url()).search).toBe('');
-  await expect(page.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('header h1')).toHaveText('Home');
 });
 
 test('notices are offered under Waiting with what the browser says about them', async ({ page }) => {

@@ -1,33 +1,27 @@
-import { expect, open, openArea, smallTargets, test, go } from './fixtures';
+import { expect, go, open, openArea, smallTargets, test } from './fixtures';
 
-const bar = '[data-testid="area"]';
+// The menu holds every place of the app, the areas as groups that fold; the header names the place that is shown.
 
-test('the switcher changes the area and its bar; the area is remembered', async ({ page }) => {
+const title = 'header h1';
+
+test('the menu leads to each area and place; the area is remembered', async ({ page }) => {
   await open(page, '/', 'start');
-  const names = () => page.locator('nav.bottom').getByRole('button').allInnerTexts();
-  await expect(page.locator(bar)).toContainText('Tasks');
-  // All five from the start: nothing moves in once the list was open.
-  await expect.poll(names).toEqual(['Today', 'List', 'New', 'Decide', 'Waiting']);
+  await expect(page.locator(title)).toHaveText('Home');
 
   await openArea(page, 'office');
-  await expect(page.locator(bar)).toContainText('Office');
-  await expect(page.locator(bar)).toBeFocused();
-  await expect(page.locator('nav.bottom [aria-current="page"]')).toHaveText('Day');
+  await expect(page.locator(title)).toHaveText('Day');
+  await expect(page.getByTestId('menu')).toBeFocused();
   await expect(page).toHaveURL(/#area=office&view=day$/);
   await go(page, 'contacts');
   await expect(page.getByTestId('contacts')).toBeVisible();
   await expect(page).toHaveURL(/#area=office&view=contacts$/);
 
-  // The queue belongs to no area: the bar stays, and the area chosen again leads back to its first target.
   await page.getByRole('button', { name: 'Waiting', exact: true }).click();
-  await expect(page.locator(bar)).toContainText('Office');
-  await openArea(page, 'office');
-  await expect(page.locator('nav.bottom [aria-current="page"]')).toHaveText('Day');
+  await expect(page.locator(title)).toHaveText('Waiting');
 
   await page.goto('about:blank');
   await open(page, '/', 'start');
-  await expect(page.locator(bar)).toContainText('Office');
-  await expect(page.locator('nav.bottom [aria-current="page"]')).toHaveText('Day');
+  await expect(page.locator(title)).toHaveText('Day');
 });
 
 test('an address opens its area and target: at the start, after a reload, and while the page is open', async ({ page }) => {
@@ -38,22 +32,24 @@ test('an address opens its area and target: at the start, after a reload, and wh
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
   await expect(page).toHaveURL(/#area=learn&view=map$/);
   await page.evaluate(() => (location.hash = '#area=office&view=meetings'));
-  await expect(page.locator('nav.bottom [aria-current="page"]')).toHaveText('Meetings');
+  await expect(page.locator(title)).toHaveText('Meetings');
 });
 
-test('the sheet closes without a change, and its choices fit a finger', async ({ page }) => {
+test('the drawer closes without a change, its choices fit a finger, and the focus stays in it', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page, '/', 'start');
-  await page.locator(bar).click();
-  const sheet = page.getByTestId('area-sheet');
-  await expect(sheet.locator('[aria-current="true"]')).toContainText('Tasks');
+  await page.getByTestId('menu').click();
+  const drawer = page.getByTestId('menu-drawer');
+  await expect(drawer.locator('[aria-current="page"]')).toHaveText('Home');
   expect(await smallTargets(page)).toEqual([]);
-  const box = (await sheet.boundingBox())!;
-  expect(box.y + box.height).toBeCloseTo(568, 0);
+  const box = (await drawer.boundingBox())!;
+  expect([box.x, box.y, box.height]).toEqual([0, 0, 568]);
+  for (let i = 0; i < 30; i++) await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('dialog'))).toBe(true);
   await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  await expect(page.locator(bar)).toContainText('Tasks');
-  await expect(page.locator(bar)).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator(title)).toHaveText('Home');
+  await expect(page.getByTestId('menu')).toBeFocused();
 });
 
 test('an area is loaded when it is opened, not before', async ({ page }) => {

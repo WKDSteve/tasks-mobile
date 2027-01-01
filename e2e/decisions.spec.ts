@@ -52,7 +52,7 @@ for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [320, 360, 390].
     const context = await browser.newContext({ locale, viewport: { width, height: 760 } });
     const page = await context.newPage();
     await page.goto('/');
-    await page.locator('nav.bottom').getByRole('button').nth(1).click();
+    await go(page, 'list');
     await page.getByTestId('open-decisions').click();
     const buttons = page.locator('.thumb button');
     await expect(buttons).toHaveCount(3);

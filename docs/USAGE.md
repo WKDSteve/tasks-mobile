@@ -78,8 +78,10 @@ you share a link or a text from another app.
 
 ### The three areas
 
-The page has three areas. A tap on the name at the top (**Tasks ▾**) opens a sheet from below with the three; the bar at
-the lower edge then shows the targets of the chosen one. **Waiting** is the last target of every bar.
+The page has three areas. The symbol at the top left opens a menu from the side: **Home**, the areas as groups that
+fold, **Lists** and **Waiting and device**. It closes with the back gesture, Esc or **Close**. The line at the foot says
+how the connection is, reloads (↻) and opens what waits (**Waiting**); the round **+** starts a new task, and the search
+symbol opens the list.
 
 | Area | Targets | Address |
 |---|---|---|

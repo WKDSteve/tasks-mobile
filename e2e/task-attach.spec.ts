@@ -161,7 +161,7 @@ test('dark, German and narrow: nothing runs over the edge', async ({ browser }) 
     const context = await browser.newContext({ colorScheme, locale: 'de-DE', viewport: { width, height: 800 } });
     const page = await context.newPage();
     await page.goto('/');
-    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await go(page, 'list');
     await openPlants(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await shot(page, name);

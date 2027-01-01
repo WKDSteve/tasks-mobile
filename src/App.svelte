@@ -65,13 +65,9 @@
       ? t('nav.queue')
       : app.screen === 'task'
         ? areaText(lang, 'task')
-        : app.screen === 'workorder'
-          ? t('order.title')
-          : app.screen === 'taskcalendar'
-            ? t('calendar.title')
-            : app.place.view === 'today'
-              ? areaText(lang, 'home')
-              : areaText(lang, `view.${app.place.view}`),
+        : app.place.view === 'today'
+          ? areaText(lang, 'home')
+          : areaText(lang, `view.${app.place.view}`),
   );
 
   async function search(): Promise<void> {
@@ -110,7 +106,7 @@
     {#if app.screen !== 'pair'}
       <button class="icon" data-testid="menu" aria-label={areaText(lang, 'menu')} aria-haspopup="dialog" onclick={() => (menu = true)}>☰</button>
     {/if}
-    <h1>{app.screen === 'pair' ? t('app.title') : title}</h1>
+    <h1 translate={app.screen === 'pair' ? 'no' : undefined}>{app.screen === 'pair' ? t('app.title') : title}</h1>
     {#if app.kind === 'fake'}
       <span class="fake" data-testid="fake-badge">{t('app.fake')}</span>
     {/if}
@@ -170,7 +166,7 @@
   {#await import('./views/Menu.svelte') then view}<view.default {app} {t} {lang} onclose={() => (menu = false)} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
 {/if}
 
-{#if app.screen !== 'pair' && app.screen !== 'capture'}
+{#if app.screen !== 'pair'}
   <button class="fab primary" aria-label={areaText(lang, 'view.new')} onclick={() => app.goTo({ area: 'tasks', view: 'new' })}>+</button>
 {/if}
 

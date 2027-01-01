@@ -22,8 +22,9 @@ What is there:
 - **Today**, where the app starts: what the engine would take next, the tasks that wait for an answer, the tasks whose
   due or reminder day has come, and the engine's counts per status over the areas shown here (it says when areas are
   missing). Offline it shows the kept copy with its time.
-- Three areas, **Tasks**, **Office** and **Learn**, each with a bar of its own at the lower edge; the name at the top
-  switches between them. The page opens with the area used last, and every target has an address
+- A menu behind the symbol at the top holds every place, with **Tasks**, **Office** and **Learn** as groups that fold;
+  connection and what waits sit in a line at the foot, and **+** starts a new task. The page opens with the area used
+  last, and every target has an address
   ([docs/USAGE.md](docs/USAGE.md#the-three-areas)).
 - **List** of the open tasks of the areas that may be shown on a phone, with a filter by area and words, and the
   switch **Hide acceptance lists** (tasks tagged `needs-live-test`; off unless chosen, kept on the phone).

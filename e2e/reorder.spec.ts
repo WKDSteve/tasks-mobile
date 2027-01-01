@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, open, test } from './fixtures';
+import { expect, open, test, go } from './fixtures';
 
 // Moving a task in the working order: by buttons and by the grip, taken back at once; an order the PC changed wins; many
 // written files are named first; without the PC nothing is moved.
@@ -100,7 +100,7 @@ for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [360, 390].map((
     const context = await browser.newContext({ locale, viewport: { width, height: 760 } });
     const page = await context.newPage();
     await page.goto('/');
-    await page.locator('nav.bottom').getByRole('button').nth(1).click();
+    await go(page, 'list');
     await page.getByTestId('open-order').click();
     await page.locator('#order-area').selectOption('kitchen');
     // The chosen words of each choice fit into it.
@@ -117,7 +117,7 @@ for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [360, 390].map((
     const arrange = page.getByTestId('order-arrange');
     await arrange.click();
     await expect(arrange).toHaveText(locale === 'de-DE' ? 'Fertig' : 'Done');
-    const bar = (await page.locator('nav.bottom').boundingBox())!;
+    const bar = (await page.locator('footer').boundingBox())!;
     for (const i of [0, 1, 2]) {
       const row = (await rows(page).nth(i).boundingBox())!;
       expect(row.y + row.height, `task ${i + 1} is in sight`).toBeLessThanOrEqual(bar.y);

@@ -16,11 +16,12 @@ async function openMeeting(page: Page): Promise<void> {
 
 test('the name of the app, and ids and file names in sentences, are not translated', async ({ page }) => {
   await open(page);
-  await expect(page.locator('h1')).toHaveAttribute('translate', 'no');
+  await page.getByTestId('menu').click();
+  await expect(page.getByTestId('menu-drawer').getByText('tasks mobile')).toHaveAttribute('translate', 'no');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   // The device name field of the pairing is a name of the person, not a word.
   const marked = await page.evaluate(() => [...document.querySelectorAll('[translate="no"]')].map((el) => el.tagName));
-  expect(marked).toContain('H1');
 });
 
 test('a very long word of the vault breaks inside the page instead of widening it', async ({ page }) => {
@@ -197,9 +198,9 @@ test('every control of every screen is at least 44 px, a checkbox with its label
   await open(page, '/', 'start');
   const screens: [string, () => Promise<unknown>][] = [
     ['Today', async () => {}],
-    ['Switcher', async () => {
-      await page.getByTestId('area').click();
-      await expect(page.getByTestId('area-sheet')).toBeVisible();
+    ['Menu', async () => {
+      await page.getByTestId('menu').click();
+      await expect(page.getByTestId('menu-drawer')).toBeVisible();
     }],
     ['Contacts', async () => {
       await page.keyboard.press('Escape');

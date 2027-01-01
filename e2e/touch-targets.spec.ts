@@ -14,8 +14,9 @@ async function look(page: Page, name: string, marker?: string): Promise<void> {
 }
 
 const home = async (page: Page, name: 'Today' | 'List' | 'New' | 'Learn') => {
-  await openArea(page, name === 'Learn' ? 'learn' : 'tasks');
-  if (name !== 'Learn') await page.locator('nav.bottom').getByRole('button', { name, exact: true }).click();
+  if (name === 'Learn') await openArea(page, 'learn');
+  else if (name === 'New') await page.getByRole('button', { name, exact: true }).click();
+  else await go(page, name.toLowerCase());
 };
 
 test('every target of every screen is at least 44 px', async ({ page }) => {

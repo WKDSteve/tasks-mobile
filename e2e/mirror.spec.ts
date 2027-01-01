@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test, go } from './fixtures';
 
 // The way "Mirror", as far as the page goes today: the PC leaves the released areas at a place the phone reaches, the
 // phone leaves its changes there as wishes, and only the PC's result ends one. The mirror is the fake one of the fake
@@ -29,8 +29,8 @@ async function pcWorks(page: Page): Promise<void> {
 const left = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __fakeMirror: { wishes: { op: { op: string } }[] } }).__fakeMirror.wishes.map((w) => w.op.op));
 
 const nav = async (page: Page, name: 'Today' | 'List' | 'New' | RegExp) => {
-  if (typeof name === 'string') await openArea(page, 'tasks');
-  await page.locator('nav.bottom').getByRole('button', { name }).click();
+  if (name === 'Today' || name === 'List') await go(page, name.toLowerCase());
+  else await page.getByRole('button', { name: name === 'New' ? 'New' : 'Waiting', exact: true }).click();
 };
 const status = (page: Page) => page.getByTestId('mirror-status');
 
@@ -132,9 +132,10 @@ test('what the mirror does not hold is said, not shown as empty', async ({ page 
   await expect(status(page)).toBeVisible();
   await openTask(page);
   await expect(page.getByTestId('notice')).toHaveText('The mirror has no more of this than the list shows.');
-  await page.getByTestId('area').click();
-  await expect(page.locator('[data-area="office"]')).toBeVisible();
-  await expect(page.locator('[data-area="learn"]')).toHaveCount(0);
+  await page.getByTestId('menu').click();
+  await expect(page.locator('details[data-area="office"]')).toBeVisible();
+  await expect(page.locator('details[data-area="learn"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 test('a new task: "Send now?", sent is not done, and done only once the PC answered', async ({ page }) => {

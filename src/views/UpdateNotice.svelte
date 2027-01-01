@@ -168,7 +168,7 @@
 <style>
   .update.shown {
     position: fixed;
-    inset: auto max(8px, env(safe-area-inset-right)) calc(76px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    inset: auto max(8px, env(safe-area-inset-right)) calc(128px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     display: flex;
     flex-wrap: wrap;
     align-items: center;

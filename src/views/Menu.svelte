@@ -64,6 +64,7 @@
 
 <dialog bind:this={dialog} class="drawer" aria-label={areaText(lang, 'menu')} data-testid="menu-drawer" use:modal {onclose}>
   <nav aria-label={areaText(lang, 'menu')}>
+    <p translate="no">tasks mobile</p>
     {@render entry(home)}
     {#each groups as group (group.area)}
       <details data-area={group.area} open={group.area === app.area}>
@@ -73,9 +74,6 @@
     {/each}
     {@render entry(lists)}
     {@render entry(device)}
-    {#if app.canRetry}
-      <button onclick={() => (dialog?.close(), void app.refresh())}>{t('conn.refresh')}</button>
-    {/if}
     <button class="close" onclick={() => dialog?.close()}>{areaText(lang, 'close')}</button>
   </nav>
 </dialog>
@@ -99,6 +97,12 @@
     background: rgb(0 0 0 / 0.5);
     overflow: hidden;
     overscroll-behavior: contain;
+  }
+  p {
+    margin: 0;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 700;
   }
   button,
   summary {

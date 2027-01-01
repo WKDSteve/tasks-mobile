@@ -173,7 +173,7 @@ export async function go(page: Page, nav: string): Promise<void> {
   const drawer = page.getByTestId('menu-drawer');
   const item = drawer.locator(`[data-nav="${nav}"]`);
   await expect(item).toHaveCount(1);
-  if (!(await item.isVisible())) await drawer.locator('details').filter({ has: item }).locator('summary').click();
+  if (!(await item.isVisible())) await drawer.locator('details').filter({ has: page.locator(`[data-nav="${nav}"]`) }).locator('summary').click();
   await item.click();
   await expect(drawer).toHaveCount(0);
 }
