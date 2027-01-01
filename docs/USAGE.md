@@ -253,7 +253,7 @@ file, is a link: a tap opens it; `#key` leads to the point of the same path with
 A tap on a link to a file on the PC, such as a book, shows its name and size and asks how to open it:
 
 - **Open on GitHub**: where the file lies in a repository of GitHub. A private one wants you signed in there, and GitHub
-  does not draw every large PDF.
+  shows no large PDF (measured on 2027-01-01: one of 11 MB is shown, one of 18 MB and larger ones are not): load those.
 - **Load from the PC**: read in parts over the connection you have, 256 MB at most, with a way to stop. Then **Open** (a PDF at the
   page of the link, as far as your browser does that) or **Save on the phone**. What is loaded stays in the memory of the app
   only while the text is open.
