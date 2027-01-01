@@ -42,7 +42,7 @@
     width: min(92vw, 28rem);
     padding: 12px;
     border: 2px solid var(--accent);
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
   }

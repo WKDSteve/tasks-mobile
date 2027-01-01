@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, open, openArea, test, go, showPart, unfold } from './fixtures';
 
 // The learning paths on the phone: the list of the shown areas (a path of a private area never reaches the page), one

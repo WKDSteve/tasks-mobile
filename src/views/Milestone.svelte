@@ -64,7 +64,7 @@
     padding: 16px;
     margin-block: 8px 16px;
     border: 2px solid var(--ok);
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--surface);
   }
   .cheer h2 {

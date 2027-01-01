@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { App, type AppDeps, type Screen } from './app.svelte';
-import { AREAS, hashOfPlace, placeFromHash, placeNamed, placeOf, screenOf, TARGETS } from './areas';
+import { AREAS, hashOfPlace, placeFromHash, placeNamed, placeOf, screenOf, TARGETS, toneOf } from './areas';
 import { FakeSource } from './fakeSource';
 import { memoryStore } from './storage';
 
@@ -88,5 +88,20 @@ describe('the area of the page', () => {
     expect(a.screen).toBe('meetingday');
     a.goTo({ area: 'learn', view: 'map' });
     expect(a.screen).toBe('today');
+  });
+});
+
+describe('whose colour a screen has', () => {
+  it('is that of its area; the start page and the lists have one of their own, the queue and the device none', () => {
+    for (const area of AREAS) {
+      for (const [, ...screens] of TARGETS[area]) {
+        for (const screen of screens) {
+          const own = screen === 'today' ? 'start' : screen === 'checklists' || screen === 'checklist' ? 'lists' : area;
+          expect(toneOf(screen), screen).toBe(own);
+        }
+      }
+    }
+    expect(toneOf('task')).toBe('tasks');
+    for (const screen of ['queue', 'device', 'pair'] as const) expect(toneOf(screen), screen).toBe('plain');
   });
 });

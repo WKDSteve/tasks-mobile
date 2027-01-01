@@ -86,7 +86,7 @@
     width: min(92vw, 30rem);
     padding: 12px;
     border: 2px solid var(--accent);
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
   }
@@ -122,6 +122,6 @@
     min-height: 48px;
     padding: 0 14px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius);
   }
 </style>

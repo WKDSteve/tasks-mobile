@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, fakeHub, open, test, taskPart } from './fixtures';
 
 // The reminder of a task, set on the phone: a day, and a time only with a day (the engine refuses a time alone).

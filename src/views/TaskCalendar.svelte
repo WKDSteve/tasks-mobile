@@ -212,9 +212,14 @@
     gap: 8px;
     min-height: 44px;
   }
+  /* As the switch of the list: the box keeps its size, the words have the rest. */
+  .finished input {
+    flex: none;
+    width: 48px;
+  }
   .note {
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line);
     background: var(--surface);
   }
@@ -248,7 +253,7 @@
   }
   .finished-row {
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     border: 1px dashed var(--line);
   }
   .mark {

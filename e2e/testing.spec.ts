@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, fakeHub, open, test, taskPart } from './fixtures';
 
 // The test sheets of a task, run on the PC by the testing hub through the tasks hub: shown in the task, started only

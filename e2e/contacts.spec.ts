@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, open, test, go, showPart } from './fixtures';
 
 // The contacts on the phone: the areas it shows (a contact of a private area never reaches the page), one contact with

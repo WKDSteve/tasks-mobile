@@ -47,6 +47,15 @@ export function placeOf(screen: Screen): Place | null {
 /** The screen a target opens with. */
 export const screenOf = ({ area, view }: Place): Screen => TARGETS[area].find(([name]) => name === view)![1]!;
 
+/** Whose colour a screen has: that of its area; the start page and the lists have one of their own; a task is a task
+    wherever it was opened from; the queue, the device and the pairing have none. */
+export type Tone = Area | 'start' | 'lists' | 'plain';
+export function toneOf(screen: Screen): Tone {
+  if (screen === 'today') return 'start';
+  if (screen === 'checklists' || screen === 'checklist') return 'lists';
+  return screen === 'task' ? 'tasks' : (placeOf(screen)?.area ?? 'plain');
+}
+
 /** The place two words name, or null. Without a view: the first target of the area. */
 export function placeNamed(area: string | null | undefined, view?: string): Place | null {
   const known = AREAS.find((a) => a === area);

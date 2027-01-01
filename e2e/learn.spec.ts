@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, open, openArea, test, go, showPart } from './fixtures';
 
 // The page Lernen on the phone (synthetic vault): the tile My learning with its period by radios (kept on the device),

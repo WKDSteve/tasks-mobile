@@ -140,6 +140,11 @@ export async function hubBackAndSend(page: Page): Promise<void> {
   });
 }
 
+/** Whatever is moving in has arrived (src/look.css): for a test that measures a place or a colour. */
+export async function atRest(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+}
+
 /** The smallest a control may be, in CSS pixels (MUI-02). */
 const MIN_TARGET = 44;
 

@@ -128,7 +128,7 @@
     <p class="muted flat-pad" data-testid="learn-steps-none">{t('learn.next.none')}</p>
   {:else}
     {#if app.learnPartial}<p class="muted flat-pad" role="status">{t('learn.next.partial')}</p>{/if}
-    <ul class="steps" data-testid="learn-steps">
+    <ul class="steps flat-rows" data-testid="learn-steps">
       {#each app.learnSteps as step (step.path)}
         {@const label = markHidden(step.label)}
         <li data-step={step.path}>
@@ -190,7 +190,7 @@
   </fieldset>
   <div aria-live="polite" data-testid="learn-live">
   {#if app.learnNoSeries || !series || first === null}
-    <dl class="figs">
+    <dl class="figs plate">
       <div data-fig="today"><dt>{t('learn.today_state')}</dt><dd class="big">{t('learn.today_learned', todayState)}</dd></div>
     </dl>
     {#if app.connection === 'live'}
@@ -203,7 +203,7 @@
     {@const xpCmp = compare((f) => f.xp)}
     {@const hoursCmp = compare((f) => f.doneH, h)}
     {@const daysCmp = compare((f) => f.days)}
-    <dl class="figs">
+    <dl class="figs plate">
       <div data-fig="learned">
         <dt>{t('learn.fig.learned')}</dt>
         <dd class="big">{now?.learned ?? 0}</dd>
@@ -277,9 +277,6 @@
     outline: 2px solid var(--accent);
     outline-offset: -3px;
   }
-  .figs {
-    margin: 0;
-  }
   .figs > div {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -288,7 +285,9 @@
     min-height: 64px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--line);
-    background: var(--surface);
+  }
+  .figs > div:last-child {
+    border-bottom: 0;
   }
   dd {
     margin: 0;
@@ -302,17 +301,10 @@
     color: var(--muted);
     font-size: 0.9rem;
   }
-  .steps {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
   .steps li {
     display: grid;
     gap: 8px;
     padding: 14px 16px 6px;
-    border-bottom: 1px solid var(--line);
-    background: var(--surface);
   }
   .what {
     display: grid;

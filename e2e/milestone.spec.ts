@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, fakeHub, test } from './fixtures';
 
 // A tapped notice of a milestone reached opens the page with `?milestone=<id>` (public/sw.js): a small congratulation,

@@ -196,7 +196,7 @@
     gap: 2px;
     padding: 8px 10px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     overflow-wrap: anywhere;
   }
   .tiles strong {

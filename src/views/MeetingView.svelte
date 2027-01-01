@@ -1,11 +1,12 @@
 <script lang="ts">
   import { dayText } from '../lib/format';
-  // One meeting, one part at a time (MUI-09): its minutes, agenda, participants or follow-ups. In the head stand its time and place, Join when the hub let the address out (MOB-02), its agenda, its participants when
-  // the hub gave them (a public area, or an internal one the PC released), its minutes and its follow-ups, and one
-  // field for a line of the minutes: a note, a task, a decision or a question. A photo (the camera) or a voice note (the
-  // microphone, asked for only on the button, AND-01) goes into the minutes as well: the file waits on the phone, goes
-  // to the meeting, and its line follows. Each write goes through the queue; the minutes and the ticks show it once the
-  // hub answered (MOB-07). All text is shown as text, hidden characters made visible (MSEC-05).
+  // One meeting, one part at a time (MUI-09): its minutes, agenda, participants or follow-ups. In the head stand its
+  // time and place, and Join when the hub let the address out (MOB-02). The participants show when the hub gave them (a
+  // public area, or an internal one the PC released). One field takes a line of the minutes: a note, a task, a decision
+  // or a question. A photo (the camera) or a voice note (the microphone, asked for only on the button, AND-01) goes into
+  // the minutes as well: the file waits on the phone, goes to the meeting, and its line follows. Each write goes through
+  // the queue; the minutes and the ticks show it once the hub answered (MOB-07).
+  // All text is shown as text, hidden characters made visible (MSEC-05).
   import { onDestroy, tick } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';

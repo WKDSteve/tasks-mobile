@@ -44,6 +44,8 @@ node tools/check-bundle-size.mjs dist   # nach pnpm build: html, css und Skripte
 - Für offene Modernisierung: `npx -y modern-web-guidance@latest legacy-scan src --json`, jeden Fund gegen
   `keepWhen`/`dropWhen` prüfen. Neues muss unter der CSP aus `tools/csp.mjs` und Trusted Types laufen
   (siehe Fallen).
+- Farben je Bereich (`data-tone`), Ecken, Karten und Bewegung stehen nur in `src/look.css`, keine Zahl davon in einer Ansicht; `tools/look.test.ts`
+  rechnet den Kontrast nach. Ein Test, der einen Ort oder eine Farbe misst, wartet mit `atRest` (`e2e/fixtures.ts`); axe kommt aus `e2e/axe.ts`.
 - Regeln: das private Regelwerk des Maintainers für Web und PWA (hier nicht mit Namen oder ID genannt).
 - Bestätigungen sind native `<dialog>`: `use:modal` aus `src/lib/modal.ts` (`showModal()`, `closedby` nie `any`), der Zustand
   folgt dem `close`-Event; keine eigene Fokusfalle, keine eigene Esc-Logik. Auch die Rückfrage zum Trennen (`forget-confirm` in

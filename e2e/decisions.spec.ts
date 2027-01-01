@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, fakeHub, open, test, go } from './fixtures';
 
 // The decisions of AI sessions on the phone: one at a time, the important one first; "Later" writes nothing, "Fits"

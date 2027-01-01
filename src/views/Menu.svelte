@@ -3,7 +3,7 @@
   // consequence, so a tap on one is enough; the back gesture, Esc and "Close" leave everything as it was.
   import { untrack } from 'svelte';
   import type { App, Screen } from '../lib/app.svelte';
-  import { AREAS, type Area, type View } from '../lib/areas';
+  import { AREAS, type Area, type Tone, type View } from '../lib/areas';
   import { areaText } from '../lib/areaTexts';
   import type { Lang, Translate } from '../lib/i18n';
   import { modal } from '../lib/modal';
@@ -64,9 +64,9 @@
   }
 </script>
 
-{#snippet entry(item: Item, icon?: IconName)}
-  <button data-nav={item.id} aria-current={item.current ? 'page' : undefined} onclick={() => choose(item)}>
-    {#if icon}<Icon name={icon} />{/if}
+{#snippet entry(item: Item, icon?: IconName, tone?: Tone)}
+  <button data-tone={tone} data-nav={item.id} aria-current={item.current ? 'page' : undefined} onclick={() => choose(item)}>
+    {#if icon}<span class="sign"><Icon name={icon} /></span>{/if}
     <span class="label">{item.label}</span>
     {#if item.count !== undefined}<span class="muted">{item.count}</span>{/if}
   </button>
@@ -74,19 +74,19 @@
 
 <dialog bind:this={dialog} class="drawer" aria-label={areaText(lang, 'menu')} data-testid="menu-drawer" use:modal {onclose}>
   <nav aria-label={areaText(lang, 'menu')}>
-    <div class="head">
+    <div class="head" data-tone="start">
       <p translate="no">tasks mobile</p>
       <button class="close" aria-label={areaText(lang, 'close')} onclick={() => dialog?.close()}><Icon name="close" /></button>
     </div>
-    {@render entry(home, 'home')}
+    {@render entry(home, 'home', 'start')}
     {#each groups as group (group.area)}
-      <details data-area={group.area} bind:open={folds[group.area]}>
-        <summary><Icon name={group.area} />{areaText(lang, `area.${group.area}`)}</summary>
+      <details data-tone={group.area} data-area={group.area} bind:open={folds[group.area]}>
+        <summary><span class="sign"><Icon name={group.area} /></span>{areaText(lang, `area.${group.area}`)}</summary>
         {#each group.items as item (item.id)}{@render entry(item)}{/each}
       </details>
-      {#if group.area === 'tasks'}{@render entry(lists, 'lists')}{/if}
+      {#if group.area === 'tasks'}{@render entry(lists, 'lists', 'lists')}{/if}
     {/each}
-    <div class="foot">{@render entry(device, 'device')}</div>
+    <div class="foot">{@render entry(device, 'device', 'plain')}</div>
   </nav>
 </dialog>
 
@@ -114,11 +114,12 @@
     display: flex;
     flex-direction: column;
     min-height: 100%;
+    padding: 0 8px 8px;
   }
   .head {
     display: flex;
     align-items: center;
-    border-bottom: 1px solid var(--line);
+    margin: 0 -8px 4px;
   }
   p {
     flex: 1;
@@ -134,7 +135,6 @@
   }
   .foot {
     margin-top: auto;
-    border-top: 1px solid var(--line);
   }
   .label {
     flex: 1;
@@ -145,11 +145,11 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 48px;
-    padding: 10px 16px;
+    min-height: 52px;
+    margin-block: 2px;
+    padding: 8px 12px;
     border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
+    border-radius: var(--radius);
     background: none;
     text-align: start;
   }
@@ -158,14 +158,15 @@
   }
   summary::after {
     content: '›' / '';
+    width: 0.6em;
     margin-inline-start: auto;
     color: var(--muted);
   }
   details[open] > summary::after {
-    content: '⌄' / '';
+    transform: rotate(90deg);
   }
   details button {
-    padding-inline-start: 48px;
+    padding-inline-start: 56px;
   }
   /* Not by the colour alone: heavier, too. */
   button[aria-current] {

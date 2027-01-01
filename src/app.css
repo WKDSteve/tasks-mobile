@@ -3,6 +3,8 @@
 @import 'appkit-ui/tokens-core.css';
 /* The colors of the tasks family over the kit's (written by the app-icons tool, never by hand). */
 @import './palette.css';
+/* A colour per area, round shapes, cards and short movements. */
+@import './look.css';
 
 *,
 *::before,
@@ -174,13 +176,13 @@ a.hit {
   padding-block: 10px;
 }
 
-/* A view from edge to edge: its parts are told apart by lines, not by boxes (MUI-09). */
+/* A view from edge to edge: its head touches the edges, its rows stand in cards (look.css). */
 .flat {
   margin: -8px -16px 0;
 }
 .flat-head {
   padding: 12px 16px;
-  background: var(--surface);
+  background: var(--tone-faint, var(--surface));
   border-bottom: 1px solid var(--line);
 }
 .flat-head > h2 {
@@ -196,7 +198,7 @@ a.hit {
   padding-inline: 16px;
   border: 0;
   border-radius: 0;
-  background: var(--surface);
+  background: var(--tone-faint, var(--surface));
   color: var(--muted);
   text-align: left;
 }
@@ -209,12 +211,14 @@ a.hit {
 }
 .flat-rows {
   list-style: none;
-  margin: 0;
   padding: 0;
 }
 .flat-rows > li {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
+}
+.flat-rows > li:last-child {
+  border-bottom: 0;
 }
 .flat-rows > li > button {
   display: grid;
@@ -225,9 +229,6 @@ a.hit {
   background: none;
   padding: 10px 16px;
   text-align: left;
-}
-.flat-rows > li > button:focus-visible {
-  outline-offset: -3px;
 }
 .flat-rows > li > button > .title {
   font-weight: 600;

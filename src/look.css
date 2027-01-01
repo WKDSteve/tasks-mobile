@@ -1,0 +1,140 @@
+/* The look over the palette: a colour per area, round shapes, a card, and short movements. All of it stands in this one
+   file, so it can move to the kit for the other phone apps as it is.
+
+   An element with `data-tone` and everything in it take the colour of that area: `--accent` is that colour there, so a
+   button, a tab, a link and a progress bar follow without a rule of their own. The colour is never the only sign: a
+   symbol and a word stand with it (MUI-03). Contrast of every pair drawn here: at least 4.8:1 in both themes
+   (tools/look.test.ts reads the values of this file). */
+:root {
+  --tone-start: light-dark(#844765, #e994bf);
+  --tone-tasks: light-dark(#0f6e56, #5dcaa5);
+  --tone-lists: light-dark(#9c4a12, #f39664);
+  --tone-office: light-dark(#0a668f, #3fc0f2);
+  --tone-learn: light-dark(#6652ad, #aea3ff);
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-lg: 16px;
+
+  /* The values decided for the apps; the kit has no tokens for them yet. */
+  --motion-instant: 80ms;
+  --motion-base: 200ms;
+  --motion-exit: 150ms;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --motion-shift: 8px;
+  --motion-press: 0.98;
+}
+
+[data-tone] {
+  --tone: var(--muted);
+  --tone-on: light-dark(#ffffff, #101513);
+  --tone-soft: light-dark(color-mix(in srgb, var(--tone) 12%, var(--surface)), color-mix(in srgb, var(--tone) 20%, var(--surface)));
+  --tone-faint: light-dark(color-mix(in srgb, var(--tone) 5%, var(--surface)), color-mix(in srgb, var(--tone) 9%, var(--surface)));
+}
+[data-tone='start'] {
+  --tone: var(--tone-start);
+}
+[data-tone='tasks'] {
+  --tone: var(--tone-tasks);
+}
+[data-tone='lists'] {
+  --tone: var(--tone-lists);
+}
+[data-tone='office'] {
+  --tone: var(--tone-office);
+}
+[data-tone='learn'] {
+  --tone: var(--tone-learn);
+}
+/* What belongs to no area (the queue, the device) keeps the accent of the app. */
+[data-tone]:not([data-tone='plain']) {
+  --accent: var(--tone);
+  --accent-text: var(--tone-on);
+  --accent-soft: var(--tone-soft);
+  accent-color: var(--tone);
+}
+
+/* The symbol of an area on a field of its colour. */
+.sign {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--tone);
+  color: var(--tone-on);
+}
+
+/* A group of rows that belong together. Its corners cut, so the focus ring of a row stays inside. */
+.plate,
+.flat-rows {
+  margin: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.plate :focus-visible,
+.flat-rows :focus-visible {
+  outline-offset: -3px;
+}
+
+/* What cannot be taken back. */
+button.danger {
+  border-color: var(--bad);
+  background: light-dark(color-mix(in srgb, var(--bad) 12%, var(--surface)), color-mix(in srgb, var(--bad) 20%, var(--surface)));
+  color: var(--bad);
+  font-weight: 600;
+}
+.flat-rows > li > button.danger {
+  background: light-dark(color-mix(in srgb, var(--bad) 12%, var(--surface)), color-mix(in srgb, var(--bad) 20%, var(--surface)));
+}
+
+/* Movement says where something comes from. Only opacity and position, only on the way in, and nothing waits for it:
+   the page is as usable during it as after it. Without the wish for movement there is none. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-shift);
+  }
+}
+@keyframes enter-side {
+  from {
+    opacity: 0;
+    translate: calc(var(--motion-shift) * -3) 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A screen is put into <main> when it is opened; what it holds is usable from the first picture on. */
+  main > *,
+  details[open] > :not(summary),
+  [role='tabpanel']:not([hidden]) {
+    animation: enter var(--motion-exit) var(--ease-enter);
+  }
+  dialog[open] {
+    animation: enter var(--motion-base) var(--ease-enter);
+  }
+  dialog.drawer[open] {
+    animation-name: enter-side;
+  }
+  dialog[open]::backdrop {
+    animation: appear var(--motion-base);
+  }
+  button {
+    transition: scale var(--motion-instant);
+  }
+  button:active:not(:disabled) {
+    scale: var(--motion-press);
+  }
+  summary::before,
+  summary::after,
+  .turn {
+    transition: transform var(--motion-exit) var(--ease-enter);
+  }
+}

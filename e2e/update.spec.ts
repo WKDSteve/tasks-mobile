@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { test as base, type Page } from '@playwright/test';
 import { PERMISSIONS, POLICY } from '../tools/csp.mjs';
 import { expect, fakeHub, open, openArea, go, taskPart, device } from './fixtures';

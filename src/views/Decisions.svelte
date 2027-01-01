@@ -208,7 +208,7 @@
     margin: 10px 0 20px;
     padding: 12px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--surface);
     overflow-wrap: anywhere;
   }
@@ -230,7 +230,7 @@
   }
   .note {
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line);
     background: var(--surface);
   }

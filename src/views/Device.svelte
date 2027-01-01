@@ -74,11 +74,11 @@
         <span class="label">{deviceText('versions')}</span> <span class="muted" translate="no">{__VERSION__}</span><span class="muted" aria-hidden="true">›</span>
       </button>
     </li>
-    <li><button class="option bad" aria-haspopup="dialog" onclick={() => (forgetting = true)}>{t('pair.forget')}</button></li>
+    <li><button class="option danger" aria-haspopup="dialog" onclick={() => (forgetting = true)}>{t('pair.forget')}</button></li>
   </ul>
 {:else}
   <button class="flat-back" onclick={() => void back()} data-testid="device-back">← {deviceText('back')}</button>
-  <div class="one">
+  <div class="one plate">
     {#if open === 'push'}
       <section data-testid="push">
         <h2>{t('push.title')}</h2>
@@ -114,7 +114,7 @@
     <p id="forget-text">{t('pair.forget_confirm')}</p>
     <div class="actions">
       <button onclick={() => (forgetting = false)}>{t('task.cancel')}</button>
-      <button class="primary" onclick={() => { forgetting = false; void app.forget(); }}>{t('pair.forget')}</button>
+      <button class="danger" onclick={() => { forgetting = false; void app.forget(); }}>{t('pair.forget')}</button>
     </div>
   </dialog>
 {/if}
@@ -130,9 +130,7 @@
     flex: 1;
   }
   .one {
-    padding: 0 16px 16px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
+    padding: 14px 16px 16px;
   }
   /* Alone on its page a setting needs no line above it. */
   .one > :global(section),

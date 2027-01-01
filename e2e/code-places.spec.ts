@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, open, test, taskPart } from './fixtures';
 
 // The places in code a task names (its section "Betrifft"), read only on the phone: by repo, with the repository and

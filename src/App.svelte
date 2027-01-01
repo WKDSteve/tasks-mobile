@@ -4,7 +4,7 @@
   import { preloadViews } from './lib/preload';
   import type { Shared } from './lib/share';
   import type { Elsewhere, Hubs } from './lib/shellHubs';
-  import { hashOfPlace, placeFromHash } from './lib/areas';
+  import { hashOfPlace, placeFromHash, toneOf } from './lib/areas';
   import { tick } from 'svelte';
   import { areaText } from './lib/areaTexts';
   import Icon from './views/Icon.svelte';
@@ -59,12 +59,16 @@
   let menu = $state(false);
 
   const waiting = $derived(app.pending.length + app.unread);
+  /** Whose colour the header and the view have. */
+  const tone = $derived(toneOf(app.screen));
   /** What the header calls the place that is shown. */
   const title = $derived(
     app.screen === 'queue'
       ? t('nav.queue')
       : app.screen === 'device'
       ? areaText(lang, 'device')
+      : tone === 'lists'
+        ? t('lists.open')
       : app.screen === 'task'
         ? areaText(lang, 'task')
         : app.screen === 'learn'
@@ -73,6 +77,9 @@
           ? areaText(lang, 'home')
           : areaText(lang, `view.${app.place.view}`),
   );
+
+  /** The symbol beside the title, the same as in the menu. */
+  const sign = $derived(tone === 'start' ? 'home' : tone === 'plain' ? (app.screen === 'device' ? 'device' : null) : tone);
 
   async function search(): Promise<void> {
     app.goTo({ area: 'tasks', view: 'list' });
@@ -105,11 +112,12 @@
 
 <svelte:window onhashchange={followAddress} />
 
-<header>
+<header data-tone={tone}>
   <div class="top">
     {#if app.screen !== 'pair'}
       <button class="icon" data-testid="menu" aria-label={areaText(lang, 'menu')} aria-haspopup="dialog" onclick={() => (menu = true)}><Icon name="menu" /></button>
     {/if}
+    {#if sign}<span class="sign" data-sign={sign}><Icon name={sign} /></span>{/if}
     <h1 translate={app.screen === 'pair' ? 'no' : undefined}>{app.screen === 'pair' ? t('app.title') : title}</h1>
     {#if app.kind === 'fake'}
       <span class="fake" data-testid="fake-badge">{t('app.fake')}</span>
@@ -132,7 +140,7 @@
   {/if}
 </header>
 
-<main>
+<main data-tone={tone}>
   {#if app.sendAsk !== null}
     {#await import('./views/SendNow.svelte') then view}<view.default {app} {lang} changes={app.sendAsk} />{/await}
   {/if}
@@ -195,10 +203,10 @@
     gap: 8px;
     padding: 4px 4px;
     min-height: 56px;
-    border-bottom: 1px solid var(--line);
-    background: var(--surface);
+    background: var(--tone-soft);
   }
   h1 {
+    color: var(--tone);
     font-size: 1.1rem;
     margin: 0;
     flex: 1;
@@ -213,7 +221,7 @@
   .fake {
     font-size: 0.8rem;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--surface-2);
     color: var(--warn);
     border: 1px solid var(--warn);
@@ -221,7 +229,7 @@
   .notice {
     margin: 8px 16px;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--surface);
     border: 1px solid var(--line);
   }
@@ -234,7 +242,7 @@
     bottom: calc(64px + env(safe-area-inset-bottom));
     width: 56px;
     height: 56px;
-    border-radius: var(--radius);
+    border-radius: 20px;
     font-size: 1.6rem;
     box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
   }
@@ -257,7 +265,7 @@
   .badge {
     margin-inline-start: 6px;
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--accent-text);
   }

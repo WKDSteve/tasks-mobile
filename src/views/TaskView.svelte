@@ -116,7 +116,7 @@
         {#if chosen !== '' && chosen !== task.status}
           <button class="primary" disabled={app.busy} onclick={() => chosen !== '' && void app.setStatus(task, chosen)}>{t('task.set')}</button>
         {/if}
-        <button class="finish" disabled={app.busy} onclick={() => void app.askFinish(task)}>{t('task.done')}</button>
+        <button class="finish" class:primary={chosen === '' || chosen === task.status} disabled={app.busy} onclick={() => void app.askFinish(task)}>{t('task.done')}</button>
       </div>
     {/if}
 
@@ -304,7 +304,7 @@
 </div>
 
 <style>
-  /* Flat, from edge to edge as the start page: the parts are told apart by lines, not by boxes. */
+  /* The head from edge to edge in the soft colour of the area, the part below on the ground of the page. */
   .page {
     margin: -8px -16px 0;
   }
@@ -314,12 +314,12 @@
     text-align: left;
     border: 0;
     border-radius: 0;
-    background: var(--surface);
+    background: var(--tone-faint);
     color: var(--muted);
     padding-inline: 16px;
   }
   article {
-    background: var(--surface);
+    background: var(--tone-faint);
   }
   article > :global(:not([role])),
   [role='tabpanel'] {
@@ -449,14 +449,14 @@
   }
   .chip {
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     padding: 0 10px;
     font-weight: 600;
   }
   .stale {
     color: var(--warn);
     border: 1px solid var(--warn);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     padding: 0 6px;
   }
 </style>

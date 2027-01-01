@@ -1,4 +1,4 @@
-import { expect, go, open, openArea, smallTargets, test } from './fixtures';
+import { atRest, expect, go, open, openArea, smallTargets, test } from './fixtures';
 
 // The menu holds every place of the app, the areas as groups that fold; the header names the place that is shown.
 
@@ -42,6 +42,7 @@ test('the drawer closes without a change, its choices fit a finger, and the focu
   const drawer = page.getByTestId('menu-drawer');
   await expect(drawer.locator('[aria-current="page"]')).toHaveText('Home');
   expect(await smallTargets(page)).toEqual([]);
+  await atRest(page);
   const box = (await drawer.boundingBox())!;
   expect([box.x, box.y, box.height]).toEqual([0, 0, 568]);
   for (let i = 0; i < 30; i++) await page.keyboard.press('Tab');

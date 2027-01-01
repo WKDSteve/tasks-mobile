@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, fakeHub, hubBackAndSend, open, test, go } from './fixtures';
 
 // The lists on the phone: only the lists the hub releases are there (a private one, and one whose class is no known word,

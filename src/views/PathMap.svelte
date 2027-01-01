@@ -148,6 +148,7 @@
   }
   .group.cycle {
     border: 2px dashed var(--bad);
+    border-radius: var(--radius-lg);
     padding: 8px;
   }
   .group h3 {
@@ -157,13 +158,12 @@
   .group.cycle h3 {
     color: var(--bad);
   }
-  /* The rows go to the edge of the page; the panel has an inset for the words above them. */
+  /* The panel has an inset of its own. */
   .flat-rows {
-    margin-inline: -16px;
-    border-top: 1px solid var(--line);
+    margin: 0 -4px;
   }
   .group.cycle .flat-rows {
-    margin-inline: -8px;
+    margin-inline: 0;
   }
   li > .row {
     gap: 4px;

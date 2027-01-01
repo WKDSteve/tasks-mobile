@@ -81,9 +81,11 @@
     grid-template-columns: 3.2rem 1fr;
     gap: 2px 8px;
   }
-  /* On the start page the last row is the end of a section, which has its own line. */
-  .bare > li:last-child {
-    border-bottom: 0;
+  /* On the start page the section around it is the card. */
+  .bare {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
   }
   .bare .title {
     font-weight: 400;

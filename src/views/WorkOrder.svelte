@@ -386,7 +386,7 @@
   }
   .note {
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line);
     background: var(--surface);
   }
@@ -475,7 +475,7 @@
     min-width: 48px;
     min-height: 48px;
     border: 1px dashed var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     touch-action: none;
     user-select: none;
     cursor: grab;

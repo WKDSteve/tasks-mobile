@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import type { Page } from '@playwright/test';
 import { expect, fakeHub, hubBackAndSend, open, openArea, test, go, unfold } from './fixtures';
 

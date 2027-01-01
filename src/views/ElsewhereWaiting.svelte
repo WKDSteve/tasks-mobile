@@ -42,7 +42,7 @@
     <p>
       <button class="primary" type="button" onclick={() => (kept = true)}>{st('elsewhere.keep')}</button>
       {#if asked}
-        <button type="button" onclick={() => void discard()} data-testid="elsewhere-discard-sure">{st('elsewhere.discard_sure')}</button>
+        <button type="button" class="danger" onclick={() => void discard()} data-testid="elsewhere-discard-sure">{st('elsewhere.discard_sure')}</button>
       {:else}
         <button type="button" onclick={() => (asked = true)} data-testid="elsewhere-discard">{st('elsewhere.discard')}</button>
       {/if}

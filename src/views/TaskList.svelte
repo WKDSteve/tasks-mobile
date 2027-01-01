@@ -94,7 +94,7 @@
   <div data-testid="task-list">
     {#each byPrio(tasks) as group (group.prio)}
       {@const key = group.prio === null ? 'none' : `p${group.prio}`}
-      <details data-prio-group={key} open={searching || (folds[key] ?? true)} ontoggle={(e) => keep(key, e.currentTarget.open)}>
+      <details class="plate" data-prio-group={key} open={searching || (folds[key] ?? true)} ontoggle={(e) => keep(key, e.currentTarget.open)}>
         <summary>
           <span class="head">{group.prio === null ? areaText(lang, 'noPrio') : `P${group.prio}`}</span>
           <span class="muted">{group.tasks.length}</span>
@@ -164,15 +164,13 @@
     margin: 0;
     padding: 10px 16px;
   }
-  details {
-    border-bottom: 1px solid var(--line);
-  }
   summary {
     display: flex;
     align-items: center;
     gap: 8px;
     min-height: 48px;
-    padding-inline: 16px;
+    padding-inline: 12px;
+    background: var(--tone-soft);
     cursor: pointer;
   }
   summary::before {
@@ -188,9 +186,7 @@
   }
   summary .head {
     flex: 1;
-    font-size: 0.9rem;
     font-weight: 700;
-    color: var(--muted);
   }
   ul {
     list-style: none;

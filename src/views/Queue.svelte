@@ -98,7 +98,7 @@
             {#if item.state === 'unknown' || item.state === 'refused'}
               <button onclick={() => void app.retry(item.clientOpId)}>{t('queue.retry')}</button>
             {/if}
-            <button onclick={() => void app.drop(item.clientOpId)}>{t('queue.drop')}</button>
+            <button class="danger" onclick={() => void app.drop(item.clientOpId)}>{t('queue.drop')}</button>
           </div>
         {/if}
       </li>

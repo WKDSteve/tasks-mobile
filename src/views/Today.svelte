@@ -7,12 +7,14 @@
   import { untrack } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
+  import type { Area } from '../lib/areas';
   import { areaText } from '../lib/areaTexts';
   import { dueAndReminders, FOLDS_PREF, isOpen, readFolds, toDecide, type SectionId } from '../lib/home';
   import type { Lang, Translate, TextKey } from '../lib/i18n';
   import { todayOf } from '../lib/today';
   import type { Status, TaskBrief } from '../lib/types';
   import { clockOf, coveredText, pressesOf, readKept, workDay, workEntries, type WorkEntry } from '../lib/worktime';
+  import Icon from './Icon.svelte';
   import MeetingList from './MeetingList.svelte';
   import MirrorPart from './MirrorPart.svelte';
   import TaskRow from './TaskRow.svelte';
@@ -87,9 +89,10 @@
   }
 </script>
 
-{#snippet section(id: SectionId, title: string, side: string | number, body: Snippet)}
-  <details data-sec={id} open={isOpen(folds, id)} ontoggle={(e) => keep(id, e.currentTarget.open)}>
+{#snippet section(id: SectionId, title: string, side: string | number, body: Snippet, area: Area = 'tasks')}
+  <details class="plate" data-tone={area} data-sec={id} open={isOpen(folds, id)} ontoggle={(e) => keep(id, e.currentTarget.open)}>
     <summary>
+      <span class="sign"><Icon name={area} /></span>
       <span class="head">{title}</span>
       <span class="muted">{side}</span>
     </summary>
@@ -180,23 +183,23 @@
   {#if app.mirror}<div class="pad"><MirrorPart {app} part="send" /></div>{/if}
 
   <ul class="tiles" data-testid="today-tiles">
-    <li data-tile="due"><strong>{days.due.length}</strong><span class="muted">{areaText(lang, 'tile.due')}</span></li>
+    <li data-tone="tasks" data-tile="due"><strong>{days.due.length}</strong><span class="muted">{areaText(lang, 'tile.due')}</span></li>
     {#if app.decisionCount !== null}
-      <li data-tile="decide"><strong>{app.decisionCount}</strong><span class="muted">{areaText(lang, 'tile.decide')}</span></li>
+      <li data-tone="tasks" data-tile="decide"><strong>{app.decisionCount}</strong><span class="muted">{areaText(lang, 'tile.decide')}</span></li>
     {/if}
     {#if worked !== null}
-      <li data-tile="worked"><strong>{worked}</strong><span class="muted">{areaText(lang, 'tile.worked')}</span></li>
+      <li data-tone="office" data-tile="worked"><strong>{worked}</strong><span class="muted">{areaText(lang, 'tile.worked')}</span></li>
     {/if}
   </ul>
 
   {@render section('next', t('today.next'), openCount === undefined ? today.next.length : areaText(lang, 'of').replace('{n}', `${today.next.length}`).replace('{all}', `${openCount}`), nextRows)}
   {#if app.meetings !== null}
-    {@render section('meetings', areaText(lang, 'sec.meetings'), meetingsToday, meetingRows)}
+    {@render section('meetings', areaText(lang, 'sec.meetings'), meetingsToday, meetingRows, 'office')}
   {/if}
   {@render section('decide', areaText(lang, 'sec.decide'), decide.length, decideRows)}
   {#if days.due.length > 0}{@render section('due', t('today.due'), days.due.length, dueRows)}{/if}
   {#if days.remind.length > 0}{@render section('remind', areaText(lang, 'sec.remind'), days.remind.length, remindRows)}{/if}
-  {#if steps.length > 0}{@render section('learn', areaText(lang, 'sec.learn'), steps.length, learnRows)}{/if}
+  {#if steps.length > 0}{@render section('learn', areaText(lang, 'sec.learn'), steps.length, learnRows, 'learn')}{/if}
   {@render section('counts', t('today.counts'), '', countRows)}
   {#if app.view && app.view.hiddenAreas > 0}
     <p class="muted none" data-testid="partial">{t('part.hidden', { n: app.view.hiddenAreas })}</p>
@@ -216,15 +219,17 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
+    gap: 8px;
+    padding: 10px 12px 2px;
   }
   .tiles li {
     display: grid;
-    padding: 12px 16px;
+    padding: 10px 12px;
+    border-radius: var(--radius-lg);
+    background: var(--tone-soft);
   }
-  .tiles li + li {
-    border-left: 1px solid var(--line);
+  .tiles strong {
+    color: var(--tone);
   }
   strong {
     font-size: 1.4rem;
@@ -233,15 +238,13 @@
   .tiles span {
     font-size: 0.8rem;
   }
-  details {
-    border-bottom: 1px solid var(--line);
-  }
   summary {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 48px;
-    padding-inline: 16px;
+    min-height: 52px;
+    padding-inline: 12px;
+    background: var(--tone-soft);
     cursor: pointer;
   }
   summary::before {
@@ -257,11 +260,9 @@
   }
   summary .head {
     flex: 1;
-    font-size: 0.9rem;
     font-weight: 700;
-    color: var(--muted);
   }
-  summary span:not(.head) {
+  summary .muted {
     font-size: 0.85rem;
   }
   .step {

@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import type { Page } from '@playwright/test';
 import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, test, go, taskPart } from './fixtures';
 

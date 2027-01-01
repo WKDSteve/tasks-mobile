@@ -178,7 +178,7 @@
     max-height: 60vh;
     overflow: auto;
     border: 1px solid var(--accent);
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--surface);
   }
   p {

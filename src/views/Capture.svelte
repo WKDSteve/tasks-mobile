@@ -281,14 +281,14 @@
     gap: 8px;
     padding: 6px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--surface);
   }
   .files img {
     width: 64px;
     height: 64px;
     object-fit: cover;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
   .files audio {
     max-width: 160px;

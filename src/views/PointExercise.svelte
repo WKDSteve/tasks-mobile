@@ -109,7 +109,7 @@
     width: min(94vw, 34rem);
     max-height: 88dvh;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--radius);
     background: var(--bg);
     color: var(--text);
     padding: 16px;

@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, open, test } from './fixtures';
 
 // The plans a task plays into (`touches`), read only on the phone: by title, and never a plan of an area that stays on

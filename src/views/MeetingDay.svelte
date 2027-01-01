@@ -5,7 +5,7 @@
 
 <script lang="ts">
   // A day of the meetings of the shown areas as a list: the all-day ones above, the others by their beginning with time,
-  // title and place, the one going on marked. The same day as a grid by the time of day is the other tab (MUI-09) (side by side
+  // title and place, the one going on marked. The same day as a grid by the time of day is the other tab (MUI-09; side by side
   // where they overlap, `dayGrid.ts`). Day before and after, today to come back; a tap opens the meeting. Loaded when it
   // is opened: it is not part of the start of the page.
   // The events of the calendars released on the PC (`released.ts`) stand among them by their time, with the name of their
@@ -237,11 +237,6 @@
     margin: 0;
     padding: 10px 16px;
   }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
   .flat-rows > li > .running {
     border-inline-start: 4px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
@@ -278,7 +273,8 @@
     margin: 8px 16px 12px;
     background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px var(--hour));
   }
-  .hours {
+  .hours,
+  .blocks {
     list-style: none;
     margin: 0;
     padding: 0;

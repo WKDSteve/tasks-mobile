@@ -218,7 +218,7 @@
   .canvas {
     height: min(65dvh, 560px, var(--map-h));
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
     overflow: hidden;
     touch-action: none;

@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import AxeBuilder from './axe';
 import { expect, fakeHub, open, test, go } from './fixtures';
 
 // The switch of the list "Hide acceptance lists": the tasks with the tag `needs-live-test` go from the list, and the
