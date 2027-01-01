@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, hubBackAndSend, open, test, go, taskPart } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, test, go, taskPart, device } from './fixtures';
 
 test('shows only the areas that may leave the PC, says it is a part, and keeps nothing else (MOB-02, MUI-06)', async ({ page }) => {
   await open(page);
@@ -188,7 +188,7 @@ test('disconnecting asks first, then deletes the kept list and what waits (MSEC-
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByLabel('Title').fill('Will be dropped');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page);
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(page.getByTestId('forget-confirm')).toBeVisible();
   await expect(page.getByTestId('queue-count')).toHaveText('1');
@@ -354,9 +354,9 @@ test('a tapped notice opens its task, and the id leaves the address (PWA-06)', a
   await expect(page.locator('header h1')).toHaveText('Home');
 });
 
-test('notices are offered under Waiting with what the browser says about them', async ({ page }) => {
+test('notices are offered under "Options and device" with what the browser says about them', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'push');
   const push = page.getByTestId('push');
   await expect(push.getByRole('heading', { name: 'Notifications' })).toBeVisible();
   // Headless Chrome answers `denied` without asking; a phone answers `default` until the button is pressed.

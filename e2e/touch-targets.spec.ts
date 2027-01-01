@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets as small, test, go, showPart, unfold } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets as small, test, go, showPart, unfold, device } from './fixtures';
 
 // MUI-02: every control of every screen is at least 44 px high and wide, and nothing is offered by hover or key only.
 // A link inside a sentence is not a target of its own (WCAG 2.5.8, inline); a tick or a radio counts with its label.
@@ -50,16 +50,21 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await home(page, 'Today');
   await page.getByTestId('meetings').locator('[data-meeting="garden/zaun-besprechen"]').click();
   await look(page, 'meeting', '[data-testid="meeting-back"]');
+  await showPart(page, 'meeting', 'people');
+  await look(page, 'meeting-people', '[data-testid="participants"]');
   await page.getByTestId('meeting-back').click();
   await home(page, 'Today');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   await look(page, 'meetingday', '[data-testid="meeting-day"]');
+  await showPart(page, 'meetday', 'grid');
+  await look(page, 'meetingday-grid', '[data-testid="meetday-grid"]');
   await go(page, 'meetings');
   await look(page, 'meetings');
 
   await home(page, 'Today');
   await go(page, 'read');
-  await look(page, 'reports', '[data-testid="reports"]');
+  await page.getByTestId('reports-filter').click();
+  await look(page, 'reports', '[data-testid="reports-kind"]');
   await page.getByTestId('reports').locator('[data-report]').first().click();
   await look(page, 'report', '[data-testid="report-title"]');
 
@@ -111,7 +116,7 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await home(page, 'Learn');
   await go(page, 'map');
   await look(page, 'pathmap', '[data-boxitem]');
-  await page.getByRole('button', { name: 'As list' }).click();
+  await showPart(page, 'pathmap', 'list');
   await look(page, 'pathmap-list');
 
   await fakeHub(page, { offline: true });
@@ -119,7 +124,14 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await page.getByLabel('Title').fill('waits');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
-  await look(page, 'queue', '[data-testid="queue-count"], h2');
+  await look(page, 'queue', '[data-testid="queue-count"], [data-testid="queue"]');
+  await device(page);
+  await look(page, 'device', '[data-device="push"]');
+  for (const one of ['push', 'update', 'linked', 'mirror', 'export', 'local'] as const) {
+    await device(page, one);
+    await look(page, `device-${one}`, '[data-testid="device-back"]');
+  }
+  await device(page);
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await look(page, 'forget-dialog', '[data-testid="forget-confirm"]');
 

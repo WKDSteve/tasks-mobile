@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test, go } from './fixtures';
+import { expect, open, test, go, showPart } from './fixtures';
 
 // The contacts on the phone: the areas it shows (a contact of a private area never reaches the page), one contact with
 // its numbers as `tel:` and its addresses as `mailto:` links where the hub gave them, none where it did not, and the
@@ -22,6 +22,10 @@ test('the contacts: a public one is called and mailed, an internal one has no da
   await expect(page.getByTestId('tel')).toHaveAttribute('href', 'tel:+491701234567');
   await expect(page.getByTestId('mailto')).toHaveAttribute('href', 'mailto:anna@example.org');
   await expect(page.getByText('Liefert Holz.')).toBeVisible();
+  // One part at a time, and how to reach the person in sight beside each.
+  await showPart(page, 'contact', 'meetings');
+  await expect(page.getByText('Liefert Holz.')).toBeHidden();
+  await expect(page.getByTestId('tel')).toBeVisible();
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);
 

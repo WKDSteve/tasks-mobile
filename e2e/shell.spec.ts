@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, smallTargets, test, go } from './fixtures';
+import { expect, smallTargets, test, go, device } from './fixtures';
 
 // The build for the Tauri shell (`dist-shell/`), against a bridge the test stands in for the shell. It is served with
 // `connect-src 'none'` (tools/csp.mjs), so a request the page made by itself would fail and show in the console.
@@ -219,7 +219,7 @@ test('discarding, asked twice, deletes what waited for the other PC', async ({ p
 test('disconnecting deletes what waited for every PC, and names none of it any more', async ({ page }) => {
   const stand = await standIn(page, true);
   await changeHub(page, stand);
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page);
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await page.getByTestId('forget-confirm').getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(page.getByTestId('pair-scan')).toBeVisible();

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, test, taskPart } from './fixtures';
+import { expect, fakeHub, open, test, taskPart, device } from './fixtures';
 
 // The two confirmations of a task (finish it, run its sheets on the PC) are native modal <dialog>s (MUI-01). The
 // browser closes them on Esc and on the back gesture of Android (a close request); a tap beside them neither confirms
@@ -31,14 +31,14 @@ async function openForgetConfirm(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByLabel('Title').fill('Kept while the dialog is open');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page);
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(page.getByTestId('forget-confirm')).toBeVisible();
 }
 
 test('the window "Versions" names the page, the kit and the PC, and closes on a close request', async ({ page }, info) => {
   await open(page);
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page);
   await page.getByRole('button', { name: 'Versions …' }).click();
   const dialog = page.getByRole('dialog', { name: 'Versions' });
   expect(await dialog.evaluate((el) => el.matches(':modal'))).toBe(true);

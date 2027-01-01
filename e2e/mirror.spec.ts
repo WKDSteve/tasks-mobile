@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets, test, go, taskPart, showPart } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test, go, taskPart, showPart, device } from './fixtures';
 
 // The way "Mirror", as far as the page goes today: the PC leaves the released areas at a place the phone reaches, the
 // phone leaves its changes there as wishes, and only the PC's result ends one. The mirror is the fake one of the fake
@@ -37,7 +37,7 @@ const status = (page: Page) => page.getByTestId('mirror-status');
 /** The mirror in use, and the hub gone: what is shown and written from here on does not come from it. */
 async function setUp(page: Page): Promise<void> {
   await open(page, '/', 'start');
-  await nav(page, /^Waiting/);
+  await device(page, 'mirror');
   await page.getByTestId('mirror-use').click();
   await expect(status(page)).toContainText('Mirror · as of');
   await expect(page.getByTestId('today-tiles')).toBeVisible();
@@ -65,20 +65,24 @@ async function setStatus(page: Page, value: string): Promise<void> {
 test('the mirror is the first of the ways without the PC, beside the others; set up, the page says from when the data is', async ({ page }) => {
   await open(page, '/', 'start');
   await expect(status(page)).toHaveCount(0);
-  await nav(page, /^Waiting/);
+  await device(page);
+  const order = await page.locator('[data-device="mirror"], [data-device="export"], [data-device="local"]').evaluateAll((all) => all.map((e) => e.getAttribute('data-device')));
+  expect(order).toEqual(['mirror', 'export', 'local']);
+  await page.locator('[data-device="mirror"]').click();
   const card = page.getByTestId('mirror-way');
   await expect(card.getByRole('heading', { name: 'Mirror' })).toBeVisible();
-  // The default: first in the list, and the one with the button of the first choice.
-  await expect(page.getByTestId('local-way')).toBeVisible();
-  const order = await page.locator('[data-testid="mirror-way"], [data-testid="export"], [data-testid="local-way"]').evaluateAll((all) => all.map((e) => e.getAttribute('data-testid')));
-  expect(order).toEqual(['mirror-way', 'export', 'local-way']);
+  // The default: first of the ways, and the one with the button of the first choice.
   await expect(page.getByTestId('mirror-use')).toHaveClass(/primary/);
+  await device(page, 'local');
   await expect(page.getByTestId('local-folder')).not.toHaveClass(/primary/);
+  await device(page, 'mirror');
   await page.getByTestId('mirror-use').click();
   await expect(status(page)).toHaveText(/^◫ Mirror · as of .*[AP]M$/);
-  await nav(page, /^Waiting/);
+  await device(page);
+  await expect(page.locator('[data-device="mirror"]')).toContainText('in use');
+  await expect(page.locator('[data-device="local"]')).toHaveCount(0);
+  await page.locator('[data-device="mirror"]').click();
   await expect(card).toHaveAttribute('data-used', 'true');
-  await expect(page.getByTestId('local-way')).toHaveCount(0);
   await card.getByRole('button', { name: 'Back to the PC' }).click();
   await expect(page.getByText('● Connected')).toBeVisible();
   await expect(status(page)).toHaveCount(0);
@@ -86,7 +90,7 @@ test('the mirror is the first of the ways without the PC, beside the others; set
 
 test('going back sets nothing up; a failure and a document that may not be shown are said at the card', async ({ page }) => {
   await open(page, '/', 'start');
-  await nav(page, /^Waiting/);
+  await device(page, 'mirror');
   await fakeMirror(page, { cancelNextSetUp: true });
   await page.getByTestId('mirror-use').click();
   await expect(page.getByTestId('mirror-way')).toHaveAttribute('aria-busy', 'false');
@@ -128,7 +132,7 @@ test('Today, the list, a task, the meetings, the contacts and the learning paths
 test('what the mirror does not hold is said, not shown as empty', async ({ page }) => {
   await open(page, '/', 'start');
   await fakeMirror(page, { exportOnly: true });
-  await nav(page, /^Waiting/);
+  await device(page, 'mirror');
   await page.getByTestId('mirror-use').click();
   await expect(status(page)).toBeVisible();
   await openTask(page);
@@ -215,7 +219,7 @@ test('without a network there is no question, and the wish waits', async ({ page
 
 test('"always send at once" sends without a question, and holds over a restart like the way itself', async ({ page }) => {
   await setUp(page);
-  await nav(page, /^Waiting/);
+  await device(page, 'mirror');
   await page.getByTestId('mirror-always').check();
   await capture(page, 'Buy seeds');
   await expect(status(page)).toContainText('1 sent, no answer yet');
@@ -224,7 +228,7 @@ test('"always send at once" sends without a question, and holds over a restart l
   await page.reload();
   await expect(status(page)).toContainText('Mirror · as of');
   await expect(status(page)).toHaveAttribute('data-sent', '1');
-  await nav(page, /^Waiting/);
+  await device(page, 'mirror');
   await expect(page.getByTestId('mirror-always')).toBeChecked();
 });
 
@@ -315,7 +319,7 @@ test('files are not offered, with a sentence why: in the form, at a task and in 
 
 test('disconnecting takes the mirror with it', async ({ page }) => {
   await setUp(page);
-  await nav(page, /^Waiting/);
+  await device(page);
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await page.getByTestId('forget-confirm').getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(status(page)).toHaveCount(0);
@@ -336,7 +340,7 @@ test('every part of the way fits 320 px, light and dark, has targets of 44 px, a
     await open(page, '/', 'start');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await nav(page, /^Waiting/);
+    await device(page, 'mirror');
     await expect(page.getByTestId('mirror-use')).toBeVisible();
     await look(`card, ${scheme}`);
     await page.getByTestId('mirror-use').click();
@@ -355,7 +359,11 @@ test('every part of the way fits 320 px, light and dark, has targets of 44 px, a
     await expect(page.getByTestId('mirror-send')).toHaveCount(0);
     await nav(page, /^Waiting/);
     await expect(page.getByTestId('item-sent').first()).toBeVisible();
-    await look(`sent and the setting, ${scheme}`);
+    await look(`sent, ${scheme}`);
+    await device(page, 'mirror');
+    await expect(page.getByTestId('mirror-always')).toBeVisible();
+    await look(`the setting, ${scheme}`);
+    await nav(page, /^Waiting/);
     await pcWorks(page);
     await expect(page.getByTestId('pc-now')).toBeVisible();
     await look(`conflict, ${scheme}`);

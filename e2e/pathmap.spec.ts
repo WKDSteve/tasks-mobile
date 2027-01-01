@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test as base } from '@playwright/test';
-import { expect, fakeHub, open, openArea, test, go } from './fixtures';
+import { expect, fakeHub, open, openArea, test, go, showPart } from './fixtures';
 
 // The competence map on the phone as the list: grouped by project, each path with its stage in symbol and word, its
 // progress, what it needs and what it is required for. A requirement of a private area is said as "not released",
@@ -10,7 +10,7 @@ test('lists the paths by project with stage and chain, hides the finished ones a
   await openArea(page, 'learn');
   await go(page, 'map');
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
-  await page.getByRole('button', { name: 'As list' }).click();
+  await showPart(page, 'pathmap', 'list');
 
   const group = page.getByRole('region', { name: 'Programmieren' });
   const rust = group.locator('[data-path="garden/lernpfad-rust"]');
@@ -79,7 +79,7 @@ test('says when the hub sends no requirements yet and still lists the paths', as
   await go(page, 'map');
   await expect(page.getByTestId('pathmap-no-requires')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Hide finished' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'As list' }).click();
+  await showPart(page, 'pathmap', 'list');
   await expect(page.getByRole('region', { name: 'Without a project' }).locator('[data-path="garden/lernpfad-rust"]')).toContainText('0 of 4');
   const scan = await new AxeBuilder({ page }).analyze();
   expect(scan.violations).toEqual([]);

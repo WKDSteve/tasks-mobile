@@ -43,8 +43,7 @@
       () => import('./views/ContactForm.svelte'),
       () => import('./views/PathView.svelte'),
       () => import('./views/Lists.svelte'),
-      () => import('./views/UpdateSetting.svelte'),
-      () => import('./views/Versions.svelte'),
+      () => import('./views/Device.svelte'),
       () => import('./views/QueueLeft.svelte'),
     ]);
   });
@@ -64,6 +63,8 @@
   const title = $derived(
     app.screen === 'queue'
       ? t('nav.queue')
+      : app.screen === 'device'
+      ? areaText(lang, 'device')
       : app.screen === 'task'
         ? areaText(lang, 'task')
         : app.screen === 'learn'
@@ -147,6 +148,10 @@
     <Pair {app} {t} {lang} />
   {:else if app.screen === 'queue'}
     <Queue {app} {t} {lang} />
+  {:else if app.screen === 'device'}
+    {#await import('./views/Device.svelte') then view}<view.default {app} {t} {lang} />{:catch}<p role="alert" data-testid="screen-load-failed"
+        >{t('screen.load_failed')}</p
+      >{/await}
   {:else if app.screen === 'task'}
     <!-- Opened from every area; "back" leads there. -->
     <TaskView {app} {t} />

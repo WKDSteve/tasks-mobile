@@ -97,6 +97,12 @@ symbol opens the list.
 - What the PC does not have is not offered: without learning paths there is no **Learn**, without the work time no
   **Clock**. An address that names such a target opens the first one of its area, else **Home**.
 
+A view shows one part at a time. Where it has several, they stand as tabs under its title, each with the number of what
+is open in it: **Learn** (Next, Questions, Figures), a learning path (Points, About the path), a task, a meeting
+(Minutes, Agenda, People, Follow-ups), a contact (Notes, Meetings), the day (List, Hours), the clock (Now, Today) and
+the map (Map, List). A part with nothing in it has no tab. What you typed stays when you show another part.
+**Options and device** is a list instead: a line for each option with its state, and a tap opens that one alone.
+
 ## 4. Offline
 
 Without the tunnel the app shows the last list it read, with the time it is from. What you create or change waits under
@@ -130,13 +136,13 @@ come back to the app. What waits, the new task, a new contact and the line for a
 kept over the reload (open the form again to see them). Where something else is typed and not sent, such as a changed
 contact, a reminder or a running voice note, the bar says that it would be lost and asks once more.
 
-**Update automatically** (under **Waiting**, off at first; the bar names it once) lets the app take the newer page without
+**Update automatically** (under **Options and device** › **Updates**, off at first; the bar names it once) lets the app take the newer page without
 a tap: when you open it, come back to it or leave it, only on **Home**, and only while nothing is typed, sent or
 recorded and no dialog is open. Otherwise the bar asks as before. Afterwards the app says that it has updated itself. Each
 version is tried once: if it does not arrive, the bar asks. The choice is kept on this phone. It takes what the PC serves; the
 hub on the PC is updated there.
 
-**Versions …** (under **Waiting**) says what the page is made of: its version and commit, the kit it is built with, the
+**Versions …** (under **Options and device**) says what the page is made of: its version and commit, the kit it is built with, the
 system of the phone, and the version of tasks-desktop that answered on the PC. **Copy** puts it on the clipboard for a
 report.
 
@@ -156,7 +162,7 @@ chosen. Only the tag counts, as the hub sent it: the page computes no rule of th
 
 ## 5. Notifications
 
-Under **Waiting**, **Turn notifications on** asks Chrome for the permission (only then, never at the start) and tells
+Under **Options and device** › **Notifications**, **Turn notifications on** asks Chrome for the permission (only then, never at the start) and tells
 the hub to send this phone a notification when a task's `remind:` day has come (once a day per task), when a task
 starts to wait for your decision, when a meeting is about to begin or has just ended, and when a milestone is reached
 (below). A notification says only its kind, never a title or text; tapping it opens the task, meeting or milestone,
@@ -220,7 +226,7 @@ tasks-hub phone export tasks-export.json
 
 It holds the areas of the class `public` or `internal` only (a private area, or one without a class, is not in it at
 all), the tasks and what the engine would take next, and the time it was written. Copy the file to the phone (a synced
-folder, a cable, a cloned repository) and open it under **Waiting** (or on the pairing screen): **Open an export file**.
+folder, a cable, a cloned repository) and open it under **Options and device** › **Export file** (or on the pairing screen): **Open an export file**.
 The page refuses a file that holds anything of another class, or that is older than 14 days. It shows *Home* and the
 list with "From a file: as of ...", read only: creating, changing and finishing say that they need the PC. Once the
 phone is paired and reaches the hub, the hub's list takes the place of the file.
@@ -231,14 +237,14 @@ phone is paired and reaches the hub, the hub's list takes the place of the file.
 page (the transport, and what carries the wishes out on the PC) are not there. It can be tried with synthetic data in
 the fake build (`pnpm build:fake`). What it does there:
 
-**Set up the mirror** under **Waiting** (or on the pairing screen) makes the page read the last state the PC left at a
+**Set up the mirror** under **Options and device** › **Mirror** (or on the pairing screen) makes the page read the last state the PC left at a
 place both reach. The status bar says from when it is, however old. *Home*, the list, a task, meetings, contacts and
 learning paths come from it; what it does not hold is said, not shown as empty. The page refuses the whole document when
 any part of it names an area of another class.
 
 A new task, an answer, a status, a reminder, a line of the minutes, a contact and a learning point are kept on the phone as
 wishes. After something new the page asks **Saved. Send now?** (**Send** or **Later**; no question without a network);
-**Send n wishes** on *Home* sends the rest, and **Always send at once** under **Waiting** does it without asking.
+**Send n wishes** on *Home* sends the rest, and **Always send at once** under **Options and device** › **Mirror** does it without asking.
 *Sent* is not done: the wish stays under **Waiting** until the PC answered. A conflict shows what the PC has now and
 overwrites nothing. Two changes of the same task before the PC answered: the second is likely a conflict, and the page
 says so. Dropping a sent wish takes it off the list only; the PC may still carry it out.
@@ -248,14 +254,15 @@ Files (photos, voice notes), finishing a task, lists, work time, the work order 
 
 ## 8. Disconnect
 
-**Disconnect and delete the data** (at the bottom of **Waiting**, after a question) removes the device key, the kept list
+**Disconnect and delete the data** (the last line of **Options and device**, after a question) removes the device key, the kept list
 and checklist titles, what still waits with its files, the draft under **New**, and the notifications.
 
 ## 9. Learning paths and their exercises
 
-**Learn** shows the figures of your learning and the next step of each running path; **All paths** lists the paths of
-the released areas (read while the PC is reachable). A path opens as a tree: each point with its state, and a leaf can
-be marked **Learned**, **Looked at** or **Not needed** (the last two with a reason), or opened again. Every tick waits in
+**Learn** shows the next step of each running path, the questions that are due and the figures of your learning, each
+behind its tab; **Paths** in the menu lists the paths of the released areas (read while the PC is reachable). A path opens
+as a tree of lines. A tap on a point unfolds it, with its note and its link, and folds the one before; there a leaf can be
+marked **Learned**, or behind **More …** **Looked at** or **Not needed** (these two with a reason), or opened again. Every tick waits in
 **Waiting** while the PC is out of reach and is sent from there, like any other change.
 
 An exercise point (its note holds the block `**Aufgabe:**`, `**Fertig, wenn:**`, `**Nachweis:**`, `**Ergebnis:**`, see
@@ -282,7 +289,7 @@ A tap on a link to a file on the PC, such as a book, shows its name and size and
 
 Only the ways that work are offered, and a file that is not on the PC is said to be missing. A picture of the text has a
 button **Load the picture** below it and then stands in its place. The text of a task is shown as it is written; its files are
-listed below it. **Waiting > Linked files** remembers a choice for this phone: always ask, GitHub, or load.
+listed below it. **Options and device** › **Linked files** remembers a choice for this phone: always ask, GitHub, or load.
 
 The PC gives only files such a text really links to, in the released areas and in your repositories, and no document of the
 vault. For any other, and with an older PC, the words stay and **Opens only on the PC** names the file and the page; in the
@@ -294,8 +301,8 @@ which opens its path with the sheet of the exercise; an older PC shows **Learned
 
 ### Question cards
 
-Where the engine on the PC asks the questions of a self check one by one (`## Selbstcheck` of a path), **Learn** says how
-many are due today, and **To the question cards** opens them:
+Where the engine on the PC asks the questions of a self check one by one (`## Selbstcheck` of a path), the tab **Questions** of **Learn** says
+how many are due today, and **To the question cards** opens them:
 
 - **Answer the due questions** goes through them card by card. **Begin new questions** starts the ones of a path that were
   never answered; they are not due before that.
@@ -315,10 +322,10 @@ older tasks-desktop does not give the questions to a phone, and **Learn** says s
 
 ### The competence map
 
-**Learn** › **Competence map** shows which path builds on which (`requires:` in the path's file), drawn or as a list
-(**As map** / **As list**; the choice is kept on this phone, drawn unless chosen).
+**Learn** › **Map** in the menu shows which path builds on which (`requires:` in the path's file), drawn or as a list
+(the tabs **Map** and **List**; the choice is kept on this phone, drawn unless chosen).
 
-**As map** draws every path as a box and every requirement as an arrow down to the path that builds on it: a row per
+**Map** draws every path as a box and every requirement as an arrow down to the path that builds on it: a row per
 step of the longest chain, the paths a path builds on in the rows above it. An arrow is solid for a **hard** and dashed
 for a **soft** requirement, grey when it is met and amber while it is open; the arrows of a circle of requirements and
 the frames of its paths are red; a path that requires itself has a loop at its side. A box shows the title, the stage
@@ -336,7 +343,7 @@ see (never its title or id), `unknown requirement` for one that names nothing, a
   `met`/`open`, one not released said as such), what it is required for, an open soft requirement, a circle. A screen
   reader reads it as it is.
 
-**As list** shows one group per project, the paths without a project after them, and the paths of a circle of
+**List** shows one group per project, the paths without a project after them, and the paths of a circle of
 requirements last, in a dashed red group that says to resolve it in the files. Each path shows
 
 - its stage, a symbol and a word: `✓ finished`, `◐ running`, `🔒 waiting on <title>` (an open **hard** requirement, also
@@ -394,8 +401,8 @@ reached and gives the phone the decisions; answering needs the level *change*.
 
 ## 13. Work time
 
-The menu, **Office** › **Clock**, has two buttons. **Work from now** begins an entry of the chosen area at the time of the press;
-the time that runs then stands there large, and **End now** ends it. Below are the times of today and what they come to together (a time two
+The menu, **Office** › **Clock**, has two parts. Under **Now**, **Work from now** begins an entry of the chosen area at the time of the press;
+the time that runs then stands there large, and **End now** ends it. Under **Today** are the times of the day and what they come to together (a time two
 entries share counts once; areas that stay on the PC are not in it). The entry is in the
 work time of the PC like one made there.
 

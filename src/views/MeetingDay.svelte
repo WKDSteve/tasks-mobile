@@ -5,7 +5,7 @@
 
 <script lang="ts">
   // A day of the meetings of the shown areas as a list: the all-day ones above, the others by their beginning with time,
-  // title and place, the one going on marked. The same day as a grid by the time of day is one button away (side by side
+  // title and place, the one going on marked. The same day as a grid by the time of day is the other tab (MUI-09) (side by side
   // where they overlap, `dayGrid.ts`). Day before and after, today to come back; a tap opens the meeting. Loaded when it
   // is opened: it is not part of the start of the page.
   // The events of the calendars released on the PC (`released.ts`) stand among them by their time, with the name of their
@@ -22,6 +22,9 @@
   import { meetingDayTranslator } from '../lib/meetingDayTexts';
   import { HubRefused } from '../lib/source';
   import type { MeetingBrief } from '../lib/types';
+  import { partText } from '../lib/partTexts';
+  import PartPanel from './PartPanel.svelte';
+  import PartTabs from './PartTabs.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
   const rt = $derived(meetingDayTranslator(lang));
@@ -80,6 +83,11 @@
     [...grid.blocks.map((block) => ({ at: block.top, block, other: null })), ...othersTimed.map((other) => ({ at: other.top!, block: null, other }))].sort((a, b) => a.at - b.at),
   );
   const goesOn = (r: ForeignRow) => day === app.day && r.top !== null && r.top <= now && now < (r.till ?? r.top + MIN_SPAN);
+  const parts = [
+    { id: 'list', label: partText('list') },
+    { id: 'grid', label: partText('grid') },
+  ];
+  const part = $derived(asGrid ? 'grid' : 'list');
   const where = (m: MeetingBrief) => [m.area, m.location ? markHidden(m.location) : null].filter((x) => x !== null).join(' · ');
 </script>
 
@@ -101,24 +109,28 @@
     {/if}
   </details>
 {/snippet}
-<section aria-labelledby="meetday-title" data-testid="meeting-day" data-day={day}>
-  <h2 id="meetday-title">{day === app.day ? `${rt('today')}, ` : ''}{weekdayText(day)} <span class="muted">{dayText(day)}</span></h2>
-  <nav class="steps" aria-label={rt('grid')}>
-    <button data-testid="meetday-prev" onclick={() => void app.openMeetingDay(addDays(day, -1))}>‹ {rt('prev')}</button>
-    <button data-testid="meetday-today" disabled={day === app.day} onclick={() => void app.openMeetingDay(app.day)}>{rt('today')}</button>
-    <button data-testid="meetday-next" onclick={() => void app.openMeetingDay(addDays(day, 1))}>{rt('next')} ›</button>
-    <button data-testid="meetday-view" aria-pressed={asGrid} onclick={() => (asGrid = !asGrid)}>{rt('as_grid')}</button>
-  </nav>
+<section class="flat" aria-labelledby="meetday-title" data-testid="meeting-day" data-day={day}>
+  <div class="flat-head day">
+    <button aria-label={rt('prev')} data-testid="meetday-prev" onclick={() => void app.openMeetingDay(addDays(day, -1))}>‹</button>
+    <h2 id="meetday-title" aria-live="polite">{day === app.day ? `${rt('today')}, ` : ''}{weekdayText(day)} <span class="muted">{dayText(day)}</span></h2>
+    <button aria-label={rt('next')} data-testid="meetday-next" onclick={() => void app.openMeetingDay(addDays(day, 1))}>›</button>
+  </div>
+  {#if day !== app.day}
+    <button class="flat-back" data-testid="meetday-today" onclick={() => void app.openMeetingDay(app.day)}>← {rt('today')}</button>
+  {/if}
+  <PartTabs name="meetday" label={partText('parts')} {parts} current={part} onselect={(id) => (asGrid = id === 'grid')} />
+  <!-- One panel for both: what stands above and below the list is the same for the hours. -->
+  <PartPanel name="meetday" id={part} current={part} flush>
 
   {#if app.connection !== 'live' && app.viewAt && app.dayMeetings !== null}
     <p class="note" role="status" data-testid="meetday-as-of">{t('today.as_of', { at: dateTimeText(Date.parse(app.viewAt)) })}</p>
   {/if}
   {#if app.dayMeetings === null}
-    <p class="muted" role="status">{rt('unread')}</p>
+    <p class="muted flat-pad" role="status">{rt('unread')}</p>
   {/if}
   {#if grid.allDay.length + othersAllDay.length > 0}
     <h3 class="label">{rt('all_day')}</h3>
-    <ul class="all-day" data-testid="meetday-all-day">
+    <ul class="flat-rows" data-testid="meetday-all-day">
       {#each grid.allDay as m (m.id)}
         <li>
           <button class="row" class:cancelled={m.status === 'cancelled'} data-meeting={m.id} onclick={() => void app.openMeeting(m, 'meetingday')}>
@@ -131,10 +143,10 @@
     </ul>
   {/if}
   {#if app.dayMeetings !== null && grid.blocks.length === 0 && grid.allDay.length === 0}
-    <p class="muted">{rt('none')}</p>
+    <p class="muted flat-pad">{rt('none')}</p>
   {/if}
   {#if !asGrid && rows.length > 0}
-    <ul class="list" data-testid="meetday-list">
+    <ul class="flat-rows" data-testid="meetday-list">
       {#each rows as row (row.other ? `other:${row.other.id}` : row.block.meeting.id)}
         {#if row.other}
           <li>{@render foreignRow(row.other)}</li>
@@ -181,71 +193,67 @@
   {/if}
   {#if asGrid && othersTimed.length > 0}
     <h3 class="label">{rt('others')}</h3>
-    <ul class="list" data-testid="meetday-others">
+    <ul class="flat-rows" data-testid="meetday-others">
       {#each othersTimed as r (r.id)}<li>{@render foreignRow(r)}</li>{/each}
     </ul>
   {/if}
-  {#if app.dayMeetingsPartial}<p class="muted" role="status">{t('meetings.partial')}</p>{/if}
+  {#if app.dayMeetingsPartial}<p class="muted flat-pad" role="status">{t('meetings.partial')}</p>{/if}
   <div role="status" data-testid="meetday-calendars">
     {#if foreignFailed && app.connection === 'live'}<p class="note">{rt('failed')}</p>{/if}
     {#if foreign && foreign.read.sources.length > 0}
       {#if foreignFailed || app.connection !== 'live'}<p class="note">{rt('as_of', { at: dateTimeText(foreign.at) })}</p>{/if}
-      {#if !covers(foreign.read, day)}<p class="muted">{rt('window')}</p>{/if}
-      {#each foreign.read.sources.filter((s) => !s.ok) as s (s.id)}<p class="muted untrusted">{rt('source_failed', { name: markHidden(s.name) })}</p>{/each}
+      {#if !covers(foreign.read, day)}<p class="muted flat-pad">{rt('window')}</p>{/if}
+      {#each foreign.read.sources.filter((s) => !s.ok) as s (s.id)}<p class="muted untrusted flat-pad">{rt('source_failed', { name: markHidden(s.name) })}</p>{/each}
     {/if}
   </div>
+  </PartPanel>
 </section>
 
 <style>
-  h2 {
-    margin-block-end: 6px;
-  }
-  .steps {
+  .day {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-block-end: 10px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px;
+    text-align: center;
+  }
+  .day h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+  .day button {
+    flex: none;
+    border: 0;
+    background: none;
+    font-size: 1.5rem;
   }
   .label {
-    font-size: 0.95rem;
-    margin: 10px 0 4px;
+    font-size: 0.85rem;
+    margin: 0;
+    padding: 10px 16px 4px;
+  }
+  .note {
+    margin: 0;
+    padding: 10px 16px;
   }
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .all-day {
-    display: grid;
-    gap: 6px;
-    margin-block-end: 10px;
-  }
-  .row {
-    inline-size: 100%;
-    display: grid;
-    text-align: start;
-  }
-  .list {
-    display: grid;
-    gap: 6px;
-    margin-block-end: 10px;
-  }
-  .running {
-    border-inline-start: 6px solid var(--accent);
+  .flat-rows > li > .running {
+    border-inline-start: 4px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   }
   .title {
     font-weight: 600;
   }
-  /* Of another program: a dashed frame and no fill, beside the name of its calendar. */
+  /* Of another program: a dashed line at its side, beside the name of its calendar. */
   .foreign {
-    padding-inline: 12px;
-    border: 1px dashed var(--muted);
-    border-radius: 10px;
+    padding-inline: 12px 16px;
+    border-inline-start: 4px dashed var(--muted);
     overflow-wrap: anywhere;
-  }
-  .foreign.running {
-    border-inline-start: 6px solid var(--accent);
   }
   .foreign summary {
     gap: 8px;
@@ -267,7 +275,7 @@
     --gutter: 3.2rem;
     position: relative;
     block-size: calc(var(--hours) * var(--hour));
-    margin-block: 8px 12px;
+    margin: 8px 16px 12px;
     background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px var(--hour));
   }
   .hours {

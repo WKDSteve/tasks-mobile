@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
-import { expect, open, openArea, test, go } from './fixtures';
+import { expect, open, openArea, test, go, showPart } from './fixtures';
 
 // What a phone needs of a web page beyond the features: names that a translator must leave alone, long foreign words
 // that break, numbers that keep their width, fingers that hit, forms that say what is wrong at the field, text that
@@ -225,7 +225,7 @@ test('every control of every screen is at least 44 px, a checkbox with its label
       await expect(page.locator('[data-box="p:garden/lernpfad-c"]')).toBeVisible();
     }],
     ['Competence map as a list', async () => {
-      await page.getByRole('button', { name: 'As list' }).click();
+      await showPart(page, 'pathmap', 'list');
       await expect(page.locator('[data-path="garden/lernpfad-c"]')).toBeVisible();
     }],
     ['Meeting', async () => {

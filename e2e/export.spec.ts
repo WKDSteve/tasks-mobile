@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, open, test, go } from './fixtures';
+import { expect, open, test, go, device } from './fixtures';
 
 // The third way to the vault: an export file of `tasks-hub phone export`, opened on the phone, read only. The example
 // is synthetic; its time is set to now, as a kept list older than 14 days is not shown (MOB-08).
@@ -12,7 +12,7 @@ function exportFile(over: Record<string, unknown> = {}): { name: string; mimeTyp
 
 test('an export file is shown with its time, and creating says it needs the PC', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'export');
   await page.getByTestId('export-file').setInputFiles(exportFile());
   await expect(page.getByTestId('notice')).toHaveText('Export file opened: 2 tasks, read only.');
   await expect(page.getByTestId('from-file')).toContainText('From a file: as of');
@@ -25,7 +25,7 @@ test('an export file is shown with its time, and creating says it needs the PC',
 
 test('an export file with an area of another class is refused whole', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'export');
   const areas = [...(example['areas'] as unknown[]), { name: 'diary', data_class: 'private' }];
   await page.getByTestId('export-file').setInputFiles(exportFile({ areas }));
   await expect(page.getByTestId('notice')).toContainText('may not be on the phone');

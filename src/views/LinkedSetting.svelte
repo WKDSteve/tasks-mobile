@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a tap on a linked file of the PC does on this device (`lib/linked.svelte.ts`), under Waiting.
+  // What a tap on a linked file of the PC does on this device (`lib/linked.svelte.ts`), under "Options and device".
   import type { Lang } from '../lib/i18n';
   import { chosenWay, chooseWay, WAYS } from '../lib/linked.svelte';
   import { linkedTranslator } from '../lib/linkedTexts';

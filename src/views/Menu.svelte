@@ -31,7 +31,7 @@
   const view = (area: Area, v: View, label = areaText(lang, `view.${v}`)): Item => ({
     id: v,
     label,
-    current: app.screen !== 'queue' && app.place.area === area && app.place.view === v && !at('taskcalendar') && !at('workorder'),
+    current: app.screen !== 'queue' && app.screen !== 'device' && app.place.area === area && app.place.view === v && !at('taskcalendar') && !at('workorder'),
     go: () => app.goTo({ area, view: v }),
   });
   const screen = (s: Screen, label: string, go = () => void (app.screen = s)): Item => ({ id: s, label, current: at(s), go });
@@ -56,7 +56,7 @@
     }).filter((g) => g.items.length > 0),
   );
   const lists = $derived(screen('checklists', t('lists.open'), () => void app.openLists()));
-  const device = $derived(screen('queue', areaText(lang, 'device')));
+  const device = $derived(screen('device', areaText(lang, 'device')));
 
   function choose(item: Item): void {
     dialog?.close();

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets, test, go, unfold } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test, go, unfold, device } from './fixtures';
 
 // A book or a picture on the PC that a learning path or a task links to: a tap names it with its size and asks how to
 // open it (GitHub, load, cancel); nothing is read before that. A loaded PDF opens at the page of the link, a picture is
@@ -16,7 +16,7 @@ async function openPath(page: Page): Promise<void> {
   await unfold(page, 'async');
 }
 async function choose(page: Page, way: string): Promise<void> {
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'linked');
   await page.getByTestId('linked-setting').getByRole('radio', { name: way }).check();
 }
 const reads = (page: Page) => page.evaluate(() => (window as unknown as { __fakeHub: { linkedAsked: string[] } }).__fakeHub.linkedAsked);

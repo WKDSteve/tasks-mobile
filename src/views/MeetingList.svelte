@@ -24,8 +24,9 @@
     day === app.day ? t('meetings.today') : weekdayText(day);
 </script>
 
-<section aria-labelledby="meetings-title" data-testid="meetings" class:bare>
-  <h2 id="meetings-title" class:visually-hidden={bare}>{t('meetings.title')}</h2>
+<section aria-labelledby="meetings-title" data-testid="meetings" class:flat={!bare}>
+  <!-- On its own page the header names it already; on the start page the section does. -->
+  <h2 id="meetings-title" class="visually-hidden">{t('meetings.title')}</h2>
   {#if app.meetings === null}
     <p class="muted">{t('meetings.unread')}</p>
   {:else if app.meetings.length === 0}
@@ -38,7 +39,7 @@
           >{dayName(group.day)} ›</button
         >
       </h3>{/if}
-      <ul>
+      <ul class="flat-rows" class:bare>
         {#each group.items as m (m.id)}
           <li>
             <button class="row" data-meeting={m.id} onclick={() => void app.openMeeting(m)}>
@@ -58,16 +59,14 @@
 </section>
 
 <style>
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 8px;
-    display: grid;
-    gap: 6px;
+  p {
+    margin: 0;
+    padding: 12px 16px;
   }
   .day {
-    font-size: 0.95rem;
-    margin: 10px 0 4px;
+    margin: 0;
+    padding: 4px 16px;
+    font-size: 0.85rem;
   }
   .day .link {
     font: inherit;
@@ -78,43 +77,19 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .row {
-    width: 100%;
-    display: grid;
+  ul > li > .row {
     grid-template-columns: 3.2rem 1fr;
     gap: 2px 8px;
-    text-align: left;
-    padding: 10px 12px;
   }
-  /* On the start page: flat rows from edge to edge, as the tasks above them. */
-  .bare ul {
-    gap: 0;
-    margin: 0;
-  }
-  .bare li:not(:first-child) {
-    border-top: 1px solid var(--line);
-  }
-  .bare .row {
-    border: 0;
-    border-radius: 0;
-    padding-inline: 16px;
+  /* On the start page the last row is the end of a section, which has its own line. */
+  .bare > li:last-child {
+    border-bottom: 0;
   }
   .bare .title {
     font-weight: 400;
   }
-  .bare .day {
-    margin: 0;
-    padding: 4px 16px;
-    font-size: 0.85rem;
-  }
-  .bare :global(p) {
-    margin-inline: 16px;
-  }
   .when {
     font-variant-numeric: tabular-nums;
     grid-row: span 2;
-  }
-  .title {
-    font-weight: 600;
   }
 </style>

@@ -23,7 +23,7 @@ describe('the table of the areas', () => {
     const screens = AREAS.flatMap((a) => TARGETS[a].flatMap(([, ...s]) => s));
     expect(new Set(screens).size).toBe(screens.length);
     for (const area of AREAS) expect(TARGETS[area].length).toBeLessThanOrEqual(4);
-    for (const none of ['task', 'queue', 'pair'] satisfies Screen[]) expect(placeOf(none)).toBeNull();
+    for (const none of ['task', 'queue', 'device', 'pair'] satisfies Screen[]) expect(placeOf(none)).toBeNull();
   });
 
   it('reads and writes the address of a target, and leaves everything else', () => {

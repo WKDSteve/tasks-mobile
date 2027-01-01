@@ -167,6 +167,15 @@ test('a lost confirmation is looked up, never sent again by itself', async ({ pa
   expect(await answers(page)).toHaveLength(2);
 });
 
+test('without the PC the part of the questions says that they need it, never nothing', async ({ page }) => {
+  await open(page);
+  await learn(page);
+  await expect(page.getByTestId('learn-questions-open')).toBeVisible();
+  await fakeHub(page, { offline: true });
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByTestId('learn-questions-offline')).toContainText('only while the PC can be reached');
+});
+
 test('without the PC a card can be compared but nothing is answered or kept for later', async ({ page }) => {
   await open(page);
   await openCards(page);

@@ -56,6 +56,8 @@
       <button onclick={() => (app.screen = 'questions')} data-testid="learn-questions-open">{qt('open')} →</button>
     {/if}
   </div>
+{:else}
+  <p class="muted" role="status" data-testid="learn-questions-offline">{qt('offline')}</p>
 {/if}
 
 <style>

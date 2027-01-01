@@ -13,6 +13,8 @@
   import { filterReports, place, refsOf, reportDetail, reportList, type ReportBrief, type ReportDetail } from '../lib/reports';
   import { reportsTranslator } from '../lib/reportsTexts';
   import { HubRefused } from '../lib/source';
+  import { partText } from '../lib/partTexts';
+  import Icon from './Icon.svelte';
   import RecordingPlayer from './RecordingPlayer.svelte';
 
   let { app, lang }: { app: App; lang: Lang } = $props();
@@ -25,6 +27,9 @@
     place.filter = { ...filter };
     place.trail = [...trail];
   });
+
+  /** The choices of area and kind stand behind the symbol beside the search; one that is set marks it. */
+  let filtering = $state(false);
 
   type Unread = 'loading' | 'offline' | 'refused' | 'gone' | 'failed';
   type Read<T> = { state: Unread } | { state: 'read'; value: T };
@@ -132,18 +137,29 @@
 </script>
 
 {#snippet unread(state: Unread)}
-  <p class="muted" role="status" data-testid="reports-{state}">{rt(state)}</p>
-  {#if state === 'failed'}<p><button onclick={() => (again += 1)}>{rt('retry')}</button></p>{/if}
+  <p class="muted flat-pad" role="status" data-testid="reports-{state}">{rt(state)}</p>
+  {#if state === 'failed'}<p class="flat-pad"><button onclick={() => (again += 1)}>{rt('retry')}</button></p>{/if}
 {/snippet}
 
 {#if opened === null}
-  <section aria-labelledby="reports-title" data-testid="reports">
-    <h2 id="reports-title">{rt('title')}</h2>
+  <section class="flat" aria-labelledby="reports-title" data-testid="reports">
+    <h2 id="reports-title" class="visually-hidden">{rt('title')}</h2>
     {#if list.state !== 'read'}
       {@render unread(list.state)}
     {:else}
-      <div class="choose">
-        <label class="search">{rt('search')} <input type="search" bind:value={filter.text} autocomplete="off" data-testid="reports-search" /></label>
+      <div class="flat-tools">
+        <input type="search" bind:value={filter.text} autocomplete="off" aria-label={rt('search')} placeholder={rt('search')} data-testid="reports-search" />
+        <button
+          class="filter"
+          class:on={filter.area !== '' || filter.kind !== ''}
+          aria-label={partText('filter')}
+          aria-expanded={filtering}
+          aria-controls="reports-filter"
+          data-testid="reports-filter"
+          onclick={() => (filtering = !filtering)}><Icon name="filter" /></button
+        >
+      </div>
+      <div class="flat-tools" id="reports-filter" hidden={!filtering}>
         <label
           >{rt('area')}
           <select bind:value={filter.area} data-testid="reports-area">
@@ -160,12 +176,12 @@
           </select>
         </label>
       </div>
-      {#if list.value.partial}<p class="muted" role="note" data-testid="reports-partial">{rt('partial')}</p>{/if}
+      {#if list.value.partial}<p class="muted flat-pad" role="note" data-testid="reports-partial">{rt('partial')}</p>{/if}
       {#if matches.length === 0}
-        <p class="muted" role="status">{rt(items.length === 0 ? 'none' : 'none_filter')}</p>
+        <p class="muted flat-pad" role="status">{rt(items.length === 0 ? 'none' : 'none_filter')}</p>
       {:else}
-        <p class="muted" role="status">{rt('count', { n: matches.length, total: items.length })}</p>
-        <ul>
+        <p class="muted count" role="status">{rt('count', { n: matches.length, total: items.length })}</p>
+        <ul class="flat-rows">
           {#each matches as r (r.id)}
             <li>
               <button class="row" data-report={r.id} onclick={() => show(r.id)}>
@@ -198,42 +214,30 @@
 {/if}
 
 <style>
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    gap: 6px;
+  .filter {
+    font-size: 1.3rem;
   }
-  .row {
-    width: 100%;
-    display: grid;
-    gap: 2px;
-    text-align: left;
-    padding: 10px 12px;
-    min-height: 48px;
+  .filter.on {
+    border-color: var(--accent);
+    color: var(--accent);
   }
-  .title {
-    font-weight: 600;
-    overflow-wrap: anywhere;
+  .flat-tools[hidden] {
+    display: none;
   }
-  .choose {
+  .flat-tools label {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .choose label {
-    display: grid;
+    flex: 1;
     gap: 4px;
     min-width: 0;
   }
-  .choose select,
-  .choose input {
+  select {
     width: 100%;
     min-width: 0;
   }
-  .search {
-    grid-column: 1 / -1;
+  .count {
+    margin: 0;
+    padding: 8px 16px;
+    font-size: 0.85rem;
   }
   .ways {
     display: flex;

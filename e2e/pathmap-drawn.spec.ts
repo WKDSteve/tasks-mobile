@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, open, openArea, test, go } from './fixtures';
+import { expect, open, openArea, test, go, showPart } from './fixtures';
 
 // The competence map drawn on the phone (Pixel 7 viewport, touch): the paths as boxes, an arrow per requirement, a
 // requirement of a private area as a neutral box without title or id. One finger moves it, two fingers zoom it, a tap
@@ -34,7 +34,7 @@ async function touch(page: Page, steps: { x: number; y: number }[][]): Promise<v
 
 test('draws the paths as boxes with arrows, and a requirement not released as a neutral box', async ({ page }) => {
   await openMap(page);
-  await expect(page.getByRole('button', { name: 'As map' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#pathmap-tab-map')).toHaveAttribute('aria-selected', 'true');
   const canvas = page.getByTestId('pathmap-canvas');
   await expect(canvas).toHaveAccessibleName('Drawn competence map');
   await expect(canvas.locator('[data-box="p:garden/lernpfad-rust"]')).toContainText('Rust lernen');
@@ -207,13 +207,13 @@ test('without pointing: the list of boxes opens a path, and the choice of list o
   await expect(page.getByTestId('path-title')).toContainText('Rust lernen');
   await page.getByRole('button', { name: '← Competence map' }).click();
 
-  await page.getByRole('button', { name: 'As list' }).click();
+  await showPart(page, 'pathmap', 'list');
   await expect(page.locator('[data-path="garden/lernpfad-rust"]')).toBeVisible();
   await expect(page.getByTestId('pathmap-canvas')).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await openArea(page, 'learn');
   await go(page, 'map');
-  await expect(page.getByRole('button', { name: 'As list' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#pathmap-tab-list')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('pathmap-canvas')).toHaveCount(0);
 });

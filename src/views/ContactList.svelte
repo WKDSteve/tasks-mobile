@@ -22,26 +22,21 @@
     void import('./ContactForm.svelte').catch(() => {});
   });
 </script>
-<section aria-labelledby="contacts-title" data-testid="contacts">
-  <h2 id="contacts-title">{t('contacts.title')}</h2>
+<section class="flat" aria-labelledby="contacts-title" data-testid="contacts">
+  <h2 id="contacts-title" class="visually-hidden">{t('contacts.title')}</h2>
   {#if app.contactsRefused}
-    <p class="muted" role="status">{t('contacts.refused')}</p>
+    <p class="muted flat-pad" role="status">{t('contacts.refused')}</p>
   {:else if app.contacts === null}
-    <p class="muted">{t('contacts.unread')}</p>
+    <p class="muted flat-pad">{t('contacts.unread')}</p>
   {:else}
-    <p>
-      <label class="search"
-        >{t('contacts.search')}
-        <input type="search" bind:value={query} autocomplete="off" data-testid="contacts-search" />
-      </label>
-    </p>
-    {#if canCreate}
-      <p><button class="primary" data-testid="contact-new" onclick={() => app.openContactForm(null)}>{t('contacts.new')}</button></p>
-    {/if}
+    <div class="flat-tools">
+      <input type="search" bind:value={query} autocomplete="off" aria-label={t('contacts.search')} placeholder={t('contacts.search')} data-testid="contacts-search" />
+      {#if canCreate}<button class="primary" data-testid="contact-new" onclick={() => app.openContactForm(null)}>{t('contacts.new')}</button>{/if}
+    </div>
     {#if shown.length === 0}
-      <p class="muted">{t('contacts.none')}</p>
+      <p class="muted flat-pad">{t('contacts.none')}</p>
     {:else}
-      <ul>
+      <ul class="flat-rows">
         {#each shown as c (c.id)}
           <li>
             <button class="row" data-contact={c.id} onclick={() => void app.openContact(c)}>
@@ -52,31 +47,6 @@
         {/each}
       </ul>
     {/if}
-    {#if app.contactsPartial}<p class="muted" role="status">{t('contacts.partial')}</p>{/if}
+    {#if app.contactsPartial}<p class="muted flat-pad" role="status">{t('contacts.partial')}</p>{/if}
   {/if}
 </section>
-
-<style>
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 8px;
-    display: grid;
-    gap: 6px;
-  }
-  .row {
-    width: 100%;
-    display: grid;
-    gap: 2px;
-    text-align: left;
-    padding: 10px 12px;
-    min-height: 48px;
-  }
-  .title {
-    font-weight: 600;
-  }
-  .search {
-    display: grid;
-    gap: 4px;
-  }
-</style>

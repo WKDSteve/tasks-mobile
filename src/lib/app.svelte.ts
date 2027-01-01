@@ -42,7 +42,7 @@ const WORK_PREF = 'tasks-mobile.worktime-';
 /** The way "Mirror" at work, loaded only where the page has it. */
 const mirrorPart = () => import('./mirror');
 
-export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'task' | 'learn' | 'questions' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
+export type Screen = 'worktime' | 'decisions' | 'workorder' | 'pair' | 'today' | 'list' | 'capture' | 'queue' | 'device' | 'task' | 'learn' | 'questions' | 'paths' | 'pathmap' | 'path' | 'milestone' | 'meetings' | 'meetingday' | 'meeting' | 'contacts' | 'contact' | 'contactform' | 'checklists' | 'checklist' | 'taskcalendar' | 'reports' | 'brief';
 export type Connection = 'checking' | 'live' | 'offline';
 
 export interface AppDeps {

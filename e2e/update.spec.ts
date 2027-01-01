@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, type Page } from '@playwright/test';
 import { PERMISSIONS, POLICY } from '../tools/csp.mjs';
-import { expect, fakeHub, open, openArea, go, taskPart } from './fixtures';
+import { expect, fakeHub, open, openArea, go, taskPart, device } from './fixtures';
 
 // "A new version is there": a hub that is updated while the page is open. The server of this file serves the built page
 // and, from `update()` on, a newer one: its script has another name, its worker other bytes, and the script and the
@@ -142,7 +142,7 @@ test('says that a new version is there and reloads only on the button; what is t
   // Its own word: "Reload" is the button that reads the data again.
   await expect(notice.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
   // The first time it also says that the app can do it by itself.
-  await expect(page.getByTestId('update-hint')).toContainText('Update automatically');
+  await expect(page.getByTestId('update-hint')).toContainText('Options and device, Updates');
   // Nothing reloads by itself, however long it stays.
   await page.clock.fastForward(3_600_000);
   expect(await script(page)).toBe(before);
@@ -233,7 +233,7 @@ test('a screen that could not be loaded without the hub: the notice comes as soo
   await opened(page, hub, url);
   hub.newer = true;
   await openArea(page, 'learn');
-  await expect(page.getByTestId('learn-pathmap')).toBeVisible();
+  await expect(page.getByTestId('learn-steps')).toBeVisible();
   await fakeHub(page, { offline: true });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
@@ -261,9 +261,9 @@ test('says first when a typed text would be lost, and reloads at the second tap'
   await expect.poll(() => script(page)).toMatch(/_N\.js$/);
 });
 
-/** The choice under Waiting, then back to Today. */
+/** The choice under "Options and device", then back to Today. */
 async function chooseAuto(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'update');
   await page.getByLabel('Update automatically').check();
   await go(page, 'today');
 }
@@ -278,12 +278,12 @@ async function leave(page: Page): Promise<void> {
 
 test('the choice "Update automatically" is off at first, is kept, and passes axe', async ({ page, hub, url }, info) => {
   await opened(page, hub, url);
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'update');
   const box = page.getByLabel('Update automatically');
   await expect(box).not.toBeChecked();
   await box.check();
   await page.reload();
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'update');
   await expect(box).toBeChecked();
   await box.scrollIntoViewIfNeeded();
   for (const scheme of ['light', 'dark'] as const) {
@@ -293,7 +293,7 @@ test('the choice "Update automatically" is off at first, is kept, and passes axe
   }
   await box.uncheck();
   await page.reload();
-  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
+  await device(page, 'update');
   await expect(box).not.toBeChecked();
 });
 

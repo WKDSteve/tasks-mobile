@@ -17,6 +17,7 @@ const en = {
   meetings: 'Meetings',
   list: 'List',
   grid: 'Hours',
+  map: 'Map',
   now: 'Now',
   today: 'Today',
   parts: 'Parts of this view',
@@ -39,6 +40,7 @@ const de: Record<Key, string> = {
   meetings: 'Meetings',
   list: 'Liste',
   grid: 'Stunden',
+  map: 'Karte',
   now: 'Jetzt',
   today: 'Heute',
   parts: 'Teile dieser Ansicht',
@@ -46,3 +48,30 @@ const de: Record<Key, string> = {
 };
 
 export const partText = (key: Key): string => (pageLang() === 'de' ? de : en)[key];
+
+const enDevice = {
+  back: 'Options and device',
+  on: 'on',
+  off: 'off',
+  denied: 'blocked',
+  unsupported: 'not possible',
+  used: 'in use',
+  update: 'Updates',
+  export: 'Export file',
+  versions: 'Versions …',
+};
+type DeviceKey = keyof typeof enDevice;
+const deDevice: Record<DeviceKey, string> = {
+  back: 'Optionen und Gerät',
+  on: 'an',
+  off: 'aus',
+  denied: 'blockiert',
+  unsupported: 'nicht möglich',
+  used: 'in Gebrauch',
+  update: 'Aktualisieren',
+  export: 'Export-Datei',
+  versions: 'Versionen …',
+};
+
+/** The lines of "Options and device". */
+export const deviceText = (key: DeviceKey): string => (pageLang() === 'de' ? deDevice : enDevice)[key];

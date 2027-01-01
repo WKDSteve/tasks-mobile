@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, openArea, recorderGivesDataAtOnce, refuseMicrophone, smallTargets, test, go } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, openArea, recorderGivesDataAtOnce, refuseMicrophone, smallTargets, test, go, showPart } from './fixtures';
 
 // The meetings on the phone: Today names the coming ones of the shown areas (a meeting of a private area never reaches
 // the page), one opens with Join where the hub let the address out, and a line of the minutes is written through the
@@ -52,6 +52,11 @@ test('a photo and a voice note of a meeting go into its minutes', async ({ page 
   // Waited for is the recording itself, not a time: the microphone of a loaded machine can take seconds to answer.
   await expect(page.getByTestId('meeting-voice-stop')).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
   await expect(page.getByTestId('meeting-voice-stop')).toContainText('Stop recording (0:');
+  // Another part: the microphone is still on, and it says so there.
+  await showPart(page, 'meeting', 'people');
+  await expect(page.getByTestId('meeting-voice-running')).toContainText('Stop recording (0:');
+  await showPart(page, 'meeting', 'minutes');
+  await expect(page.getByTestId('meeting-voice-running')).toHaveCount(0);
   await page.waitForTimeout(1200);
   await page.getByTestId('meeting-voice-stop').click();
   await expect(page.getByTestId('minutes')).toContainText(/Voice note: voice-.*\.webm/);
@@ -70,7 +75,12 @@ test('a photo and a voice note of a meeting go into its minutes', async ({ page 
 // hub answered. The internal meeting gives none here (the PC did not release them).
 test('a participant of a meeting is ticked present by name', async ({ page }) => {
   await openFence(page);
+  // One part at a time: the minutes first, and a line begun there stays while another part is shown.
   const people = page.getByTestId('participants');
+  await expect(people).toBeHidden();
+  await page.getByTestId('minutes-line').fill('Angebot');
+  await showPart(page, 'meeting', 'people');
+  await expect(page.getByTestId('minutes-line')).toBeHidden();
   await expect(people).toContainText('Anna Berger');
   expect(await page.content()).not.toContain('anna@example.org');
   const anna = page.getByRole('checkbox', { name: 'Anna Berger present' });
@@ -79,12 +89,18 @@ test('a participant of a meeting is ticked present by name', async ({ page }) =>
   // The box shows what the hub said, not the click: it is ticked once the engine wrote it.
   await anna.click();
   await expect(anna).toBeChecked();
+  // The hub answered, the meeting was read again: the part is still this one.
+  await expect(page.locator('#meeting-tab-people')).toHaveAttribute('aria-selected', 'true');
+  await showPart(page, 'meeting', 'minutes');
+  await expect(page.getByTestId('minutes-line')).toHaveValue('Angebot');
   const writes = await page.evaluate(() => (window as unknown as { __fakeHub: { writes: { op: unknown }[] } }).__fakeHub.writes.map((w) => w.op));
   expect(writes).toEqual([{ op: 'meeting_attend', id: 'garden/zaun-besprechen', name: 'Anna Berger', present: true }]);
   await page.getByRole('button', { name: '← Meetings' }).click();
   await page.locator('[data-meeting="kitchen/einkauf-planen"]').first().click();
   await expect(page.getByTestId('meeting-title')).toContainText('Einkauf planen');
+  // Nothing in a part: it is not offered.
   await expect(page.getByTestId('participants')).toHaveCount(0);
+  await expect(page.locator('#meeting-tab-people')).toHaveCount(0);
 });
 
 // A tapped notice of the scheduler (`meeting`, `meeting_end`) opens the page on the meeting, and the id leaves the
@@ -105,7 +121,7 @@ test('a day of meetings as a grid by the time of day', async ({ page }) => {
   await open(page, '/', 'start');
   await go(page, 'day');
   const day = page.getByTestId('meeting-day');
-  await page.getByTestId('meetday-view').click();
+  await showPart(page, 'meetday', 'grid');
   const shopping = day.locator('li:has(> [data-meeting="kitchen/einkauf-planen"])');
   const dishes = day.locator('li:has(> [data-meeting="kitchen/abwasch-absprechen"])');
   await expect(shopping).toContainText('18:00–19:00');
@@ -160,8 +176,8 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
   await page.clock.setFixedTime(at(18, 15));
   await page.getByTestId('meetday-next').click();
   await page.getByTestId('meetday-prev').click();
-  await page.getByTestId('meetday-view').click();
-  await page.getByTestId('meetday-view').click();
+  await showPart(page, 'meetday', 'grid');
+  await showPart(page, 'meetday', 'list');
   await expect(list.locator('[aria-current="time"]').first()).toContainText('now');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -241,6 +257,17 @@ test('a meeting recording stopped while the microphone starts still says why the
   await expect(page.getByTestId('mic-problem')).toContainText('Cannot record: Permission denied');
 });
 
+test('a microphone refused while another part is shown: the minutes come back with the reason', async ({ page }) => {
+  await holdMicrophone(page);
+  await openFence(page);
+  await page.getByTestId('meeting-voice').click();
+  await showPart(page, 'meeting', 'people');
+  await expect(page.getByTestId('meeting-voice-running')).toContainText('Cancel (microphone starting)');
+  await refuseMicrophone(page);
+  await expect(page.getByTestId('mic-problem')).toBeVisible();
+  await expect(page.locator('#meeting-tab-minutes')).toHaveAttribute('aria-selected', 'true');
+});
+
 test('a meeting recording stopped while the microphone starts is cancelled: nothing goes into the minutes', async ({ page }) => {
   test.slow();
   await holdMicrophone(page);
@@ -291,9 +318,9 @@ test('events of the released calendars stand in the day by their time, with thei
   expect(await stored(page)).not.toContain('SECRET-MARKER');
 
   // The grid keeps to the meetings; the others stand below it.
-  await page.getByTestId('meetday-view').click();
+  await showPart(page, 'meetday', 'grid');
   await expect(page.getByTestId('meetday-others').locator('li')).toHaveCount(2);
-  await page.getByTestId('meetday-view').click();
+  await showPart(page, 'meetday', 'list');
   await page.getByTestId('meetday-next').click();
   await expect(page.getByTestId('meetday-all-day')).toContainText('Company day');
   await page.getByTestId('meetday-prev').click();

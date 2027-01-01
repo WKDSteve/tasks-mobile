@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The choice "Update automatically" of this device (`lib/autoUpdate.ts`), under Waiting. Loaded when that is opened.
+  // The choice "Update automatically" of this device (`lib/autoUpdate.ts`), under "Options and device". Loaded when that is opened.
   import { isAuto, setAuto } from '../lib/autoUpdate';
   import type { Lang } from '../lib/i18n';
 

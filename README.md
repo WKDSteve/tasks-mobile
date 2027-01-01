@@ -55,7 +55,7 @@ What is there:
   the minutes: a note, a task, a decision or a question, or a photo from the camera or a voice note. Where the PC lets
   the participants out (a public area, or an internal one it allows), they are ticked present by name. A notice before
   a meeting begins or after it ended opens it. A day of the list opens as the meetings of that day, the one going on
-  marked, offline as last read with its age; one button shows the same day as a grid by the time of day: the all-day
+  marked, offline as last read with its age; the tab *Hours* shows the same day as a grid by the time of day: the all-day
   meetings above, overlapping ones side by side, day before and after. A meeting written in the time of another zone
   shows in the phone's time with its own beside it ("14:00 (08:00 New York)"); a zone the phone does not know is named
   as written, its time not moved. The events of calendars of other programs that are released on the PC (*On paired
@@ -85,12 +85,12 @@ What is there:
   to a week, or a range of your own up to 32 days): the commits, features, fixes and tasks as figures, the decisions of
   that time, each with the way to its task, and the texts of the short reports by hour. Read only. Without the PC it
   shows the last report read, with its time.
-- **Learn**: first the tile **My learning** with a period (Today, Week, Month, Quarter, Year; kept on this phone) and
-  its figures from the series of the learning figures (points learned, XP, learning time, learning days, the streak),
-  each against as many days of the period before in words with ▲/▼, and the next step of each running path, ticked on
+- **Learn**, one part at a time behind tabs: **Figures** with a period (Today, Week, Month, Quarter, Year; kept on this phone),
+  from the series of the learning figures (points learned, XP, learning time, learning days, the streak),
+  each against as many days of the period before in words with ▲/▼; and first **Next**, the next step of each running path, ticked on
   the way: learned at once, seen with a reason, a point under `{safety}` after a yes, an exercise that needs its result
-  through its sheet in the path. **All learning paths** lists the
-  paths of the released areas with their progress; one path as a tree of its points, each opened as a link (web
+  through its sheet in the path. **Paths** in the menu lists the
+  paths of the released areas with their progress; one path as a tree of its points, one unfolded at a time, each opened as a link (web
   addresses only) and ticked as learned, or as looked at or not needed with a reason. Shown only when the engine has
   the learning paths; read only while the PC can be reached; a tick waits in the queue like any change. A hub without
   the next steps or the series says so and shows today's state. A **book or picture on the PC** that a path or a task
@@ -110,7 +110,7 @@ What is there:
   interface carries no key: whoever does the transport keeps it out of the page. The document is read like the export
   file (`src/lib/mirrorDoc.ts`, refused whole at the first area of another class); a wish is *sent* until the PC's
   result says that it is done, refused, or a conflict ([USAGE.md](docs/USAGE.md#a-mirror-instead-of-a-file)).
-- **Notifications** (turned on under Waiting): a reminder that is due, a task that waits for your decision, a meeting
+- **Notifications** (turned on under *Options and device*): a reminder that is due, a task that waits for your decision, a meeting
   that begins soon or has just ended, and a milestone reached. The notification names only its kind, never a title or
   text; tapping it opens the task, meeting or milestone, which loads over the paired way then. The browser asks for the
   permission only on the button. Needs a hub that sends Web Push (`appkit-hub::push`, kinds `remind`, `decision`,

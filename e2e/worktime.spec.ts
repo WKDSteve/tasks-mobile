@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, test, go } from './fixtures';
+import { expect, fakeHub, open, openArea, test, go, showPart } from './fixtures';
 
 // "Work from now" and "End now": the press counts with its time, with and without the PC, and the time that runs is in
 // sight. The clock of the page stands still, so no test meets the end of a minute or of the day.
@@ -44,11 +44,13 @@ test('begins work in the chosen area, shows the time that runs, and ends it', as
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByTestId('worktime-length')).toHaveText('1:33');
   await end(page).click();
+  await showPart(page, 'worktime', 'today');
   await expect(page.getByTestId('worktime-rows').getByRole('listitem')).toHaveText(/08:12 – 09:45.*garden.*1:33/s);
   await expect.poll(() => entries(page)).toEqual([{ area: 'garden', date: DAY, start: '08:12', end: '09:45', open: undefined }]);
   await expect(page.getByTestId('worktime-sum')).toHaveText('Together 1:33');
   await expect(page.getByText('Over the open areas only')).toBeVisible();
   // The area is the one used before now.
+  await showPart(page, 'worktime', 'now');
   await expect(begin(page)).toBeEnabled();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(await page.content()).not.toContain('SECRET-MARKER');
@@ -65,6 +67,7 @@ test('both pressed without the PC arrive as one entry with the times of the pres
   await page.clock.setFixedTime(at(10, 30));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await end(page).click();
+  await showPart(page, 'worktime', 'today');
   await expect(page.getByTestId('worktime-rows')).toContainText('08:00 – 10:30');
   await expect(page.getByTestId('queue-count')).toHaveText('1');
   await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
@@ -89,6 +92,7 @@ test('work begun on the PC is ended without a connection, on the version that wa
   await page.clock.setFixedTime(at(11, 0));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await end(page).click();
+  await showPart(page, 'worktime', 'today');
   await expect(page.getByTestId('worktime-rows')).toContainText('09:00 – 11:00');
   await expect(page.getByTestId('worktime-rows')).toContainText('waits for the PC');
   await connection(page, false);

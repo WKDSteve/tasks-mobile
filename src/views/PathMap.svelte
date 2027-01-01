@@ -10,6 +10,9 @@
   import { mapTranslator } from '../lib/pathMapTexts';
   import { describeRow, needName, needState, pathMapList, waitNames, type MapRow } from '../lib/pathMap';
   import { layoutPathMap, mapTitles } from '../lib/pathMapLayout';
+  import { partText } from '../lib/partTexts';
+  import PartPanel from './PartPanel.svelte';
+  import PartTabs from './PartTabs.svelte';
   import PathMapDrawn from './PathMapDrawn.svelte';
   import type { PathStage } from '../lib/types';
 
@@ -19,6 +22,12 @@
 
   const list = $derived(app.pathMap ? pathMapList(app.pathMap, app.view?.projects ?? [], app.pathMapHideDone) : null);
   const layout = $derived(app.pathMap && !app.pathMapAsList ? layoutPathMap(app.pathMap, mapTitles(app.pathMap, app.view?.projects ?? []), app.pathMapHideDone) : null);
+
+  const parts = [
+    { id: 'map', label: partText('map') },
+    { id: 'list', label: partText('list') },
+  ];
+  const part = $derived(app.pathMapAsList ? 'list' : 'map');
 
   const SYMBOL: Record<PathStage, string> = { done: '✓', doing: '◐', waiting: '🔒', idle: '○', parked: '‖' };
   const done = (row: MapRow) => row.path.progress.learned + row.path.progress.seen + row.path.progress.dropped;
@@ -33,24 +42,24 @@
     row.path.stage === 'waiting' && row.waitingOn.length > 0 ? mt('waiting_on', { names: waitNames(row, mt) }) : row.path.stage ? mt(`stage.${row.path.stage}`) : '';
 </script>
 
-<h2>{t('pathmap.title')}</h2>
-<p class="muted">{mt('intro')}</p>
+<div class="flat">
+<h2 class="visually-hidden">{t('pathmap.title')}</h2>
 {#if app.connection !== 'live'}
-  <p class="muted" data-testid="pathmap-offline">{mt('offline')}</p>
+  <p class="muted flat-pad" data-testid="pathmap-offline">{mt('offline')}</p>
 {/if}
 {#if app.pathMap?.partial}
-  <p class="muted" role="status" data-testid="pathmap-partial">{t('paths.partial')}</p>
+  <p class="muted flat-pad" role="status" data-testid="pathmap-partial">{t('paths.partial')}</p>
 {/if}
 
 {#if list === null}
-  {#if app.connection === 'live'}<p class="muted" role="status">{mt('loading')}</p>{/if}
+  {#if app.connection === 'live'}<p class="muted flat-pad" role="status">{mt('loading')}</p>{/if}
 {:else if list.empty}
-  <p class="muted" data-testid="pathmap-empty">{mt('none')}</p>
+  <p class="muted flat-pad" data-testid="pathmap-empty">{mt('none')}</p>
 {:else}
-  <div class="mode" role="group" aria-label={mt('mode')}>
-    <button aria-pressed={!app.pathMapAsList} onclick={() => app.setPathMapAsList(false)} data-testid="pathmap-mode-map">{mt('mode_map')}</button>
-    <button aria-pressed={app.pathMapAsList} onclick={() => app.setPathMapAsList(true)} data-testid="pathmap-mode-list">{mt('mode_list')}</button>
-  </div>
+  <PartTabs name="pathmap" label={mt('mode')} {parts} current={part} onselect={(id) => app.setPathMapAsList(id === 'list')} />
+  <!-- One panel for both: what is said and chosen above them is the same for the map and the list. -->
+  <PartPanel name="pathmap" id={part} current={part}>
+  <p class="muted">{mt('intro')}</p>
   {#if !list.knowsRequires}
     <p class="note" role="note" data-testid="pathmap-no-requires">{mt('no_requires')}</p>
   {:else}
@@ -74,7 +83,7 @@
         {#if group.kind === 'project'}{markHidden(group.title)}{:else if group.kind === 'cycle'}<span aria-hidden="true">⟳ </span>{mt('cycle', { chain: markHidden(group.title) })}{:else}{mt('loose')}{/if}
       </h3>
       {#if group.kind === 'cycle'}<p class="muted">{mt('cycle_hint')}</p>{/if}
-      <ul class="rows">
+      <ul class="flat-rows">
         {#each group.rows as row (row.path.id)}
           {@const stage = row.path.stage}
           <li>
@@ -113,21 +122,11 @@
     </section>
   {/each}
   {/if}
+  </PartPanel>
 {/if}
+</div>
 
 <style>
-  .mode {
-    display: inline-flex;
-    margin-block: 4px 8px;
-  }
-  .mode button {
-    min-height: 44px;
-    min-width: 72px;
-  }
-  .mode button[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--accent-text);
-  }
   .note {
     border-left: 4px solid var(--warn);
     padding: 8px 12px;
@@ -137,7 +136,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
+    min-height: 48px;
   }
   .hide input {
     width: 22px;
@@ -158,35 +157,30 @@
   .group.cycle h3 {
     color: var(--bad);
   }
-  .rows {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    gap: 8px;
+  /* The rows go to the edge of the page; the panel has an inset for the words above them. */
+  .flat-rows {
+    margin-inline: -16px;
+    border-top: 1px solid var(--line);
   }
-  .row {
-    width: 100%;
-    display: grid;
+  .group.cycle .flat-rows {
+    margin-inline: -8px;
+  }
+  li > .row {
     gap: 4px;
-    text-align: left;
-    padding: 12px;
-    border-left: 6px solid var(--line);
+    padding: 12px 16px 12px 12px;
+    border-left: 4px solid var(--line);
   }
-  .row[data-stage='done'] {
+  li > .row[data-stage='done'] {
     border-left-color: var(--ok);
   }
-  .row[data-stage='doing'] {
+  li > .row[data-stage='doing'] {
     border-left-color: var(--accent);
   }
-  .row[data-stage='waiting'] {
+  li > .row[data-stage='waiting'] {
     border-left-color: var(--warn);
   }
-  .row[data-stage='parked'] {
+  li > .row[data-stage='parked'] {
     border-left-style: dashed;
-  }
-  .title {
-    font-weight: 600;
   }
   .plaque {
     display: inline-block;

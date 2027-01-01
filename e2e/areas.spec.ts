@@ -27,7 +27,7 @@ test('the menu leads to each area and place; the area is remembered', async ({ p
 test('an address opens its area and target: at the start, after a reload, and while the page is open', async ({ page }) => {
   await open(page, '/#area=learn&view=map', 'start');
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
-  await expect(page.getByTestId('pathmap-mode-list')).toBeVisible();
+  await expect(page.locator('#pathmap-tab-list')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
   await expect(page).toHaveURL(/#area=learn&view=map$/);

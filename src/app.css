@@ -229,3 +229,23 @@ a.hit {
 .flat-rows > li > button:focus-visible {
   outline-offset: -3px;
 }
+.flat-rows > li > button > .title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* The search of a list, with the symbol that opens its filters or its one action beside it. */
+.flat-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.flat-tools > input {
+  flex: 1;
+  min-width: 0;
+}
+.flat-tools > button {
+  flex: none;
+}

@@ -19,7 +19,7 @@
           reload: 'Aktualisieren',
           anyway: 'Trotzdem aktualisieren',
           later: 'Später',
-          hint: 'Die App kann das von selbst: unter „Wartet“, „Automatisch aktualisieren“.',
+          hint: 'Die App kann das von selbst: im Menü unter „Optionen und Gerät“, „Aktualisieren“.',
           taken: 'Die App hat sich aktualisiert.',
           ok: 'OK',
         }
@@ -29,7 +29,7 @@
           reload: 'Update',
           anyway: 'Update anyway',
           later: 'Later',
-          hint: 'The app can do this by itself: under Waiting, Update automatically.',
+          hint: 'The app can do this by itself: in the menu under Options and device, Updates.',
           taken: 'The app has updated itself.',
           ok: 'OK',
         },

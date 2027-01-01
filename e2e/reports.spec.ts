@@ -12,6 +12,9 @@ test('lists the reports newest first, filters them, and reads one with its refer
   await expect(list).toHaveCount(3);
   await expect(list.first()).toHaveAttribute('data-report', 'kitchen/2026-12-01_oven');
   expect(await page.content()).not.toContain('SECRET-MARKER');
+  // Area and kind stand behind the symbol.
+  await expect(page.getByTestId('reports-kind')).toBeHidden();
+  await page.getByTestId('reports-filter').click();
   await page.getByTestId('reports-kind').selectOption('reference');
   await expect(list).toHaveCount(1);
   await page.getByTestId('reports-kind').selectOption('');

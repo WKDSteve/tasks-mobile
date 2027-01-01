@@ -203,3 +203,15 @@ export async function unfold(page: Page, point: string): Promise<void> {
   if ((await line.getAttribute('aria-expanded')) !== 'true') await line.click();
   await expect(line).toHaveAttribute('aria-expanded', 'true');
 }
+
+/** Opens "Options and device" from the menu, and one of its pages (`data-device`). */
+export async function device(page: Page, one?: 'push' | 'update' | 'linked' | 'mirror' | 'export' | 'local'): Promise<void> {
+  // From another screen it shows its overview; on one of its pages "back" leads there.
+  await go(page, 'device');
+  const back = page.getByTestId('device-back');
+  // The view is loaded on its own: wait for it before asking what it shows.
+  await expect(page.getByTestId('device')).toBeVisible();
+  if (await back.isVisible()) await back.click();
+  await expect(page.getByTestId('versions')).toBeVisible();
+  if (one) await page.locator(`[data-device="${one}"]`).click();
+}

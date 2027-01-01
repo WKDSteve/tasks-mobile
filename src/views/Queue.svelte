@@ -6,13 +6,10 @@
   import { reason, type Lang, type Translate, type TextKey } from '../lib/i18n';
   import { dayText } from '../lib/format';
   import { GONE, type Pending } from '../lib/queue';
-  import { modal } from '../lib/modal';
   import { remindText } from '../lib/remind';
-  import ExportPick from './ExportPick.svelte';
   import MirrorPart from './MirrorPart.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
-  let forgetting = $state(false);
 
   function what(item: Pending): string {
     const label = markHidden(item.label);
@@ -62,14 +59,15 @@
   }
 </script>
 
+<div class="flat">
 {#if app.unread > 0}
-  {#await import('./QueueLeft.svelte') then left}<left.default {app} {lang} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+  <div class="flat-pad">{#await import('./QueueLeft.svelte') then left}<left.default {app} {lang} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}</div>
 {/if}
 {#if app.pending.length === 0}
-  <p class="muted">{t('queue.empty')}</p>
+  <p class="muted flat-pad">{t('queue.empty')}</p>
 {:else}
-  <p><button class="primary" onclick={() => void app.sendNow()} disabled={app.busy}>{t('queue.send')}</button></p>
-  <ul data-testid="queue">
+  <p class="flat-pad"><button class="primary" onclick={() => void app.sendNow()} disabled={app.busy}>{t('queue.send')}</button></p>
+  <ul class="flat-rows" data-testid="queue">
     {#each app.pending as item (item.clientOpId)}
       <li data-state={item.state}>
         <p class="what untrusted" translate="no">{what(item)}</p>
@@ -107,85 +105,11 @@
     {/each}
   </ul>
 {/if}
-
-{#if app.fromFile && !app.paired}
-  <p><button class="primary" onclick={() => (app.screen = 'pair')} data-testid="file-pair">{t('file.pair')}</button></p>
-{/if}
-{#if app.mirrorWay && !app.local}
-  <!-- The way "Mirror", first of those without a connection to the PC: loaded only where the page offers it. -->
-  <MirrorPart {app} part="card" />
-{/if}
-<ExportPick {app} {t} />
-{#if app.localWay && !app.local && !app.mirror}
-  <!-- The way "folder or repository on the phone": loaded only where the page offers it, not part of the start. -->
-  {#await import('./LocalWayCard.svelte') then view}<view.default {app} {lang} />{/await}
-{/if}
-
-{#if !__SHELL__}
-<section class="push" data-testid="push">
-  <h2>{t('push.title')}</h2>
-  <p class="muted">{t('push.help')}</p>
-  <p data-testid="push-state">{t(`push.state.${app.pushState}` as TextKey)}</p>
-  {#if app.pushState === 'off'}
-    <button onclick={() => void app.enablePush()} disabled={app.busy}>{t('push.enable')}</button>
-  {:else if app.pushState === 'on'}
-    <button onclick={() => void app.disablePush()} disabled={app.busy}>{t('push.disable')}</button>
-  {/if}
-</section>
-
-{#await import('./UpdateSetting.svelte') then setting}<setting.default {lang} />{:catch}<!-- the choice of updates is not there without its file -->{/await}
-{#await import('./LinkedSetting.svelte') then setting}<setting.default {lang} />{:catch}<!-- the choice is not there without its file -->{/await}
-{/if}
-{#await import('./Versions.svelte') then versions}<versions.default hub={app.hubVersion} {lang} />{:catch}<!-- the window of the versions is not there without its file -->{/await}
-
-<section class="forget">
-  <button onclick={() => (forgetting = true)}>{t('pair.forget')}</button>
-  {#if forgetting}
-    <!-- Esc and the back gesture close it as "cancel": nothing is deleted. Cancel is first, so the modal focuses it. -->
-    <dialog class="confirm" aria-labelledby="forget-text" data-testid="forget-confirm" use:modal onclose={() => (forgetting = false)}>
-      <p id="forget-text">{t('pair.forget_confirm')}</p>
-      <div class="actions">
-        <button onclick={() => (forgetting = false)}>{t('task.cancel')}</button>
-        <button class="primary" onclick={() => { forgetting = false; void app.forget(); }}>{t('pair.forget')}</button>
-      </div>
-    </dialog>
-  {/if}
-</section>
+</div>
 
 <style>
-  .confirm {
-    width: min(92vw, 28rem);
-    padding: 12px;
-    border: 2px solid var(--accent);
-    border-radius: 12px;
-    background: var(--surface);
-    color: var(--text);
-  }
-  .confirm::backdrop {
-    background: rgb(0 0 0 / 0.5);
-  }
-  .push h2 {
-    font-size: 1rem;
-    margin: 0 0 4px;
-  }
-  .push,
-  .forget {
-    margin-top: 28px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-  }
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    gap: 10px;
-  }
   li {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
+    padding: 10px 16px;
   }
   li p {
     margin: 4px 0;

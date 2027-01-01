@@ -11,19 +11,20 @@
     p.progress.learned + p.progress.seen + p.progress.dropped;
 </script>
 
-<h2>{t('paths.title')}</h2>
+<div class="flat">
+<h2 class="visually-hidden">{t('paths.title')}</h2>
 {#if app.connection !== 'live'}
-  <p class="muted" data-testid="paths-offline">{t('paths.offline')}</p>
+  <p class="muted flat-pad" data-testid="paths-offline">{t('paths.offline')}</p>
 {/if}
 {#if app.pathsPartial}
-  <p class="muted" role="status" data-testid="paths-partial">{t('paths.partial')}</p>
+  <p class="muted flat-pad" role="status" data-testid="paths-partial">{t('paths.partial')}</p>
 {/if}
 {#if app.paths === null}
-  {#if app.connection === 'live'}<p class="muted" role="status">{t('paths.loading')}</p>{/if}
+  {#if app.connection === 'live'}<p class="muted flat-pad" role="status">{t('paths.loading')}</p>{/if}
 {:else if app.paths.length === 0}
-  <p class="muted" data-testid="paths-empty">{t('paths.none')}</p>
+  <p class="muted flat-pad" data-testid="paths-empty">{t('paths.none')}</p>
 {:else}
-  <ul class="paths" data-testid="paths">
+  <ul class="flat-rows" data-testid="paths">
     {#each app.paths as p (p.id)}
       <li>
         <button class="row" onclick={() => void app.openPath(p)}>
@@ -37,25 +38,9 @@
     {/each}
   </ul>
 {/if}
+</div>
 
 <style>
-  .paths {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    gap: 8px;
-  }
-  .row {
-    width: 100%;
-    display: grid;
-    gap: 4px;
-    text-align: left;
-    padding: 12px;
-  }
-  .title {
-    font-weight: 600;
-  }
   progress {
     width: 100%;
     height: 6px;

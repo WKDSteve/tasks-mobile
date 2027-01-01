@@ -5,9 +5,13 @@
   import { untrack } from 'svelte';
   import type { App } from '../lib/app.svelte';
   import type { Lang, Translate } from '../lib/i18n';
+  import { partText } from '../lib/partTexts';
+  import { shownPart, type Part } from '../lib/parts';
   import { HubRefused } from '../lib/source';
   import { beginOp, clockOf, coveredText, endAt, endOp, firstArea, keptEntries, lengthText, pressesOf, readKept, workDay, workEntries, type WorkEntry } from '../lib/worktime';
   import { worktimeTranslator } from '../lib/worktimeTexts';
+  import PartPanel from './PartPanel.svelte';
+  import PartTabs from './PartTabs.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
   const wt = $derived(worktimeTranslator(lang));
@@ -102,6 +106,17 @@
   const mayEnd = $derived(running?.entry ? app.may('change') : app.may('create'));
   const blocked = $derived(app.busy || settling);
 
+  // One part at a time (MUI-09): the buttons, or what was worked today.
+  let chosen = $state('now');
+  const parts = $derived.by(() => {
+    const out: Part[] = [];
+    if (problem !== 'refused' || running) out.push({ id: 'now', label: partText('now') });
+    if (work.rows.length > 0) out.push({ id: 'today', label: partText('today') });
+    return out;
+  });
+  const part = $derived(shownPart(parts, chosen));
+  const alone = $derived(parts.length === 1);
+
   function pick(name: string): void {
     picked = name;
     app.keepWork('area', name);
@@ -124,7 +139,8 @@
     now = app.now();
   }
 </script>
-<h2>{t('worktime.title')}</h2>
+<div class="flat">
+<h2 class="visually-hidden">{t('worktime.title')}</h2>
 
 <div role="status">
   {#if problem === 'refused'}
@@ -136,13 +152,15 @@
   {/if}
 </div>
 {#if problem === 'failed' && live}
-  <p><button onclick={() => (again += 1)}>{wt('retry')}</button></p>
+  <p class="flat-pad"><button onclick={() => (again += 1)}>{wt('retry')}</button></p>
 {/if}
 {#if work.stuck}
   <p class="note" data-testid="worktime-stuck">{wt('stuck')} <button onclick={() => (app.screen = 'queue')}>{wt('look')}</button></p>
 {/if}
 
+{#if parts.length > 1}<PartTabs name="worktime" label={partText('parts')} {parts} current={part} onselect={(id) => (chosen = id)} />{/if}
 {#if problem !== 'refused' || running}
+  <PartPanel name="worktime" id="now" current={part} {alone}>
   <section class="card" aria-labelledby="worktime-now" data-testid="worktime-now">
     {#if running}
       <p id="worktime-now">{wt('runs', { start: running.start })} <span class="muted">· {running.area}{running.waits ? ` · ${wt('waits')}` : ''}</span></p>
@@ -167,12 +185,14 @@
       <p class="muted" id="worktime-why">{!app.may('create') ? wt('no_begin') : area === '' ? wt('area_pick') : ''}</p>
     {/if}
   </section>
+  </PartPanel>
 {/if}
 
 {#if work.rows.length > 0}
-  <section aria-labelledby="worktime-today">
-    <h3 id="worktime-today">{wt('today')}</h3>
-    <ul data-testid="worktime-rows">
+  <PartPanel name="worktime" id="today" current={part} {alone} flush>
+  <section aria-labelledby="worktime-day">
+    <h3 id="worktime-day" class:visually-hidden={!alone}>{wt('today')}</h3>
+    <ul class="flat-rows" data-testid="worktime-rows">
       {#each work.rows as row (row.key)}
         <li>
           <span>{row.start} – {row.end ?? wt('open_end')}</span>
@@ -182,25 +202,19 @@
       {/each}
     </ul>
     <p class="sum" data-testid="worktime-sum">{wt('sum', { hours: coveredText(work.rows, clock) })}</p>
-    {#if (app.view?.hiddenAreas ?? 0) > 0}<p class="muted">{wt('part')}</p>{/if}
+    {#if (app.view?.hiddenAreas ?? 0) > 0}<p class="muted flat-pad">{wt('part')}</p>{/if}
   </section>
+  </PartPanel>
 {/if}
+</div>
 
 <style>
-  h2 {
-    font-size: 1.1rem;
-    margin: 0 0 4px;
-  }
   h3 {
     font-size: 1rem;
-    margin: 0 0 6px;
+    margin: 0;
+    padding: 12px 16px 6px;
   }
   .card {
-    margin: 10px 0 20px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
     overflow-wrap: anywhere;
   }
   .card > p {
@@ -212,9 +226,9 @@
     line-height: 1.1;
   }
   .note {
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--line);
+    margin: 0;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
   label {
@@ -230,22 +244,17 @@
     min-height: 56px;
     margin: 8px 0;
   }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
   li {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 10px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--line);
+    padding: 12px 16px;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
   .sum {
-    margin: 8px 0 4px;
+    margin: 0;
+    padding: 12px 16px;
     text-align: right;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
