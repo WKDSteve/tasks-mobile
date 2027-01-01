@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test } from './fixtures';
+import { expect, open, test, taskPart } from './fixtures';
 
 // The places in code a task names (its section "Betrifft"), read only on the phone: by repo, with the repository and
 // the file on GitHub in a new tab, the mark "outdated" where the docmap map no longer knows the place; an address that
@@ -7,6 +7,7 @@ import { expect, open, test } from './fixtures';
 test('the places in code of a task by repo, with GitHub only; axe', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="garden/water-the-plants"]').click();
+  await taskPart(page, 'code');
   const section = page.getByTestId('code-places');
   await expect(section.locator('[data-code-repo]')).toHaveCount(3);
   const garden = section.locator('[data-code-repo="garden"]');

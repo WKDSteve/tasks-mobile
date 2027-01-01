@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, type Page } from '@playwright/test';
 import { PERMISSIONS, POLICY } from '../tools/csp.mjs';
-import { expect, fakeHub, open, openArea, go, openRemind } from './fixtures';
+import { expect, fakeHub, open, openArea, go, taskPart } from './fixtures';
 
 // "A new version is there": a hub that is updated while the page is open. The server of this file serves the built page
 // and, from `update()` on, a newer one: its script has another name, its worker other bytes, and the script and the
@@ -248,7 +248,7 @@ test('a screen that could not be loaded without the hub: the notice comes as soo
 test('says first when a typed text would be lost, and reloads at the second tap', async ({ page, hub, url }) => {
   await opened(page, hub, url);
   await page.getByTestId('today-due').locator('[data-id="garden/water-the-plants"]').click();
-  await openRemind(page);
+  await taskPart(page, 'remind');
   await page.locator('#remind-day').fill('2027-01-05');
   hub.newer = true;
   await backToFront(page);

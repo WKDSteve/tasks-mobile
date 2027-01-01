@@ -183,9 +183,9 @@ export async function openArea(page: Page, area: 'tasks' | 'office' | 'learn'): 
   await go(page, { tasks: 'today', office: 'day', learn: 'next' }[area]);
 }
 
-/** Unfolds the reminder of the task that is shown. */
-export async function openRemind(page: Page): Promise<void> {
-  const part = page.locator('details[data-sec="remind"]');
-  await expect(part).not.toHaveAttribute('open');
-  await part.locator('summary').click();
+/** Shows a part of the task that is open (`data-part` of its tabs). */
+export async function taskPart(page: Page, part: 'text' | 'questions' | 'remind' | 'files' | 'code' | 'sheets'): Promise<void> {
+  const tab = page.locator(`#task-tab-${part}`);
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
 }

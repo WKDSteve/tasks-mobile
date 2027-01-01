@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, test, taskPart } from './fixtures';
 
 // The two confirmations of a task (finish it, run its sheets on the PC) are native modal <dialog>s (MUI-01). The
 // browser closes them on Esc and on the back gesture of Android (a close request); a tap beside them neither confirms
@@ -20,6 +20,7 @@ async function openRunConfirm(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await page.locator('[data-id="garden/water-the-plants"]').click();
+  await taskPart(page, 'sheets');
   await page.getByRole('button', { name: 'Run on the PC', exact: true }).click();
   await expect(page.getByTestId('run-confirm')).toBeVisible();
 }

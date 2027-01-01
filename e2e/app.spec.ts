@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, hubBackAndSend, open, test, go } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, test, go, taskPart } from './fixtures';
 
 test('shows only the areas that may leave the PC, says it is a part, and keeps nothing else (MOB-02, MUI-06)', async ({ page }) => {
   await open(page);
@@ -159,8 +159,12 @@ test('a routine that waits for a finish names it, and the finish says when the r
 test('answers an open question', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="garden/choose-a-fence"]').click();
+  // How many are open stands at the tab; an answered one is counted no more.
+  await expect(page.locator('#task-tab-questions')).toHaveText(/^Questions\s*1$/);
+  await taskPart(page, 'questions');
   await page.getByRole('button', { name: /Wood/ }).click();
   await expect(page.getByText('answered')).toBeVisible();
+  await expect(page.locator('#task-tab-questions')).toHaveText('Questions');
 });
 
 test('a share fills the form, never writes by itself, and leaves the address (MSEC-07)', async ({ page }) => {

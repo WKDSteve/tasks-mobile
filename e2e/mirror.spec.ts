@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets, test, go, openRemind } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test, go, taskPart } from './fixtures';
 
 // The way "Mirror", as far as the page goes today: the PC leaves the released areas at a place the phone reaches, the
 // phone leaves its changes there as wishes, and only the PC's result ends one. The mirror is the fake one of the fake
@@ -231,10 +231,11 @@ test('an answer, a status, a reminder, a line of the minutes and a learning poin
   await setUp(page);
   await nav(page, 'Today');
   await page.getByTestId('today-questions').getByRole('button').first().click();
+  await taskPart(page, 'questions');
   await page.locator('fieldset .option').first().click();
   await expect(page.getByTestId('notice')).toContainText('Kept on this phone');
   await openTask(page);
-  await openRemind(page);
+  await taskPart(page, 'remind');
   await page.getByLabel('Day', { exact: true }).fill('2031-03-04');
   await page.getByRole('button', { name: 'Save reminder' }).click();
   await expect(page.getByTestId('notice')).toContainText('Kept on this phone');

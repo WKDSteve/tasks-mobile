@@ -47,7 +47,7 @@ What is there:
   form is filled (it never creates a task by itself).
 - **Shortcuts of the icon**: a long press on the icon of the installed app offers New, Day (the meetings of today) and
   Next, where the browser can; each is one tap away in the page too.
-- **A task**: its text, a photo or a voice note to attach (sent later without the PC), the plans it plays into (read only, by title, only plans of shown areas), its status (set it), its reminder (a day, and a time only with a day: set, change or remove
+- **A task**, one part at a time behind tabs (text, questions, reminder, files, what it affects, test sheets): its text, a photo or a voice note to attach (sent later without the PC), the plans it plays into (read only, by title, only plans of shown areas), its status (set it), its reminder (a day, and a time only with a day: set, change or remove
   it, [docs/USAGE.md](docs/USAGE.md#setting-a-reminder)), its open questions (answer them), and finishing it after the
   engine said what that sets off (a plan it closes, tasks it frees).
 - **Meetings**: Home names the coming meetings of the next two weeks; one shows its time, place, agenda, minutes and

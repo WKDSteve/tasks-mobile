@@ -37,7 +37,7 @@ test('a claimed task shows as doing and says who works on it; the status it writ
   await expect(page.getByTestId('task-facts')).toHaveText(/garden\s*doing$/);
   // The choice of the status is the one of the file: `doing` can still be set, `open` is there already.
   await expect(page.getByLabel('Status')).toHaveValue('open');
-  await expect(page.getByRole('button', { name: 'Set status', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Set status', exact: true })).toHaveCount(0);
   await shot('task');
 });
 

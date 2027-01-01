@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, test, taskPart } from './fixtures';
 
 // The test sheets of a task, run on the PC by the testing hub through the tasks hub: shown in the task, started only
 // after a confirmation in a dialog and at the level `trigger`, then followed.
@@ -9,6 +9,7 @@ test('the sheets of a task are run on the PC after a confirmation, and the run i
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await page.locator('[data-id="garden/water-the-plants"]').click();
+  await taskPart(page, 'sheets');
   await expect(page.getByTestId('sheets')).toContainText('watering.sheet.lua');
 
   await page.getByRole('button', { name: 'Run on the PC', exact: true }).click();
@@ -28,6 +29,7 @@ test('the sheets of a task are run on the PC after a confirmation, and the run i
 test('below trigger the sheets are shown, with why they cannot be started here', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="garden/water-the-plants"]').click();
+  await taskPart(page, 'sheets');
   await expect(page.getByTestId('sheets')).toContainText('hoses.sheet.lua');
   await expect(page.getByTestId('no-trigger')).toContainText('level change');
   await expect(page.getByRole('button', { name: 'Run on the PC', exact: true })).toHaveCount(0);
@@ -45,6 +47,7 @@ for (const [code, words] of [
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
     await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
     await page.locator('[data-id="garden/water-the-plants"]').click();
+    await taskPart(page, 'sheets');
     await expect(page.getByTestId('sheets')).toContainText(`This PC cannot start test sheets (${words}).`);
     await expect(page.getByTestId('sheets')).not.toContainText(code);
   });
@@ -55,6 +58,7 @@ for (const [code, words] of [
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
     await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
     await page.locator('[data-id="garden/water-the-plants"]').click();
+    await taskPart(page, 'sheets');
     await expect(page.getByTestId('sheets')).toContainText('watering.sheet.lua');
     await fakeHub(page, { testingProblem: code });
     await page.getByRole('button', { name: 'Run on the PC', exact: true }).click();
@@ -74,6 +78,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
     await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
     await page.locator('[data-id="garden/water-the-plants"]').click();
+    await taskPart(page, 'sheets');
     await page.getByRole('button', { name: 'Run on the PC', exact: true }).click();
     await page.getByTestId('run-confirm').getByRole('button', { name: 'Run', exact: true }).click();
     const state = page.getByTestId('run-state');

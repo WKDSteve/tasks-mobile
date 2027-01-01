@@ -4,13 +4,14 @@ import { expect, fakeHub, open, test } from './fixtures';
 test('a device lowered to read is offered no status, no finishing and no new task, and told why', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="garden/water-the-plants"]').click();
-  await expect(page.getByRole('button', { name: 'Set status', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Status')).toBeVisible();
 
   await fakeHub(page, { deviceLevel: 'read' });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await expect(page.getByTestId('no-change')).toContainText('level read');
-  await expect(page.getByRole('button', { name: 'Set status', exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Status')).toHaveCount(0);
+  await expect(page.locator('#task-tab-remind')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByTestId('no-create')).toBeVisible();

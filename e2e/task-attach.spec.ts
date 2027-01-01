@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, test, go } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, test, go, taskPart } from './fixtures';
 
 // A photo and a voice note at a task that is there already: sent at once, kept without the PC and sent later, and never
 // lost when the PC does not take them (the task finished meanwhile, its area not released any more).
@@ -23,6 +23,7 @@ const uploads = (page: Page) => page.evaluate(() => (window as unknown as { __fa
 
 async function openPlants(page: Page): Promise<void> {
   await page.locator(`[data-id="${PLANTS}"]`).click();
+  await taskPart(page, 'files');
   await expect(page.getByTestId('task-attach')).toBeVisible();
 }
 

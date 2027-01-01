@@ -11,7 +11,9 @@
   import { everyOf, roundOf, waitsFor } from '../lib/routine';
   import { remindPatch } from '../lib/remind';
   import { dayText } from '../lib/format';
+  import { shownPart, type Part } from '../lib/parts';
   import MirrorPart from './MirrorPart.svelte';
+  import PartTabs from './PartTabs.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
 
@@ -37,6 +39,23 @@
   let chosen = $state<Status | ''>('');
   /** The dialog that confirms a run of the test sheets is open (MUI-01: a step on the PC is confirmed). */
   let askRun = $state(false);
+
+  const mayChange = $derived(!!task && task.status !== 'done' && app.may('change'));
+  const mayAttach = $derived(mayChange && (app.mirror || (!__SHELL__ && !app.fromFile)));
+  const questions = $derived(app.detail?.questions ?? []);
+  /** One part of the task at a time; a part with nothing in it has no tab. */
+  const parts = $derived.by(() => {
+    const out: Part[] = [{ id: 'text', label: t('task.text') }];
+    if (questions.length > 0) out.push({ id: 'questions', label: t('task.questions'), count: questions.filter((q) => !q.answered).length });
+    if (mayChange) out.push({ id: 'remind', label: t('remind.title') });
+    if (mayAttach) out.push({ id: 'files', label: t('task.files') });
+    if (codeRepos.length > 0) out.push({ id: 'code', label: t('code.title') });
+    if (app.sheets !== null || app.sheetsProblem !== null) out.push({ id: 'sheets', label: t('testing.title') });
+    return out;
+  });
+  /** What the person chose, for the task it was chosen in: another task starts with its text. */
+  let picked = $state({ task: '', part: 'text' });
+  const part = $derived(shownPart(parts, picked.task === task?.id ? picked.part : 'text'));
 
   // The run of this task, if the last look found one; another run is shown only as "another run".
   const run = $derived.by(() => {
@@ -82,100 +101,23 @@
 {#if task}
   <article>
     <h2 class="untrusted" data-testid="task-title">{markHidden(task.title)}</h2>
-    <p class="muted facts" data-testid="task-facts">{#if task.prio !== null}<strong data-prio={task.prio}>P{task.prio}</strong>{/if}<span>{task.area}</span>{#if task.status}<span class="pill" data-pill={shownStatus(task)}>{t(`status.${shownStatus(task)}` as TextKey)}</span>{/if}</p>
+    <p class="muted facts" data-testid="task-facts">{#if task.prio !== null}<strong data-prio={task.prio}>P{task.prio}</strong>{/if}<span>{task.area}</span>{#if task.status && (!mayChange || shownStatus(task) !== task.status)}<span class="pill" data-pill={shownStatus(task)}>{t(`status.${shownStatus(task)}` as TextKey)}</span>{/if}</p>
     {#if task.claim}{#await import('./ClaimLine.svelte') then line}<line.default claim={task.claim} />{:catch}{/await}{/if}
-    {#if touched.length > 0}
-      <p class="muted untrusted" data-testid="task-touches">{t('task.touches', { plans: markHidden(touched.join(', ')) })}</p>
-    {/if}
-    {#if task.repeat}
-      <!-- A routine: the round of a ladder, or the interval; one that waits for a finish names what it waits for. -->
-      <p class="muted" data-testid="routine">
-        {#if round}{t('task.round', { ...round, every: everyOf(task.repeat) })}{:else}{t('task.repeats', { every: everyOf(task.repeat) })}{/if}
-      </p>
-      {#if waits}<p class="muted untrusted" data-testid="routine-waits">{t('task.waits_for', { ref: markHidden(waits) })}</p>{/if}
-    {/if}
-
     {#if task.status !== 'done' && !app.may('change')}
       <p class="muted" data-testid="no-change">{t('rights.change_none', { level: app.level ?? '' })}</p>
     {:else if task.status !== 'done'}
       <div class="status">
-        <label for="task-status">{t('task.status')}</label>
+        <label for="task-status" class="visually-hidden">{t('task.status')}</label>
         <select id="task-status" bind:value={chosen}>
           {#each SETTABLE as s (s)}
             <option value={s}>{t(`status.${s}` as TextKey)}</option>
           {/each}
         </select>
-        <button disabled={app.busy || chosen === '' || chosen === task.status} onclick={() => chosen !== '' && void app.setStatus(task, chosen)}>
-          {t('task.set')}
-        </button>
+        {#if chosen !== '' && chosen !== task.status}
+          <button class="primary" disabled={app.busy} onclick={() => chosen !== '' && void app.setStatus(task, chosen)}>{t('task.set')}</button>
+        {/if}
         <button class="finish" disabled={app.busy} onclick={() => void app.askFinish(task)}>{t('task.done')}</button>
       </div>
-    {/if}
-
-    {#if app.detail}
-      {#if app.detail.questions.length > 0}
-        <h3>{t('task.questions')}</h3>
-        {#if !app.may('create')}
-          <p class="muted" data-testid="no-answer">{t('rights.answer_none', { level: app.level ?? '' })}</p>
-        {/if}
-        {#each app.detail.questions as q (q.n)}
-          <fieldset>
-            <legend class="untrusted">{markHidden(q.title)}{#if q.answered} · <span class="ok">{t('task.answered')}</span>{/if}</legend>
-            {#each q.options as o (o.n)}
-              <button
-                class="option"
-                class:chosen={o.chosen}
-                disabled={app.busy || q.key === null || o.chosen || !app.may('create')}
-                onclick={() => q.key !== null && void app.answer(task, q.key, o.n)}
-              >
-                <span class="untrusted">{markHidden(o.text)}</span>{#if o.recommended}{' '}<span class="muted">({t('task.recommended')})</span>{/if}
-              </button>
-            {/each}
-          </fieldset>
-        {/each}
-      {/if}
-      {#if app.detail.body.trim() !== ''}
-        <div class="body untrusted" data-testid="task-body">{markHidden(app.detail.body)}</div>
-      {/if}
-      {#if app.detail.bodyTruncated}
-        <p class="muted">{t('task.body_cut')}</p>
-      {/if}
-      {#if app.detail.linked.length > 0}
-        {#await import('./LinkedFiles.svelte') then files}<files.default {app} id={task.id} files={app.detail.linked} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
-      {/if}
-    {/if}
-
-    {#if task.status !== 'done' && app.may('change')}
-      <!-- The reminder: a day, and a time only with a day (the engine refuses a time alone; the page does not offer it). -->
-      <details data-sec="remind">
-        <summary>
-          <span class="head" id="remind-title">{t('remind.title')}</span>
-          {#if task.remind}<span class="muted">{[dayText(task.remind), task.remindAt].filter(Boolean).join(', ')}</span>{/if}
-        </summary>
-      <form class="remind" aria-labelledby="remind-title" data-testid="remind" onsubmit={saveRemind}>
-        <p role="status" data-testid="remind-now">
-          {#if task.remind}{t(task.remindAt ? 'remind.on_day_at' : 'remind.on_day', { day: dayText(task.remind), time: task.remindAt ?? '' })}{:else}{t('remind.none')}{/if}
-        </p>
-        <label for="remind-day">{t('remind.day')}</label>
-        <input id="remind-day" name="remind" type="date" bind:value={remindDay} aria-describedby="remind-hint" />
-        {#if remindDay !== ''}
-          <label for="remind-time">{t('remind.time')}</label>
-          <input id="remind-time" name="remind_at" type="time" step="60" bind:value={remindTime} aria-describedby="remind-hint" />
-        {/if}
-        <p id="remind-hint" class="muted">{t('remind.time_hint')}</p>
-        <div class="actions">
-          <button type="submit" class="primary" disabled={app.busy}>{t('remind.save')}</button>
-          {#if task.remind || task.remindAt}
-            <button type="button" disabled={app.busy} data-testid="remind-remove" onclick={() => void app.setRemind(task, { remind: null })}>{t('remind.remove')}</button>
-          {/if}
-        </div>
-      </form>
-      </details>
-      {#if app.mirror}
-        <MirrorPart {app} part="files" />
-      {:else if !__SHELL__ && !app.fromFile}
-        {#await import('./TaskAttach.svelte') then attach}<attach.default {app} {t} {task} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
-      {/if}
     {/if}
 
     {#if app.preview}
@@ -202,10 +144,90 @@
       </dialog>
     {/if}
 
+    <PartTabs name="task" label={t('task.parts')} {parts} current={part} onselect={(id) => (picked = { task: task.id, part: id })} />
+    <div role="tabpanel" id="task-text" aria-labelledby="task-tab-text" hidden={part !== 'text'}>
+      {#if app.detail}
+      {#if app.detail.body.trim() !== ''}
+        <div class="body untrusted" data-testid="task-body">{markHidden(app.detail.body)}</div>
+      {/if}
+      {#if app.detail.bodyTruncated}
+        <p class="muted">{t('task.body_cut')}</p>
+      {/if}
+      {#if app.detail.linked.length > 0}
+        {#await import('./LinkedFiles.svelte') then files}<files.default {app} id={task.id} files={app.detail.linked} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+      {/if}
+        {#if app.detail.body.trim() === ''}<p class="muted">{t('task.text_none')}</p>{/if}
+      {/if}
+    {#if touched.length > 0}
+      <p class="muted untrusted" data-testid="task-touches">{t('task.touches', { plans: markHidden(touched.join(', ')) })}</p>
+    {/if}
+    {#if task.repeat}
+      <!-- A routine: the round of a ladder, or the interval; one that waits for a finish names what it waits for. -->
+      <p class="muted" data-testid="routine">
+        {#if round}{t('task.round', { ...round, every: everyOf(task.repeat) })}{:else}{t('task.repeats', { every: everyOf(task.repeat) })}{/if}
+      </p>
+      {#if waits}<p class="muted untrusted" data-testid="routine-waits">{t('task.waits_for', { ref: markHidden(waits) })}</p>{/if}
+    {/if}
+    </div>
+    {#if questions.length > 0}
+    <div role="tabpanel" id="task-questions" aria-labelledby="task-tab-questions" hidden={part !== 'questions'}>
+      {#if app.detail}
+        {#if !app.may('create')}
+          <p class="muted" data-testid="no-answer">{t('rights.answer_none', { level: app.level ?? '' })}</p>
+        {/if}
+        {#each app.detail.questions as q (q.n)}
+          <fieldset>
+            <legend class="untrusted">{markHidden(q.title)}{#if q.answered} · <span class="ok">{t('task.answered')}</span>{/if}</legend>
+            {#each q.options as o (o.n)}
+              <button
+                class="option"
+                class:chosen={o.chosen}
+                disabled={app.busy || q.key === null || o.chosen || !app.may('create')}
+                onclick={() => q.key !== null && void app.answer(task, q.key, o.n)}
+              >
+                <span class="untrusted">{markHidden(o.text)}</span>{#if o.recommended}{' '}<span class="muted">({t('task.recommended')})</span>{/if}
+              </button>
+            {/each}
+          </fieldset>
+        {/each}
+      {/if}
+    </div>
+    {/if}
+    {#if mayChange}
+    <div role="tabpanel" id="task-remind" aria-labelledby="task-tab-remind" hidden={part !== 'remind'}>
+      <form class="remind" aria-labelledby="task-tab-remind" data-testid="remind" onsubmit={saveRemind}>
+        <p role="status" data-testid="remind-now">
+          {#if task.remind}{t(task.remindAt ? 'remind.on_day_at' : 'remind.on_day', { day: dayText(task.remind), time: task.remindAt ?? '' })}{:else}{t('remind.none')}{/if}
+        </p>
+        <label for="remind-day">{t('remind.day')}</label>
+        <input id="remind-day" name="remind" type="date" bind:value={remindDay} aria-describedby="remind-hint" />
+        {#if remindDay !== ''}
+          <label for="remind-time">{t('remind.time')}</label>
+          <input id="remind-time" name="remind_at" type="time" step="60" bind:value={remindTime} aria-describedby="remind-hint" />
+        {/if}
+        <p id="remind-hint" class="muted">{t('remind.time_hint')}</p>
+        <div class="actions">
+          <button type="submit" class="primary" disabled={app.busy}>{t('remind.save')}</button>
+          {#if task.remind || task.remindAt}
+            <button type="button" disabled={app.busy} data-testid="remind-remove" onclick={() => void app.setRemind(task, { remind: null })}>{t('remind.remove')}</button>
+          {/if}
+        </div>
+      </form>
+    </div>
+    {/if}
+    {#if mayAttach}
+    <div role="tabpanel" id="task-files" aria-labelledby="task-tab-files" hidden={part !== 'files'}>
+      {#if app.mirror}
+        <MirrorPart {app} part="files" />
+      {:else if !__SHELL__ && !app.fromFile}
+        {#await import('./TaskAttach.svelte') then attach}<attach.default {app} {t} {task} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+      {/if}
+    </div>
+    {/if}
     {#if codeRepos.length > 0}
+    <div role="tabpanel" id="task-code" aria-labelledby="task-tab-code" hidden={part !== 'code'}>
       <!-- The places in code the task names, read only: GitHub only (the docmap page opens on the PC). -->
       <section class="code" data-testid="code-places" aria-label={t('code.title')}>
-        <h3>{t('code.title')}</h3>
         {#each codeRepos as group (group.repo)}
           <div class="repo" role="group" aria-label={t('code.repo', { repo: group.repo })} data-code-repo={group.repo}>
             <p class="repo-head">
@@ -228,11 +250,11 @@
           <p class="muted" data-code-stale-note>{t('code.stale')}: {t('code.stale_hint')}</p>
         {/if}
       </section>
+    </div>
     {/if}
-
     {#if app.sheets !== null || app.sheetsProblem !== null}
+    <div role="tabpanel" id="task-sheets" aria-labelledby="task-tab-sheets" hidden={part !== 'sheets'}>
       <section class="sheets" data-testid="sheets">
-        <h3>{t('testing.title')}</h3>
         {#if app.sheetsProblem === 'testing_not_linked'}
           <p class="muted">{t('testing.unlinked')}</p>
         {:else if app.sheetsProblem !== null}
@@ -275,6 +297,7 @@
           {/if}
         {/if}
       </section>
+    </div>
     {/if}
   </article>
 {/if}
@@ -286,31 +309,29 @@
     margin: -8px -16px 0;
   }
   .back {
+    display: block;
+    width: 100%;
+    text-align: left;
     border: 0;
-    background: none;
+    border-radius: 0;
+    background: var(--surface);
     color: var(--muted);
     padding-inline: 16px;
   }
-  article > :global(*) {
+  article {
+    background: var(--surface);
+  }
+  article > :global(:not([role])),
+  [role='tabpanel'] {
     padding-inline: 16px;
   }
-  article > :global(section),
-  article > details {
-    margin: 0;
-    border-top: 1px solid var(--line);
+  [role='tabpanel'] {
+    padding-block: 14px;
+    background: var(--bg);
   }
-  article > :global(section) {
-    padding-block: 12px;
-  }
-  article :global(section > h3),
-  article > h3 {
-    margin: 0 0 8px;
-    font-size: 0.9rem;
-    color: var(--muted);
-  }
-  article > h3 {
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+  [role='tabpanel'] > :global(:first-child),
+  .sheets > :first-child {
+    margin-top: 0;
   }
   h2 {
     margin: 0;
@@ -348,55 +369,26 @@
     color: var(--bad);
     border-color: currentColor;
   }
-  article > details {
-    padding: 0;
-  }
   legend {
     padding: 0;
   }
-  summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 48px;
-    padding-inline: 16px;
-    cursor: pointer;
-  }
-  summary::before {
-    content: '›' / '';
-    width: 0.6em;
-    color: var(--muted);
-  }
-  details[open] > summary::before {
-    transform: rotate(90deg);
-  }
-  summary .head {
-    flex: 1;
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--muted);
-  }
-  summary .muted {
-    font-size: 0.85rem;
-  }
-  .remind {
-    padding: 0 16px 12px;
-  }
   .status {
-    display: grid;
-    grid-template-columns: 1fr auto;
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     padding-bottom: 12px;
   }
-  .status label {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
+  .status select {
+    flex: 1;
+    width: auto;
+    min-width: 7.5rem;
   }
-  .finish {
-    grid-column: 1 / -1;
+  .remind {
+    display: grid;
+    gap: 8px;
+  }
+  .remind > * {
+    margin: 0;
   }
   .confirm {
     width: min(92vw, 28rem);
@@ -417,7 +409,7 @@
   fieldset {
     border: 0;
     margin: 0 0 12px;
-    padding-block: 0;
+    padding: 0;
     display: grid;
     gap: 6px;
   }
@@ -466,10 +458,5 @@
     border: 1px solid var(--warn);
     border-radius: 6px;
     padding: 0 6px;
-  }
-  .body {
-    padding-block: 12px;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
   }
 </style>
