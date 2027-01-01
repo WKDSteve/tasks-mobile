@@ -8,6 +8,7 @@
   import { areaText } from '../lib/areaTexts';
   import { byPrio, LIST_FOLDS_PREF, readFolds } from '../lib/home';
   import type { Lang, Translate, TextKey } from '../lib/i18n';
+  import Icon from './Icon.svelte';
   import TaskRow from './TaskRow.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
@@ -60,7 +61,7 @@
     aria-expanded={filtering}
     aria-controls="list-filter"
     data-testid="list-filter-toggle"
-    onclick={() => (filtering = !filtering)}><span aria-hidden="true">≡</span></button
+    onclick={() => (filtering = !filtering)}><Icon name="filter" /></button
   >
 </div>
 

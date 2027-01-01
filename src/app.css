@@ -36,7 +36,7 @@ select,
 input,
 textarea {
   min-height: 48px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   border: 1px solid var(--line);
   background: var(--surface);
   padding: 10px 14px;

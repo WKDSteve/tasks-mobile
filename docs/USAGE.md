@@ -79,7 +79,7 @@ you share a link or a text from another app.
 ### The three areas
 
 The page has three areas. The symbol at the top left opens a menu from the side: **Home**, the areas as groups that
-fold, **Lists** and **Waiting and device**. It closes with the back gesture, Esc or **Close**. The line at the foot says
+fold, **Lists** and **Options and device**. It closes with the back gesture, Esc or **Close**. The line at the foot says
 how the connection is, reloads (↻) and opens what waits (**Waiting**); the round **+** starts a new task, and the search
 symbol opens the list.
 

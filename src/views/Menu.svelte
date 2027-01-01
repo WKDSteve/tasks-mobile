@@ -7,6 +7,7 @@
   import { areaText } from '../lib/areaTexts';
   import type { Lang, Translate } from '../lib/i18n';
   import { modal } from '../lib/modal';
+  import Icon, { type IconName } from './Icon.svelte';
 
   let { app, t, lang, onclose }: { app: App; t: Translate; lang: Lang; onclose: () => void } = $props();
   let dialog: HTMLDialogElement | undefined = $state();
@@ -38,11 +39,15 @@
       const offered = app.targetsOf(area).filter((v) => v !== 'today' && v !== 'new');
       const items = offered.map((v) => view(area, v));
       if (area === 'tasks') {
+        // The order of the design: list, working order, calendar, decisions.
+        const at = items.findIndex((i) => i.id === 'decide');
+        const decide = at < 0 ? [] : items.splice(at, 1);
         if (app.hasWorkOrder) items.push(screen('workorder', t('order.title')));
         items.push(screen('taskcalendar', t('calendar.title')));
+        for (const item of decide) items.push({ ...item, label: areaText(lang, 'sec.decide'), count: app.decisionCount ?? undefined });
         if (app.briefOffered) items.push(screen('brief', t('nav.brief')));
-        const decide = items.find((i) => i.id === 'decide');
-        if (decide) decide.count = app.decisionCount ?? undefined;
+        const list = items.find((i) => i.id === 'list');
+        if (list) list.count = app.view?.tasks.length;
       }
       return { area, items };
     }).filter((g) => g.items.length > 0),
@@ -56,26 +61,29 @@
   }
 </script>
 
-{#snippet entry(item: Item)}
+{#snippet entry(item: Item, icon?: IconName)}
   <button data-nav={item.id} aria-current={item.current ? 'page' : undefined} onclick={() => choose(item)}>
-    <span>{item.label}</span>
+    {#if icon}<Icon name={icon} />{/if}
+    <span class="label">{item.label}</span>
     {#if item.count !== undefined}<span class="muted">{item.count}</span>{/if}
   </button>
 {/snippet}
 
 <dialog bind:this={dialog} class="drawer" aria-label={areaText(lang, 'menu')} data-testid="menu-drawer" use:modal {onclose}>
   <nav aria-label={areaText(lang, 'menu')}>
-    <p translate="no">tasks mobile</p>
-    {@render entry(home)}
+    <div class="head">
+      <p translate="no">tasks mobile</p>
+      <button class="close" aria-label={areaText(lang, 'close')} onclick={() => dialog?.close()}><Icon name="close" /></button>
+    </div>
+    {@render entry(home, 'home')}
     {#each groups as group (group.area)}
       <details data-area={group.area} open={group.area === app.area}>
-        <summary>{areaText(lang, `area.${group.area}`)}</summary>
+        <summary><Icon name={group.area} />{areaText(lang, `area.${group.area}`)}</summary>
         {#each group.items as item (item.id)}{@render entry(item)}{/each}
       </details>
+      {#if group.area === 'tasks'}{@render entry(lists, 'lists')}{/if}
     {/each}
-    {@render entry(lists)}
-    {@render entry(device)}
-    <button class="close" onclick={() => dialog?.close()}>{areaText(lang, 'close')}</button>
+    <div class="foot">{@render entry(device, 'device')}</div>
   </nav>
 </dialog>
 
@@ -99,18 +107,40 @@
     overflow: hidden;
     overscroll-behavior: contain;
   }
-  p {
-    margin: 0;
-    padding: 14px 16px;
+  nav {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .head {
+    display: flex;
+    align-items: center;
     border-bottom: 1px solid var(--line);
+  }
+  p {
+    flex: 1;
+    margin: 0;
+    padding-inline: 16px;
     font-weight: 700;
+  }
+  .head .close {
+    width: 48px;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+  }
+  .foot {
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+  }
+  .label {
+    flex: 1;
   }
   button,
   summary {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     width: 100%;
     min-height: 48px;
     padding: 10px 16px;
@@ -122,16 +152,17 @@
   }
   summary {
     font-weight: 600;
-    justify-content: start;
   }
-  summary::before {
-    content: '›';
+  summary::after {
+    content: '›' / '';
+    margin-inline-start: auto;
+    color: var(--muted);
   }
-  details[open] > summary::before {
-    content: '⌄';
+  details[open] > summary::after {
+    content: '⌄' / '';
   }
   details button {
-    padding-inline-start: 36px;
+    padding-inline-start: 48px;
   }
   /* Not by the colour alone: heavier, too. */
   button[aria-current] {

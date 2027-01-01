@@ -7,6 +7,7 @@
   import { hashOfPlace, placeFromHash } from './lib/areas';
   import { tick } from 'svelte';
   import { areaText } from './lib/areaTexts';
+  import Icon from './views/Icon.svelte';
   import StatusBar from './views/StatusBar.svelte';
   import Pair from './views/Pair.svelte';
   import Queue from './views/Queue.svelte';
@@ -104,14 +105,14 @@
 <header>
   <div class="top">
     {#if app.screen !== 'pair'}
-      <button class="icon" data-testid="menu" aria-label={areaText(lang, 'menu')} aria-haspopup="dialog" onclick={() => (menu = true)}>☰</button>
+      <button class="icon" data-testid="menu" aria-label={areaText(lang, 'menu')} aria-haspopup="dialog" onclick={() => (menu = true)}><Icon name="menu" /></button>
     {/if}
     <h1 translate={app.screen === 'pair' ? 'no' : undefined}>{app.screen === 'pair' ? t('app.title') : title}</h1>
     {#if app.kind === 'fake'}
       <span class="fake" data-testid="fake-badge">{t('app.fake')}</span>
     {/if}
     {#if app.screen !== 'pair'}
-      <button class="icon end" aria-label={areaText(lang, 'search')} onclick={() => void search()}>⌕</button>
+      <button class="icon end" aria-label={areaText(lang, 'search')} onclick={() => void search()}><Icon name="search" /></button>
     {/if}
   </div>
 
@@ -226,7 +227,7 @@
     bottom: calc(64px + env(safe-area-inset-bottom));
     width: 56px;
     height: 56px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     font-size: 1.6rem;
     box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
   }

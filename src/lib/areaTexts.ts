@@ -32,7 +32,7 @@ const en = {
   of: '{n} of {all}',
   filter: 'Filter',
   noPrio: 'No priority',
-  device: 'Waiting and device',
+  device: 'Options and device',
   close: 'Close',
 };
 type AreaTextKey = keyof typeof en;
@@ -66,7 +66,7 @@ const de: Record<AreaTextKey, string> = {
   of: '{n} von {all}',
   filter: 'Filter',
   noPrio: 'Ohne Priorität',
-  device: 'Wartet und Gerät',
+  device: 'Optionen und Gerät',
   close: 'Schließen',
 };
 
