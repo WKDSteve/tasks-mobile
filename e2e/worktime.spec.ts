@@ -67,7 +67,7 @@ test('both pressed without the PC arrive as one entry with the times of the pres
   await end(page).click();
   await expect(page.getByTestId('worktime-rows')).toContainText('08:00 – 10:30');
   await expect(page.getByTestId('queue-count')).toHaveText('1');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('queue')).toContainText('08:00 to 10:30');
   expect(await entries(page)).toEqual([]);
   // It arrives later, with the times it was pressed at.

@@ -30,14 +30,14 @@ async function openForgetConfirm(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByLabel('Title').fill('Kept while the dialog is open');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(page.getByTestId('forget-confirm')).toBeVisible();
 }
 
 test('the window "Versions" names the page, the kit and the PC, and closes on a close request', async ({ page }, info) => {
   await open(page);
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByRole('button', { name: 'Versions …' }).click();
   const dialog = page.getByRole('dialog', { name: 'Versions' });
   expect(await dialog.evaluate((el) => el.matches(':modal'))).toBe(true);

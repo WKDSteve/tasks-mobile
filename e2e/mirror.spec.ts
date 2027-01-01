@@ -30,7 +30,7 @@ const left = (page: Page): Promise<string[]> => page.evaluate(() => (window as u
 
 const nav = async (page: Page, name: 'Today' | 'List' | 'New' | RegExp) => {
   if (name === 'Today' || name === 'List') await go(page, name.toLowerCase());
-  else await page.getByRole('button', { name: name === 'New' ? 'New' : 'Waiting', exact: true }).click();
+  else await page.getByRole('button', { name: name === 'New' ? /^New$/ : /^\d+ waiting$/ }).click();
 };
 const status = (page: Page) => page.getByTestId('mirror-status');
 

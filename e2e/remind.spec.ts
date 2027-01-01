@@ -56,7 +56,7 @@ test('a hub that takes only the status from a phone: said in words, the form goe
   await expect(page.getByTestId('notice')).toContainText('does not take reminders from the phone yet');
   await expect(page.getByTestId('remind-now')).toHaveText('No reminder.');
   await expect(page.getByLabel('Day', { exact: true })).toHaveValue('');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('queue').locator('li')).toHaveAttribute('data-state', 'refused');
   await expect(page.getByTestId('queue')).toContainText('Fix the tap: reminder on Dec 24, 2026');
 });

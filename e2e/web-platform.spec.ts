@@ -213,7 +213,7 @@ test('every control of every screen is at least 44 px, a checkbox with its label
     }],
     ['Task', () => page.locator('[data-id="garden/choose-a-fence"]').click()],
     ['New', () => page.getByRole('button', { name: 'New', exact: true }).click()],
-    ['Waiting', () => page.getByRole('button', { name: /Waiting/ }).click()],
+    ['Waiting', () => page.getByRole('button', { name: /^\d+ waiting$/ }).click()],
     ['Paths', async () => {
       await openArea(page, 'learn');
       await page.getByTestId('learn-all-paths').click();

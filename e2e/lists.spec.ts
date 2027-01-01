@@ -107,7 +107,7 @@ test('a list gone meanwhile: the words are shown and can be copied, and what doe
     db.close();
   });
   await page.reload();
-  await page.getByRole('button', { name: /Wartet|Waiting/ }).first().click();
+  await page.getByRole('button', { name: /wartet|waiting/i }).first().click();
   const row = page.getByTestId('queue').locator('li');
   await expect(row).toHaveCount(1);
   await expect(row).toHaveAttribute('data-state', 'conflict');

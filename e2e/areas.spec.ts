@@ -16,7 +16,7 @@ test('the menu leads to each area and place; the area is remembered', async ({ p
   await expect(page.getByTestId('contacts')).toBeVisible();
   await expect(page).toHaveURL(/#area=office&view=contacts$/);
 
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.locator(title)).toHaveText('Waiting');
 
   await page.goto('about:blank');

@@ -32,11 +32,12 @@
     <p class="muted">{t('meetings.none')}</p>
   {:else}
     {#each days as group (group.day)}
-      <h3 class="day">
+      <!-- On the start page today needs no line of its own: the menu and each meeting lead on. -->
+      {#if !bare || group.day !== app.day}<h3 class="day">
         <button class="link" data-meeting-day={group.day} aria-label={t('meetings.day', { day: dayName(group.day) })} onclick={() => void app.openMeetingDay(group.day)}
           >{dayName(group.day)} ›</button
         >
-      </h3>
+      </h3>{/if}
       <ul>
         {#each group.items as m (m.id)}
           <li>

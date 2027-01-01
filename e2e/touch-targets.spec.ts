@@ -108,7 +108,7 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await home(page, 'New');
   await page.getByLabel('Title').fill('waits');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await look(page, 'queue', '[data-testid="queue-count"], h2');
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await look(page, 'forget-dialog', '[data-testid="forget-confirm"]');

@@ -15,7 +15,7 @@ async function openPath(page: Page): Promise<void> {
   await expect(page.getByTestId('path-title')).toContainText('Rust lernen');
 }
 async function choose(page: Page, way: string): Promise<void> {
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByTestId('linked-setting').getByRole('radio', { name: way }).check();
 }
 const reads = (page: Page) => page.evaluate(() => (window as unknown as { __fakeHub: { linkedAsked: string[] } }).__fakeHub.linkedAsked);

@@ -139,7 +139,7 @@ test('whether "Learned" needs a result is the engine\'s word: without path_needs
   await expect.poll(() => writes(page)).toEqual([{ op: 'node_set', id: 'garden/lernpfad-rust', point: 'borrow', state: 'learned', if_match: 'e1' }]);
   await expect(page.getByTestId('exercise')).toHaveCount(0);
   await expect(borrow).toHaveAttribute('data-state', 'open');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('queue').locator('li[data-state="refused"]')).toContainText('learned needs a result');
 });
 
@@ -158,7 +158,7 @@ test('offline, the result of an exercise waits in the queue with its tick and is
   await expect(page.getByTestId('queue-count')).toHaveText('1');
   expect(await writes(page)).toEqual([]);
 
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await hubBackAndSend(page);
   await expect(page.getByText('Nothing waits.')).toBeVisible();
   expect(await writes(page)).toEqual([

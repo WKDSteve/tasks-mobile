@@ -262,7 +262,7 @@ test('says first when a typed text would be lost, and reloads at the second tap'
 
 /** The choice under Waiting, then back to Today. */
 async function chooseAuto(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByLabel('Update automatically').check();
   await go(page, 'today');
 }
@@ -277,12 +277,12 @@ async function leave(page: Page): Promise<void> {
 
 test('the choice "Update automatically" is off at first, is kept, and passes axe', async ({ page, hub, url }, info) => {
   await opened(page, hub, url);
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   const box = page.getByLabel('Update automatically');
   await expect(box).not.toBeChecked();
   await box.check();
   await page.reload();
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(box).toBeChecked();
   await box.scrollIntoViewIfNeeded();
   for (const scheme of ['light', 'dark'] as const) {
@@ -292,7 +292,7 @@ test('the choice "Update automatically" is off at first, is kept, and passes axe
   }
   await box.uncheck();
   await page.reload();
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(box).not.toBeChecked();
 });
 

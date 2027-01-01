@@ -125,7 +125,7 @@ test('a paired app signs in by itself, offers no file and no push, and goes back
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByTestId('no-files')).toBeVisible();
   expect(await page.locator('input[type="file"]').count()).toBe(0);
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('file-pair')).toHaveCount(0);
   await expect(page.getByTestId('push')).toHaveCount(0);
   stand.hub = 'unpaired';
@@ -156,7 +156,7 @@ test('what waits for one PC is never sent to another, is named there, and goes t
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByLabel('Title').fill('For the first PC');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Waiting/ })).toContainText('1');
+  await expect(page.getByRole('button', { name: /^\d+ waiting$/ })).toContainText('1');
   const before = posts().length;
 
   // The first PC lets the phone go; it is paired with another one.
@@ -169,7 +169,7 @@ test('what waits for one PC is never sent to another, is named there, and goes t
   await page.getByTestId('pair-scan').click();
   await expect(page.getByTestId('elsewhere')).toContainText('For the first PC');
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByRole('main').getByText('For the first PC')).toHaveCount(1);
   expect(posts().length).toBe(before);
 
@@ -193,7 +193,7 @@ async function changeHub(page: Page, stand: Stand): Promise<void> {
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByLabel('Title').fill('For the first PC');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Waiting/ })).toContainText('1');
+  await expect(page.getByRole('button', { name: /^\d+ waiting$/ })).toContainText('1');
   stand.hub = 'unpaired';
   stand.paired = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -219,7 +219,7 @@ test('discarding, asked twice, deletes what waited for the other PC', async ({ p
 test('disconnecting deletes what waited for every PC, and names none of it any more', async ({ page }) => {
   const stand = await standIn(page, true);
   await changeHub(page, stand);
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await page.getByTestId('forget-confirm').getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(page.getByTestId('pair-scan')).toBeVisible();

@@ -73,7 +73,7 @@ test('keeps a capture offline, then sends it (MOB-08)', async ({ page }) => {
   await page.getByLabel('Title').fill('Call the plumber');
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('queue-count')).toHaveText('1');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await hubBackAndSend(page);
   await expect(page.getByText('Nothing waits.')).toBeVisible();
   await go(page, 'list');
@@ -89,7 +89,7 @@ test('a conflict is shown and nothing is overwritten', async ({ page }) => {
   // Said on the task page itself, and the choice is back on what is true now.
   await expect(page.getByTestId('notice')).toContainText('Changed on the PC: nothing was overwritten');
   await expect(page.getByLabel('Status')).not.toHaveValue('doing');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('queue').locator('li')).toHaveAttribute('data-state', 'conflict');
   await expect(page.getByText('Nothing was overwritten.')).toBeVisible();
   // The engine's words (versions by hash) only when asked for.
@@ -184,7 +184,7 @@ test('disconnecting asks first, then deletes the kept list and what waits (MSEC-
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByLabel('Title').fill('Will be dropped');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(page.getByTestId('forget-confirm')).toBeVisible();
   await expect(page.getByTestId('queue-count')).toHaveText('1');
@@ -226,7 +226,7 @@ test('the main views pass axe', async ({ page }) => {
     async () => {},
     async () => go(page, 'today'),
     async () => page.getByRole('button', { name: 'New', exact: true }).click(),
-    async () => page.getByRole('button', { name: /Waiting/ }).click(),
+    async () => page.getByRole('button', { name: /^\d+ waiting$/ }).click(),
     async () => {
       await go(page, 'list');
       await page.locator('[data-id="garden/choose-a-fence"]').click();
@@ -352,7 +352,7 @@ test('a tapped notice opens its task, and the id leaves the address (PWA-06)', a
 
 test('notices are offered under Waiting with what the browser says about them', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByRole('button', { name: /^Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   const push = page.getByTestId('push');
   await expect(push.getByRole('heading', { name: 'Notifications' })).toBeVisible();
   // Headless Chrome answers `denied` without asking; a phone answers `default` until the button is pressed.
@@ -383,4 +383,13 @@ test('the groups of the list carry no heading inside their summary', async ({ pa
   await open(page);
   await expect(page.locator('details[data-prio-group]').first()).toBeVisible();
   await expect(page.locator('summary :is(h1, h2, h3)')).toHaveCount(0);
+});
+
+test('scrolled to the end, the button for a new task covers no row; the line of the connection names the age', async ({ page }) => {
+  await open(page);
+  await expect(page.getByTestId('connection')).toContainText(/ago/);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = await page.getByTestId('partial').boundingBox();
+  const button = await page.getByRole('button', { name: 'New', exact: true }).boundingBox();
+  expect(last!.y + last!.height).toBeLessThanOrEqual(button!.y);
 });

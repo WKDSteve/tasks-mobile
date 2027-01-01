@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, openArea, recorderGivesDataAtOnce, refuseMicrophone, smallTargets, test } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, openArea, recorderGivesDataAtOnce, refuseMicrophone, smallTargets, test, go } from './fixtures';
 
 // The meetings on the phone: Today names the coming ones of the shown areas (a meeting of a private area never reaches
 // the page), one opens with Join where the hub let the address out, and a line of the minutes is written through the
@@ -103,7 +103,7 @@ test('a tapped notice of a meeting opens the meeting, and the id leaves the addr
 // stands above the grid, day after, today and back work, and a tap opens a meeting whose "back" returns to the day.
 test('a day of meetings as a grid by the time of day', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  await go(page, 'day');
   const day = page.getByTestId('meeting-day');
   await page.getByTestId('meetday-view').click();
   const shopping = day.locator('li:has(> [data-meeting="kitchen/einkauf-planen"])');
@@ -146,7 +146,7 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
   const at = (hours: number, minutes: number) => new Date().setHours(hours, minutes, 0, 0);
   await page.clock.setFixedTime(at(17, 0));
   await open(page, '/', 'start');
-  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  await go(page, 'day');
   const list = page.getByTestId('meetday-list');
   await expect(list.locator('li:has([data-meeting])').first()).toContainText('18:00–19:00');
   await expect(list.locator('li:has([data-meeting])').first()).toContainText('Küche');
@@ -276,7 +276,7 @@ const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStor
 
 test('events of the released calendars stand in the day by their time, with their calendar and link', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  await go(page, 'day');
   const list = page.getByTestId('meetday-list');
   await expect(list.locator('li')).toHaveText([/08:30–09:00.*Standup.*from Team calendar/s, /Einkauf planen/, /Abwasch absprechen/, /20:00–21:00.*Late call/s]);
   const standup = list.locator('[data-foreign="cal-1/a"]');
@@ -303,13 +303,13 @@ test('events of the released calendars stand in the day by their time, with thei
 
 test('without the PC the released calendars show the last reading with its age, and go when the PC gives none', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  await go(page, 'day');
   const standup = page.locator('[data-foreign="cal-1/a"]');
   await expect(standup).toBeVisible();
   await expect(page.getByTestId('meetday-calendars')).not.toContainText('as of');
   await reload(page, true);
   await openArea(page, 'tasks');
-  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
+  await go(page, 'day');
   await expect(standup).toBeVisible();
   await expect(page.getByTestId('meetday-calendars')).toContainText('Other calendars: as of');
 

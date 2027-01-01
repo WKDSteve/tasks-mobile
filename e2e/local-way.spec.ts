@@ -14,7 +14,7 @@ async function fakeLocal(page: Page, change: { offline?: boolean; failNextSend?:
 
 async function setUp(page: Page, origin: 'folder' | 'github'): Promise<void> {
   await open(page, '/', 'start');
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByTestId(`local-${origin}`).click();
   await expect(page.getByTestId('local-status')).toHaveAttribute('data-origin', origin);
 }
@@ -30,7 +30,7 @@ async function capture(page: Page, title: string): Promise<void> {
 test('the card sets the way up from a folder, and the status line names it', async ({ page }) => {
   await open(page, '/', 'start');
   await expect(page.getByTestId('local-status')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   const card = page.getByTestId('local-way');
   await expect(card.getByRole('heading', { name: 'Folder or repository on the phone' })).toBeVisible();
   // The ways there were stay: the export file is still offered beside the card.
@@ -38,14 +38,14 @@ test('the card sets the way up from a folder, and the status line names it', asy
   await card.getByRole('button', { name: 'Choose a folder' }).click();
   await expect(page.getByTestId('local-status')).toContainText('Folder on the phone · on the phone only · as of');
   // Set up: the page is on Today, and the card is not offered a second time.
-  await expect(page.getByRole('button', { name: 'Waiting', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^\d+ waiting$/ })).toBeVisible();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('local-way')).toHaveCount(0);
 });
 
 test('going back out of the choice sets nothing up, and a failure is said at the card', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await fakeLocal(page, { cancelNextSetUp: true });
   await page.getByTestId('local-github').click();
   await expect(page.getByTestId('local-way')).toHaveAttribute('aria-busy', 'false');
@@ -117,11 +117,11 @@ test('a folder that is on the phone only asks nothing', async ({ page }) => {
 
 test('disconnecting takes the way with it: the status line is the old one, the card is offered again', async ({ page }) => {
   await setUp(page, 'github');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await page.getByTestId('forget-confirm').getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await expect(page.getByTestId('local-status')).toHaveCount(0);
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('local-way')).toBeVisible();
 });
 
@@ -130,7 +130,7 @@ test('the card, the status line and the question fit 320 px, light and dark, and
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await open(page, '/', 'start');
-    await page.getByRole('button', { name: 'Waiting', exact: true }).click();
+    await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
     await expect(page.getByTestId('local-way')).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations, `card, ${scheme}`).toEqual([]);
     for (const id of ['local-folder', 'local-github']) {

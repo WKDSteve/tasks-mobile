@@ -198,6 +198,9 @@
   {#if days.remind.length > 0}{@render section('remind', areaText(lang, 'sec.remind'), days.remind.length, remindRows)}{/if}
   {#if steps.length > 0}{@render section('learn', areaText(lang, 'sec.learn'), steps.length, learnRows)}{/if}
   {@render section('counts', t('today.counts'), '', countRows)}
+  {#if app.view && app.view.hiddenAreas > 0}
+    <p class="muted none" data-testid="partial">{t('part.hidden', { n: app.view.hiddenAreas })}</p>
+  {/if}
 </div>
 
 <style>

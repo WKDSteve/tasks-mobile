@@ -175,7 +175,7 @@
   <StatusBar {app} {t} {lang} part="bar" />
   {#if app.screen !== 'pair'}
     <button class="waiting" aria-current={app.screen === 'queue' ? 'page' : undefined} onclick={() => (app.screen = 'queue')}>
-      {t('nav.queue')}{#if waiting > 0}<span class="badge" aria-hidden="true" data-testid="queue-count">{waiting}</span>{/if}
+      <span class:badge={waiting > 0} data-testid={waiting > 0 ? 'queue-count' : undefined}>{waiting}</span> {areaText(lang, 'waiting')}
     </button>
     {#if waiting > 0}<p class="visually-hidden">{t('nav.queue')}: {waiting}</p>{/if}
   {/if}

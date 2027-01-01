@@ -124,7 +124,7 @@ test('a sentence half written outlives the connection, waits in the queue and ar
   await expect(field).toHaveValue('Ask the plumber first.');
   await card.getByRole('button', { name: 'Send answer' }).click();
   await expect(page.getByTestId('queue-count')).toHaveText('1');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('queue')).toContainText('Ask the plumber first.');
   await fakeHub(page, { offline: false });
   await page.getByRole('button', { name: 'Reload' }).click();

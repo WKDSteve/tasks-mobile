@@ -91,7 +91,7 @@ test('offline the file waits with the task and is sent after it (MOB-08)', async
   await addPhoto(page);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('queue-count')).toHaveText('1');
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('queue')).toContainText('New: Seeds offline, with 1 attachments');
   expect(await uploads(page)).toEqual([]);
   await hubBackAndSend(page);
@@ -121,7 +121,7 @@ test('a file the hub refused waits visibly; the task stays and the file can be s
   await expect(page.getByTestId('notice')).toContainText('An attachment has not reached the PC yet');
   await go(page, 'list');
   await expect(page.locator('[data-id="garden/refused-photo"]')).toBeVisible();
-  await page.getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('queue').locator('li[data-state="refused"]')).toContainText('Refused photo: attachment photo-');
   await page.getByRole('button', { name: 'Send again' }).click();
   await expect(page.getByText('Nothing waits.')).toBeVisible();
@@ -236,7 +236,7 @@ test('a file whose answer was lost can be sent again and arrives once', async ({
   await newCapture(page, 'Lost file answer');
   await addPhoto(page);
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('button', { name: /^Waiting/ }).click();
+  await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
   await expect(page.getByTestId('unknown-upload-help')).toContainText('Sending it again is safe');
   await page.getByRole('button', { name: 'Send again' }).click();
   await expect(page.getByTestId('queue')).toHaveCount(0);

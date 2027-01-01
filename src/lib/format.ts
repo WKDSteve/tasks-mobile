@@ -52,3 +52,11 @@ export function weekdayText(iso: string, lang: string = pageLang()): string {
   if (Number.isNaN(date.getTime())) return iso;
   return dateFormat(lang, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(date);
 }
+
+/** How long ago, short: "12 sec. ago", "vor 3 Min."; from an hour on in hours, from two days on in days. */
+export function ageText(ms: number, lang: string = pageLang()): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  const [n, unit]: [number, Intl.RelativeTimeFormatUnit] =
+    seconds < 60 ? [seconds, 'second'] : seconds < 3600 ? [Math.floor(seconds / 60), 'minute'] : seconds < 172800 ? [Math.floor(seconds / 3600), 'hour'] : [Math.floor(seconds / 86400), 'day'];
+  return new Intl.RelativeTimeFormat(lang, { style: 'short' }).format(-n, unit);
+}

@@ -115,6 +115,9 @@
     {/each}
   </div>
 {/if}
+{#if app.view && app.view.hiddenAreas > 0}
+  <p class="muted note" data-testid="partial">{t('part.hidden', { n: app.view.hiddenAreas })}</p>
+{/if}
 </div>
 
 <style>
