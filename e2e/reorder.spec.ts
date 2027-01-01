@@ -79,6 +79,11 @@ test('names many written files first', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Move' }).click();
   await expect(said(page)).toHaveText('Moved.');
   expect((await ids(page))[0]).toBe(before[1]);
+
+  // A move of many files is taken back as a whole: the order is the one from before.
+  await page.getByTestId('order-undo').click();
+  await expect(said(page)).toHaveText('Put back.');
+  expect(await ids(page)).toEqual(before);
 });
 
 for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [360, 390].map((w) => [l, w] as const))) {
