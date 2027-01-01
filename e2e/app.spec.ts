@@ -377,11 +377,35 @@ test('the start page: three numbers, sections that fold and stay so', async ({ p
   await expect(counts).not.toHaveAttribute('open', '');
   await next.locator('summary').click();
   await counts.locator('summary').click();
+  // The browser tells the page of a fold in a task of its own (`toggle`): reloaded before it, the page kept the old one.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tasks-mobile.home-folds') ?? '{}') as unknown)).toMatchObject({ next: false, counts: true });
   await page.reload();
   await expect(page.getByTestId('today-tiles')).toBeVisible();
   await expect(next).not.toHaveAttribute('open', '');
   await expect(counts).toHaveAttribute('open', '');
 });
+
+for (const [screen, first, second, pref] of [
+  ['today', '[data-sec="next"]', '[data-sec="counts"]', 'tasks-mobile.home-folds'],
+  ['list', '[data-prio-group="p1"]', '[data-prio-group="p2"]', 'tasks-mobile.list-folds'],
+] as const) {
+  test(`two sections folded in quick succession both stay so (${screen})`, async ({ page }) => {
+    await open(page);
+    await go(page, screen);
+    const two = page.locator(`details:is(${first}, ${second})`);
+    await expect(two).toHaveCount(2);
+    const states = () => two.evaluateAll((all) => all.map((d) => (d as HTMLDetailsElement).open));
+    const before = await states();
+    // The second tap falls between the word of the browser about the first one and what the page does with it.
+    await page.evaluate(([a, b]) => {
+      const summary = (sel: string) => document.querySelector<HTMLElement>(`details${sel} summary`)!;
+      document.querySelector(`details${a}`)!.addEventListener('toggle', () => summary(b).click(), { once: true, capture: true });
+      summary(a).click();
+    }, [first, second] as const);
+    await expect.poll(() => page.evaluate((key) => Object.keys(JSON.parse(localStorage.getItem(key) ?? '{}') as object).length, pref)).toBe(2);
+    expect(await states()).toEqual(before.map((open) => !open));
+  });
+}
 
 test('the groups of the list carry no heading inside their summary', async ({ page }) => {
   await open(page);

@@ -368,6 +368,8 @@ test('every part of the way fits 320 px, light and dark, has targets of 44 px, a
     await expect(page.getByTestId('pc-now')).toBeVisible();
     await look(`conflict, ${scheme}`);
     await page.getByRole('button', { name: 'Drop' }).first().click();
+    // Gone from the store, too: else the second round starts with this conflict still waiting.
+    await expect(page.getByTestId('pc-now')).toHaveCount(0);
   }
 });
 

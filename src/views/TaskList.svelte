@@ -22,13 +22,14 @@
   let area = $state('');
   let words = $state('');
   let filtering = $state(false);
-  let folds = $state(readFolds(untrack(() => app.prefs?.get(LIST_FOLDS_PREF) ?? null)));
+  const folds = $state(readFolds(untrack(() => app.prefs?.get(LIST_FOLDS_PREF) ?? null)));
 
   // A search opens every group, so that no hit is folded away; what the person folded stays as it was.
   const searching = $derived(words.trim() !== '');
   function keep(key: string, open: boolean): void {
     if (searching || open === (folds[key] ?? true)) return;
-    folds = { ...folds, [key]: open };
+    // This one alone: a new object would draw every section again, and one tapped this moment would fall back.
+    folds[key] = open;
     app.prefs?.set(LIST_FOLDS_PREF, JSON.stringify(folds));
   }
 

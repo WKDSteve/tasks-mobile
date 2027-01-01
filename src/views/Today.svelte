@@ -29,11 +29,12 @@
   const steps = $derived(app.learnSteps ?? []);
   const at = $derived(app.viewAt ? dateTimeText(new Date(app.viewAt).getTime()) : null);
 
-  let folds = $state(readFolds(untrack(() => app.prefs?.get(FOLDS_PREF) ?? null)));
+  const folds = $state(readFolds(untrack(() => app.prefs?.get(FOLDS_PREF) ?? null)));
 
   function keep(id: SectionId, open: boolean): void {
     if (open === isOpen(folds, id)) return;
-    folds = { ...folds, [id]: open };
+    // This one alone: a new object would draw every section again, and one tapped this moment would fall back.
+    folds[id] = open;
     app.prefs?.set(FOLDS_PREF, JSON.stringify(folds));
   }
 

@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import AxeBuilder from './axe';
 import { atRest, expect, go, open, test } from './fixtures';
 
@@ -13,21 +12,13 @@ const PLACES = [
   ['learn', 'paths', 'Paths'],
 ] as const;
 
-async function toMenu(page: Page, tone: string, nav: string): Promise<void> {
-  await page.getByTestId('menu').click();
-  const drawer = page.getByTestId('menu-drawer');
-  const group = drawer.locator(`details[data-area="${tone}"]`);
-  if ((await group.count()) > 0 && !(await group.evaluate((d: HTMLDetailsElement) => d.open))) await group.locator('summary').click();
-  await drawer.locator(`[data-nav="${nav}"]`).click();
-}
-
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`every area has its own colour, a symbol and a word with it, and can be read (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await open(page, '/', 'start');
     const seen = new Set<string>();
     for (const [tone, nav, word] of PLACES) {
-      await toMenu(page, tone, nav);
+      await go(page, nav);
       const title = page.locator('header h1');
       await expect(title).toHaveText(word);
       await expect(page.locator('header .sign svg')).toBeVisible();
@@ -62,7 +53,7 @@ test('one button of a task matters most: finishing it, and while another status 
 
 test('what cannot be taken back looks neither like the main button nor like the others', async ({ page }) => {
   await open(page);
-  await toMenu(page, 'plain', 'device');
+  await go(page, 'device');
   await page.locator('main button.danger').click();
   const dialog = page.getByTestId('forget-confirm');
   const ground = (name: string) => dialog.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
