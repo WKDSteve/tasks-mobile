@@ -34,6 +34,9 @@
   {:else}
     <span class="bad">○ {t('conn.offline_none')}</span>
   {/if}
+  {#if app.canRetry && app.connection !== 'checking'}
+    <button class="again" aria-label={t('conn.refresh')} onclick={() => void app.refresh()}>↻</button>
+  {/if}
 </div>
 {:else}
 {#if app.engineProblem}
@@ -51,6 +54,11 @@
     gap: 8px;
     min-height: 48px;
     font-size: 0.9rem;
+  }
+  .again {
+    border: 0;
+    background: none;
+    font-size: 1.2rem;
   }
   .line {
     margin: 0 16px 4px;
