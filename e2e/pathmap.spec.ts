@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test as base } from '@playwright/test';
-import { expect, fakeHub, open, openArea, test } from './fixtures';
+import { expect, fakeHub, open, openArea, test, go } from './fixtures';
 
 // The competence map on the phone as the list: grouped by project, each path with its stage in symbol and word, its
 // progress, what it needs and what it is required for. A requirement of a private area is said as "not released",
@@ -8,7 +8,7 @@ import { expect, fakeHub, open, openArea, test } from './fixtures';
 test('lists the paths by project with stage and chain, hides the finished ones and opens a path', async ({ page }) => {
   await open(page, '/', 'start');
   await openArea(page, 'learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
   await page.getByRole('button', { name: 'As list' }).click();
 
@@ -36,7 +36,7 @@ test('lists the paths by project with stage and chain, hides the finished ones a
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await openArea(page, 'learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(page.getByRole('checkbox', { name: 'Hide finished' })).toBeChecked();
   await expect(page.locator('[data-path="garden/lernpfad-c"]')).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Hide finished' }).uncheck();
@@ -63,7 +63,7 @@ base.describe(() => {
     await page.route('**/assets/PathMap-*.js', (route) => route.abort());
     await open(page, '/', 'start');
     await openArea(page, 'learn');
-    await page.getByTestId('learn-pathmap').click();
+    await go(page, 'map');
     await expect(page.getByTestId('screen-load-failed')).toHaveText('This part of the page could not be loaded. Open it again while the PC can be reached.');
     expect(problems.length).toBeGreaterThan(0);
     for (const p of problems) expect(p).toMatch(/Failed to load resource|dynamically imported module|Service Worker registration blocked by Playwright/);
@@ -76,7 +76,7 @@ test('says when the hub sends no requirements yet and still lists the paths', as
   await open(page, '/', 'start');
   await fakeHub(page, { requiresCut: true });
   await openArea(page, 'learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(page.getByTestId('pathmap-no-requires')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Hide finished' })).toHaveCount(0);
   await page.getByRole('button', { name: 'As list' }).click();

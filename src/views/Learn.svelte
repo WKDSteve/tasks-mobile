@@ -1,18 +1,29 @@
+<script module lang="ts">
+  /** Kept while the page runs: coming back from a path or the question cards shows the part that was left. */
+  let chosen = $state('next');
+</script>
+
 <script lang="ts">
-  // The page Lernen (concept "Reiter Lernpläne", Handy): the tile My learning with a period (today to year, kept on
+  // The page Lernen (concept "Reiter Lernpläne", Handy): three parts, one at a time (MUI-09):
+  // the next steps, the question cards, and the figures. My learning with a period (today to year, kept on
   // this device) and its figures against as many days of the period before, in words with a mark (never colour
   // alone), and the next step of each running path to tick on the way: learned at once, seen with a reason, a point
   // under {safety} only after a yes; an exercise the engine learns only with its result (`needs_result`) has no plain
   // tick but leads to its sheet in the path. Every figure is the engine's (`learn_history` by day, `learn_next`, cut by the hub
-  // for this phone: MOB-02, MOB-05); a tick is one `node_set` through the queue (MOB-07). One column; the paths are
-  // one tap away. Texts of the paths are untrusted: text only, hidden characters made visible.
+  // for this phone: MOB-02, MOB-05); a tick is one `node_set` through the queue (MOB-07). One column; the paths and
+  // the map stand in the menu. Texts of the paths are untrusted: text only, hidden characters made visible.
   import { markHidden } from 'appkit-ui/text';
   import type { App } from '../lib/app.svelte';
   import { chooseLang, type Translate } from '../lib/i18n';
   import { changeOf, knownDays, knowsAll, LEARN_PERIODS, sumSpan, type Figures, type LearnPeriod } from '../lib/learn';
   import type { LearnStep } from '../lib/types';
   import { mirrorTexts } from '../lib/mirrorTexts';
+  import { shownPart, type Part } from '../lib/parts';
+  import { partText } from '../lib/partTexts';
+  import { showPoint } from '../lib/typed.svelte';
   import MirrorWords from './MirrorWords.svelte';
+  import PartPanel from './PartPanel.svelte';
+  import PartTabs from './PartTabs.svelte';
   import QuestionsTile from './QuestionsTile.svelte';
 
   let { app, t }: { app: App; t: Translate } = $props();
@@ -86,18 +97,89 @@
   }
   function openInPath(step: LearnStep): void {
     const brief = app.paths?.find((p) => p.id === step.path);
-    if (brief) void app.openPath(brief);
+    if (!brief) return;
+    showPoint(step.path, step.key ?? '');
+    void app.openPath(brief);
   }
   const choose = (p: LearnPeriod) => void app.setLearnPeriod(p);
+
+  let due = $state(0);
+  const parts = $derived<Part[]>([
+    { id: 'next', label: partText('next') },
+    ...(app.hasQuestions ? [{ id: 'questions', label: partText('questions'), count: due }] : []),
+    { id: 'figures', label: partText('figures') },
+  ]);
+  const part = $derived(shownPart(parts, chosen));
 </script>
 
-<h2>{t('learn.title')}</h2>
+<div class="flat">
 {#if app.connection !== 'live'}
-  <p class="muted" data-testid="learn-offline">{t('learn.offline')}</p>
+  <p class="muted flat-pad" data-testid="learn-offline">{t('learn.offline')}</p>
 {/if}
-
-<section class="tile" aria-labelledby="learn-mine">
-  <h3 id="learn-mine">{t('learn.mine')}</h3>
+<PartTabs name="learn" label={partText('parts')} {parts} current={part} onselect={(id) => (chosen = id)} />
+<PartPanel name="learn" id="next" current={part} flush>
+  {#if app.learnNoSteps && app.mirror}
+    <div class="flat-pad"><MirrorWords say="missing.part" /></div>
+  {:else if app.learnNoSteps}
+    <p class="muted flat-pad">{t('learn.next.no_hub')}</p>
+  {:else if app.learnSteps === null}
+    {#if app.connection === 'live'}<p class="muted flat-pad" role="status">{t('paths.loading')}</p>{/if}
+  {:else if app.learnSteps.length === 0}
+    <p class="muted flat-pad" data-testid="learn-steps-none">{t('learn.next.none')}</p>
+  {:else}
+    {#if app.learnPartial}<p class="muted flat-pad" role="status">{t('learn.next.partial')}</p>{/if}
+    <ul class="steps" data-testid="learn-steps">
+      {#each app.learnSteps as step (step.path)}
+        {@const label = markHidden(step.label)}
+        <li data-step={step.path}>
+          <div class="what untrusted">
+            <p class="muted">{#if step.icon}<span aria-hidden="true">{step.icon} </span>{/if}{markHidden(step.title)}{#if step.stage}{' · '}{markHidden(step.stage)}{/if}</p>
+            <h2>{#if step.link}<a class="hit" href={step.link} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{label}</a>{:else}{label}{/if}</h2>
+            <span class="muted"
+              >{#if step.hMin !== null}{t('learn.step.hours', { h: step.hMax !== null && step.hMax !== step.hMin ? `${step.hMin}–${step.hMax}` : step.hMin })}{/if}{#if game && step.xp !== null}{step.hMin !== null ? ' · ' : ''}{t('learn.step.xp', { n: step.xp })}{/if}</span
+            >
+            {#if step.safety}<span class="warn"><span aria-hidden="true">⚠</span> {t('learn.step.safety')}</span>{/if}
+          </div>
+          {#if canTick && step.key !== null && !app.learnTicked.has(step.path)}
+            {#if asking?.path === step.path && asking.kind === 'confirm'}
+              <div class="ask" role="group" aria-labelledby="confirm-{step.path}">
+                <p id="confirm-{step.path}"><span aria-hidden="true">⚠</span> {t(asking.state === 'seen' ? 'learn.step.confirm_seen' : 'learn.step.confirm')}</p>
+                <button class="primary" disabled={app.busy} onclick={() => void yes(step)}>{t('learn.step.confirm_yes')}</button>
+                <button onclick={() => (asking = null)}>{t('learn.step.cancel')}</button>
+              </div>
+            {:else if asking?.path === step.path && asking.kind === 'reason'}
+              <form class="ask" onsubmit={(e) => { e.preventDefault(); void saveSeen(step); }}>
+                <label><span>{t('learn.step.reason')}</span><textarea bind:value={reason} rows="2" maxlength="500" required></textarea></label>
+                <button class="primary" type="submit" disabled={app.busy || !reason.trim()}>{t('learn.step.save')}</button>
+                <button type="button" onclick={() => (asking = null)}>{t('learn.step.cancel')}</button>
+              </form>
+            {:else}
+              <div class="actions">
+                {#if step.needsResult}
+                  <button class="primary" aria-label={`${t('learn.step.exercise')}: ${label}`} onclick={() => void app.openStepExercise(step)} data-testid="learn-step-exercise"
+                    >{t('learn.step.exercise')} →</button
+                  >
+                {:else}
+                  <button class="primary" disabled={app.busy} aria-label={t('learn.step.learned_of', { label })} onclick={() => void learned(step)}
+                    >✓ {t('learn.step.learned')}</button
+                  >
+                {/if}
+                <button disabled={app.busy} aria-label={t('learn.step.seen_of', { label })} onclick={() => seen(step)}>{t('learn.step.seen')}</button>
+              </div>
+            {/if}
+          {/if}
+          {#if app.paths?.some((p) => p.id === step.path)}
+            <button class="link" aria-label={t('learn.step.open_of', { label })} onclick={() => openInPath(step)}>{t('learn.step.open')}</button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</PartPanel>
+{#if app.hasQuestions}
+  <PartPanel name="learn" id="questions" current={part}><QuestionsTile {app} ondue={(n) => (due = n)} /></PartPanel>
+{/if}
+<PartPanel name="learn" id="figures" current={part} flush>
   <fieldset class="periods">
     <legend class="sr-only">{t('learn.period')}</legend>
     {#each LEARN_PERIODS as p (p)}
@@ -112,7 +194,7 @@
       <div data-fig="today"><dt>{t('learn.today_state')}</dt><dd class="big">{t('learn.today_learned', todayState)}</dd></div>
     </dl>
     {#if app.connection === 'live'}
-      <p class="muted" role="note" data-testid="learn-note">
+      <p class="muted flat-pad" role="note" data-testid="learn-note">
         {#if app.learnNoSeries}{app.mirror ? mirrorTexts(chooseLang(navigator.languages))('missing.part') : t('learn.no_series')}{:else if series}{t('learn.series_none')}{:else}{t('learn.reading')}{/if}
       </p>
     {/if}
@@ -152,117 +234,33 @@
     </dl>
   {/if}
   </div>
-</section>
-
-<section class="tile" aria-labelledby="learn-next">
-  <h3 id="learn-next">{t('learn.next')}</h3>
-  {#if app.learnNoSteps && app.mirror}
-    <MirrorWords say="missing.part" />
-  {:else if app.learnNoSteps}
-    <p class="muted">{t('learn.next.no_hub')}</p>
-  {:else if app.learnSteps === null}
-    {#if app.connection === 'live'}<p class="muted" role="status">{t('paths.loading')}</p>{/if}
-  {:else if app.learnSteps.length === 0}
-    <p class="muted" data-testid="learn-steps-none">{t('learn.next.none')}</p>
-  {:else}
-    {#if app.learnPartial}<p class="muted" role="status">{t('learn.next.partial')}</p>{/if}
-    <ul class="steps" data-testid="learn-steps">
-      {#each app.learnSteps as step (step.path)}
-        {@const label = markHidden(step.label)}
-        <li data-step={step.path}>
-          <p class="what untrusted">
-            <strong>{#if step.icon}<span aria-hidden="true">{step.icon} </span>{/if}{markHidden(step.title)}</strong>
-            {#if step.stage}<span class="muted">{markHidden(step.stage)}</span>{/if}
-            <span>{#if step.link}<a class="hit" href={step.link} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{label}</a>{:else}{label}{/if}</span>
-            <span class="muted"
-              >{#if step.hMin !== null}{t('learn.step.hours', { h: step.hMax !== null && step.hMax !== step.hMin ? `${step.hMin}–${step.hMax}` : step.hMin })}{/if}{#if game && step.xp !== null}{step.hMin !== null ? ' · ' : ''}{t('learn.step.xp', { n: step.xp })}{/if}</span
-            >
-            {#if step.safety}<span class="warn"><span aria-hidden="true">⚠</span> {t('learn.step.safety')}</span>{/if}
-          </p>
-          {#if canTick && step.key !== null && !app.learnTicked.has(step.path)}
-            {#if asking?.path === step.path && asking.kind === 'confirm'}
-              <div class="ask" role="group" aria-labelledby="confirm-{step.path}">
-                <p id="confirm-{step.path}"><span aria-hidden="true">⚠</span> {t(asking.state === 'seen' ? 'learn.step.confirm_seen' : 'learn.step.confirm')}</p>
-                <button class="primary" disabled={app.busy} onclick={() => void yes(step)}>{t('learn.step.confirm_yes')}</button>
-                <button onclick={() => (asking = null)}>{t('learn.step.cancel')}</button>
-              </div>
-            {:else if asking?.path === step.path && asking.kind === 'reason'}
-              <form class="ask" onsubmit={(e) => { e.preventDefault(); void saveSeen(step); }}>
-                <label><span>{t('learn.step.reason')}</span><textarea bind:value={reason} rows="2" maxlength="500" required></textarea></label>
-                <button class="primary" type="submit" disabled={app.busy || !reason.trim()}>{t('learn.step.save')}</button>
-                <button type="button" onclick={() => (asking = null)}>{t('learn.step.cancel')}</button>
-              </form>
-            {:else}
-              <div class="actions">
-                {#if step.needsResult}
-                  <button class="primary" aria-label={`${t('learn.step.exercise')}: ${label}`} onclick={() => void app.openStepExercise(step)} data-testid="learn-step-exercise"
-                    >{t('learn.step.exercise')} →</button
-                  >
-                {:else}
-                  <button class="primary" disabled={app.busy} aria-label={t('learn.step.learned_of', { label })} onclick={() => void learned(step)}
-                    >✓ {t('learn.step.learned')}</button
-                  >
-                {/if}
-                <button disabled={app.busy} aria-label={t('learn.step.seen_of', { label })} onclick={() => seen(step)}>{t('learn.step.seen')}</button>
-              </div>
-            {/if}
-          {/if}
-          {#if app.paths?.some((p) => p.id === step.path)}
-            <button class="link" aria-label={t('learn.step.open_of', { label })} onclick={() => openInPath(step)}>{t('learn.step.open')}</button>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</section>
-
-{#if app.hasQuestions}<QuestionsTile {app} />{/if}
-
-<p class="more">
-  <button onclick={() => void app.openPaths()} data-testid="learn-all-paths">{t('learn.all_paths')} →</button>
-  <button onclick={() => void app.openPathMap()} data-testid="learn-pathmap">{t('pathmap.title')} →</button>
-</p>
+</PartPanel>
+</div>
 
 <style>
-  .more {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .tile {
-    display: grid;
-    gap: 10px;
-    margin: 0 0 14px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface);
-  }
-  h3 {
+  h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.15rem;
   }
   .periods {
     display: flex;
-    flex-wrap: wrap;
     margin: 0;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    overflow: hidden;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
   }
   .periods label {
     position: relative;
     flex: 1 1 auto;
-    text-align: center;
-    padding: 8px 6px;
-    min-height: 44px;
-    box-sizing: border-box;
     display: grid;
     place-items: center;
-  }
-  .periods label + label {
-    border-left: 1px solid var(--line);
+    min-height: 48px;
+    margin: 0;
+    padding: 0 4px;
+    border-radius: var(--radius);
+    font-weight: 400;
+    font-size: 0.95rem;
   }
   .periods label.on {
     background: var(--accent);
@@ -280,18 +278,23 @@
     outline-offset: -3px;
   }
   .figs {
-    display: grid;
-    gap: 10px;
     margin: 0;
   }
-  dt {
-    color: var(--muted);
-    font-size: 0.9rem;
+  .figs > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 12px;
+    min-height: 64px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
   }
   dd {
     margin: 0;
   }
   .big {
+    grid-area: 1 / 2 / span 2;
     font-size: 1.3rem;
     font-weight: 700;
   }
@@ -303,20 +306,21 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 12px;
   }
   .steps li {
     display: grid;
-    gap: 6px;
-    padding-bottom: 10px;
+    gap: 8px;
+    padding: 14px 16px 6px;
     border-bottom: 1px solid var(--line);
+    background: var(--surface);
   }
   .what {
     display: grid;
     gap: 2px;
+  }
+  .what p {
     margin: 0;
-    overflow-wrap: anywhere;
+    font-size: 0.9rem;
   }
   .warn {
     color: var(--warn);
@@ -343,7 +347,6 @@
     border: 0;
     padding: 4px 0;
     color: var(--accent);
-    text-decoration: underline;
   }
   .sr-only {
     position: absolute;

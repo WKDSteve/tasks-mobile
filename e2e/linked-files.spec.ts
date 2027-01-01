@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test, go, unfold } from './fixtures';
 
 // A book or a picture on the PC that a learning path or a task links to: a tap names it with its size and asks how to
 // open it (GitHub, load, cancel); nothing is read before that. A loaded PDF opens at the page of the link, a picture is
@@ -10,9 +10,10 @@ const BOOK = 'The-Rust-Programming-Language_Klabnik-Nichols_2023_2ed.pdf';
 
 async function openPath(page: Page): Promise<void> {
   await openArea(page, 'learn');
-  await page.getByTestId('learn-all-paths').click();
+  await go(page, 'paths');
   await page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click();
   await expect(page.getByTestId('path-title')).toContainText('Rust lernen');
+  await unfold(page, 'async');
 }
 async function choose(page: Page, way: string): Promise<void> {
   await page.getByRole('button', { name: /^\d+ waiting$/ }).click();
@@ -104,8 +105,10 @@ test('a picture of the text is drawn there once it is loaded', async ({ page }, 
   expect(await tab.evaluate(() => document.contentType)).toBe('image/png');
   await tab.close();
   // The path is read again after a tick: what is loaded stays.
+  await unfold(page, 'book');
   await page.locator('li[data-point="book"]').getByRole('button', { name: 'Learned' }).click();
   await expect(page.locator('li[data-point="book"]')).toHaveAttribute('data-state', 'learned');
+  await unfold(page, 'async');
   await expect(picture).toBeVisible();
   // Large, or to save: a drawing is never opened as a page of its own.
   await point.getByRole('button', { name: 'Open the picture: Zustände' }).click();
@@ -118,7 +121,8 @@ test('a picture of the text is drawn there once it is loaded', async ({ page }, 
 test('only the way there is is offered: a book that is not on the PC', async ({ page }) => {
   await open(page);
   await openPath(page);
-  await page.locator('li[data-point="rustlings"]').getByRole('button', { name: 'Rustlings' }).click();
+  await unfold(page, 'rustlings');
+  await page.locator('li[data-point="rustlings"]').getByTestId('point-file').click();
   await expect(dialogOf(page).getByTestId('linked-no')).toHaveText('This file is not on the PC (any more).');
   await expect(dialogOf(page).getByTestId('linked-github')).toBeVisible();
   await expect(dialogOf(page).getByTestId('linked-load')).toHaveCount(0);

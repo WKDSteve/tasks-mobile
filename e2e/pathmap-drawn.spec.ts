@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, open, openArea, test } from './fixtures';
+import { expect, open, openArea, test, go } from './fixtures';
 
 // The competence map drawn on the phone (Pixel 7 viewport, touch): the paths as boxes, an arrow per requirement, a
 // requirement of a private area as a neutral box without title or id. One finger moves it, two fingers zoom it, a tap
@@ -10,7 +10,7 @@ import { expect, open, openArea, test } from './fixtures';
 async function openMap(page: Page): Promise<void> {
   await open(page, '/', 'start');
   await openArea(page, 'learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
 }
 
@@ -148,7 +148,7 @@ test('shows the whole map again when it is opened anew, not where it stood once'
   await page.getByRole('button', { name: '← Competence map' }).click();
   await expect.poll(() => transform(page)).toBe(placed);
   await openArea(page, 'learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(canvas.locator('[data-box="p:garden/lernpfad-rust"]')).toBeVisible();
   await expect.poll(() => transform(page)).toBe(whole);
 });
@@ -213,7 +213,7 @@ test('without pointing: the list of boxes opens a path, and the choice of list o
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await openArea(page, 'learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(page.getByRole('button', { name: 'As list' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('pathmap-canvas')).toHaveCount(0);
 });

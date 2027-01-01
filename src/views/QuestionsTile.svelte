@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The tile of the question cards on the page Lernen: how many questions are due today (the engine's count, MOB-05) and
+  // The part of the question cards on the page Lernen: how many questions are due today (the engine's count, MOB-05) and
   // the way to them. A hub that does not give them to a phone is named as such.
   import type { App } from '../lib/app.svelte';
   import { pageLang } from '../lib/format';
@@ -7,7 +7,7 @@
   import { questionsTranslator } from '../lib/questionsTexts';
   import { HubRefused } from '../lib/source';
 
-  let { app }: { app: App } = $props();
+  let { app, ondue }: { app: App; ondue: (n: number) => void } = $props();
 
   const qt = questionsTranslator(pageLang() === 'de' ? 'de' : 'en');
   const areaKey = $derived((app.view?.areas ?? []).map((a) => a.name).join('/'));
@@ -40,11 +40,11 @@
   });
 
   const due = $derived(doc ? dueCount(doc) : 0);
+  $effect(() => ondue(due));
 </script>
 
 {#if app.connection === 'live'}
-  <section class="tile" aria-labelledby="learn-questions" data-testid="learn-questions">
-    <h3 id="learn-questions">{qt('title')}</h3>
+  <div class="tile" data-testid="learn-questions">
     <p role="status">
       {#if problem}{qt(problem)}
       {:else if !doc}<span class="muted">{qt('loading')}</span>
@@ -55,22 +55,13 @@
     {#if doc && doc.paths.length > 0}
       <button onclick={() => (app.screen = 'questions')} data-testid="learn-questions-open">{qt('open')} →</button>
     {/if}
-  </section>
+  </div>
 {/if}
 
 <style>
   .tile {
     display: grid;
     gap: 10px;
-    margin: 0 0 14px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface);
-  }
-  h3 {
-    margin: 0;
-    font-size: 1rem;
   }
   p {
     margin: 0;

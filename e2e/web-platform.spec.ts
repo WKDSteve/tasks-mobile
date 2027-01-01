@@ -216,12 +216,12 @@ test('every control of every screen is at least 44 px, a checkbox with its label
     ['Waiting', () => page.getByRole('button', { name: /^\d+ waiting$/ }).click()],
     ['Paths', async () => {
       await openArea(page, 'learn');
-      await page.getByTestId('learn-all-paths').click();
+      await go(page, 'paths');
     }],
     ['Path', () => page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click()],
     ['Competence map', async () => {
       await openArea(page, 'learn');
-      await page.getByTestId('learn-pathmap').click();
+      await go(page, 'map');
       await expect(page.locator('[data-box="p:garden/lernpfad-c"]')).toBeVisible();
     }],
     ['Competence map as a list', async () => {

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, hubBackAndSend, open, openArea, test } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, openArea, test, go, unfold } from './fixtures';
 
 // The exercise of a learning point (rule LP-21) on the phone: the point shows its title and a button instead of its raw
 // block; a tap opens a sheet with the task, "done when" and the proof, each named, code as code and no `**` left. Its
@@ -10,7 +10,7 @@ import { expect, fakeHub, hubBackAndSend, open, openArea, test } from './fixture
 
 async function openPath(page: Page): Promise<void> {
   await openArea(page, 'learn');
-  await page.getByTestId('learn-all-paths').click();
+  await go(page, 'paths');
   await page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click();
   await expect(page.getByTestId('path-title')).toContainText('Rust lernen');
 }
@@ -20,6 +20,7 @@ const writes = (page: Page) => page.evaluate(() => (window as unknown as { __fak
 test('a note of several lines is drawn as Markdown, not as its source', async ({ page }) => {
   await open(page);
   await openPath(page);
+  await unfold(page, 'book');
   const note = page.locator('li[data-point="book"]').getByTestId('point-note');
   await expect(note.getByRole('heading', { name: 'Ziel' })).toBeVisible();
   await expect(note.locator('li')).toHaveCount(2);
@@ -34,6 +35,7 @@ test('a note leads to a task and back, and names a file and a picture that are o
   await fakeHub(page, { linkedFiles: false });
   await openPath(page);
   const point = page.locator('li[data-point="async"]');
+  await unfold(page, 'async');
   const files = point.getByTestId('pc-files');
   await expect(files).toContainText('Literatur/02_Programming/Rust/');
   await expect(files).toContainText('page 68');
@@ -50,6 +52,9 @@ test('a note leads to a task and back, and names a file and a picture that are o
   await point.getByRole('link', { name: 'Rustlings' }).click();
   await expect(page.locator('li[data-point="rustlings"]')).toBeFocused();
   await expect(page.locator('li[data-point="rustlings"]')).toBeInViewport();
+  // the point it leads to is unfolded, the one before folded
+  await expect(page.locator('li[data-point="rustlings"]').getByTestId('point-line')).toHaveAttribute('aria-expanded', 'true');
+  await unfold(page, 'async');
 
   await point.getByRole('link', { name: 'garden/water-the-plants' }).click();
   await expect(page.getByTestId('task-title')).toBeVisible();
@@ -62,6 +67,7 @@ test('an exercise point opens its task as a sheet and is learned with its result
   await open(page);
   await openPath(page);
   const borrow = page.locator('li[data-point="borrow"]');
+  await unfold(page, 'borrow');
   await expect(borrow).toContainText('Übung: Leihen');
   // The block is not shown raw in the list.
   await expect(borrow).not.toContainText('**');
@@ -135,6 +141,7 @@ test('whether "Learned" needs a result is the engine\'s word: without path_needs
   await fakeHub(page, { pathNeedsResult: false });
   await openPath(page);
   const borrow = page.locator('li[data-point="borrow"]');
+  await unfold(page, 'borrow');
   await borrow.getByRole('button', { name: 'Learned' }).click();
   await expect.poll(() => writes(page)).toEqual([{ op: 'node_set', id: 'garden/lernpfad-rust', point: 'borrow', state: 'learned', if_match: 'e1' }]);
   await expect(page.getByTestId('exercise')).toHaveCount(0);
@@ -152,6 +159,7 @@ test('offline, the result of an exercise waits in the queue with its tick and is
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
   const borrow = page.locator('li[data-point="borrow"]');
+  await unfold(page, 'borrow');
   await borrow.getByRole('button', { name: 'Task', exact: true }).click();
   await page.getByTestId('exercise-result').fill('cargo test grün');
   await page.getByTestId('exercise').getByRole('button', { name: 'Save with the result as learned' }).click();

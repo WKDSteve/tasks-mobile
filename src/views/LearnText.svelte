@@ -13,7 +13,7 @@
   import { loadedOf, tapped, type Owner } from '../lib/linked.svelte';
   import { nameOf, placeOf } from '../lib/linkedFiles';
   import { linkedTranslator } from '../lib/linkedTexts';
-  import { pointResult } from '../lib/typed.svelte';
+  import { pointResult, showPoint } from '../lib/typed.svelte';
 
   let { app, t, text, area, headingBase = 1 }: { app: App; t: Translate; text: string; area: string; headingBase?: number } = $props();
 
@@ -36,6 +36,7 @@
   /** To a point of this path: the sheet of an exercise closes, and the focus goes along, so that a key goes on there. */
   async function toPoint(key: string): Promise<void> {
     pointResult.open = false;
+    showPoint(view?.path.id ?? '', key);
     await tick();
     const row = document.querySelector<HTMLElement>(`li[data-point="${CSS.escape(key)}"]`);
     row?.focus({ preventScroll: true });

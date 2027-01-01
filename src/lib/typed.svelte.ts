@@ -25,6 +25,16 @@ export const pointResult = $state<{ path: string; key: string; open: boolean; te
   text: '',
 });
 
+/** What one learning path shows: its part, and the one point that is unfolded. Another path begins anew. */
+export const pathShown = $state<{ path: string; part: string; key: string }>({ path: '', part: 'points', key: '' });
+
+/** Unfold a point of a path; an empty key folds all. */
+export function showPoint(path: string, key: string): void {
+  pathShown.path = path;
+  pathShown.part = 'points';
+  pathShown.key = key;
+}
+
 /** The text typed for the minutes of `meeting` (empty for another meeting than the one typed for). */
 export function lineFor(meeting: string): string {
   return minutesLine.meeting === meeting ? minutesLine.text : '';

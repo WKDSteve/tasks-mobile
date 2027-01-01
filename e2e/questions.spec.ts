@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test, showPart } from './fixtures';
 
 // The question cards of the learning paths on the phone: what is due is the engine's word, the answer to compare with
 // is not in the page before "Compare", what is typed never leaves it, and only "knew it" or not is sent, at once.
@@ -15,7 +15,11 @@ const answers = (page: Page) => page.evaluate(() => (window as unknown as { __fa
 const card = (page: Page) => page.getByTestId('question-card');
 const known = (page: Page) => page.getByTestId('question-known');
 const missed = (page: Page) => page.getByTestId('question-missed');
-const learn = (page: Page) => openArea(page, 'learn');
+/** The part of the question cards on Learn, where there is one. */
+async function learn(page: Page, offered = true): Promise<void> {
+  await openArea(page, 'learn');
+  if (offered) await showPart(page, 'learn', 'questions');
+}
 
 /** An ISO day `n` days from today as the page writes it in English. */
 const day = (n: number) => {
@@ -33,7 +37,7 @@ async function openCards(page: Page): Promise<void> {
 test('a due question: answered first, compared, its choice sent alone and changed the same day', async ({ page }) => {
   await open(page);
   await learn(page);
-  const tile = page.getByRole('region', { name: 'Question cards' });
+  const tile = page.getByRole('tabpanel', { name: /^Questions/ });
   await expect(tile).toContainText('2 questions are due today.');
   await tile.getByRole('button').click();
   await page.getByTestId('questions-start').click();
@@ -219,8 +223,9 @@ test('an engine without questions shows nothing of them; a hub that keeps them o
 
   await fakeHub(page, { questionEngine: false });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
-  await learn(page);
-  await expect(page.getByTestId('learn-all-paths')).toBeVisible();
+  await learn(page, false);
+  await expect(page.locator('#learn-tab-next')).toBeVisible();
+  await expect(page.locator('#learn-tab-questions')).toHaveCount(0);
   await expect(page.getByTestId('learn-questions')).toHaveCount(0);
 });
 
@@ -294,7 +299,7 @@ test.describe('in German', () => {
   test('the card speaks German', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
-    await openArea(page, 'learn');
+    await learn(page);
     await expect(page.getByTestId('learn-questions')).toContainText('Heute sind 2 Fragen fällig.');
     await page.getByTestId('learn-questions-open').click();
     await page.getByRole('button', { name: 'Fällige Fragen beantworten' }).click();

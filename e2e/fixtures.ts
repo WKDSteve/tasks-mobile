@@ -189,3 +189,17 @@ export async function taskPart(page: Page, part: 'text' | 'questions' | 'remind'
   await tab.click();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
+
+/** Shows a part of a view that has tabs (`name` of its PartTabs). */
+export async function showPart(page: Page, name: string, part: string): Promise<void> {
+  const tab = page.locator(`#${name}-tab-${part}`);
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/** Unfolds a point of the learning path that is open (one at a time). */
+export async function unfold(page: Page, point: string): Promise<void> {
+  const line = page.locator(`li[data-point="${point}"]`).getByTestId('point-line');
+  if ((await line.getAttribute('aria-expanded')) !== 'true') await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+}

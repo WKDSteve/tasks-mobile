@@ -48,6 +48,10 @@
     background: var(--surface);
     border-block: 1px solid var(--line);
   }
+  .tabs:first-child,
+  :global(.flat-head) + .tabs {
+    border-top: 0;
+  }
   @supports (scrollbar-width: none) {
     .tabs {
       scrollbar-width: none;

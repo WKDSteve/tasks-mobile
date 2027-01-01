@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets as small, test, go } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets as small, test, go, showPart, unfold } from './fixtures';
 
 // MUI-02: every control of every screen is at least 44 px high and wide, and nothing is offered by hover or key only.
 // A link inside a sentence is not a target of its own (WCAG 2.5.8, inline); a tick or a radio counts with its label.
@@ -87,19 +87,29 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await look(page, 'capture', 'textarea, input');
 
   await home(page, 'Learn');
-  await look(page, 'learn', '[data-testid="learn-all-paths"]');
+  await look(page, 'learn', '[data-testid="learn-steps"]');
+  await showPart(page, 'learn', 'figures');
+  await look(page, 'learn-figures', '[data-testid="learn-live"]');
+  await showPart(page, 'learn', 'questions');
+  await look(page, 'learn-questions', '[data-testid="learn-questions-open"]');
   await page.getByTestId('learn-questions-open').click();
   await look(page, 'questions', '[data-testid="questions-start"]');
   await page.getByTestId('questions-start').click();
   await page.getByTestId('question-compare').click();
   await look(page, 'question-card', '[data-testid="question-known"]');
   await home(page, 'Learn');
-  await page.getByTestId('learn-all-paths').click();
+  await go(page, 'paths');
   await look(page, 'paths', '[data-testid="paths"]');
   await page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click();
   await look(page, 'path', '[data-testid="path-title"]');
+  for (const point of ['book', 'async', 'rustlings']) {
+    await unfold(page, point);
+    await look(page, `path-${point}`);
+  }
+  await page.getByTestId('point-more').click();
+  await look(page, 'path-more');
   await home(page, 'Learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await look(page, 'pathmap', '[data-boxitem]');
   await page.getByRole('button', { name: 'As list' }).click();
   await look(page, 'pathmap-list');

@@ -21,7 +21,7 @@ import { contactOp, type ContactForm, type ContactProblem } from './contactForm'
 import { localDay } from './today';
 import { addDays } from './dayGrid';
 import { oneLine, RESULT_MAX } from './exercise';
-import { pointReason, pointResult } from './typed.svelte';
+import { pointReason, pointResult, showPoint } from './typed.svelte';
 import type { RemindPatch } from './remind';
 import type { CacheStore } from 'appkit-ui/cache';
 import type { CaptureKind, CodePlace, ConfirmRequest, ContactBrief, ContactDetail, DonePreview, ListBrief, ListDetail, ListEntry, LearnSeries, LearnStep, MeetingBrief, MeetingDetail, MilestoneDetail, Op, PathBrief, PathDetail, PathMapData, PathPoint, PointState, Status, TaskBrief, TaskDetail, TestingRun, VaultView } from './types';
@@ -1372,6 +1372,7 @@ export class App {
     }
     pointReason.state = null;
     pointResult.open = true;
+    showPoint(step.path, step.key);
     await this.openPath(brief);
   }
 

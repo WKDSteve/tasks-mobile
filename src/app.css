@@ -129,6 +129,11 @@ label {
   -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
+/* A link has the color of the app, read and unread. */
+a {
+  color: var(--accent);
+}
+
 /* Headings do not leave a single word on the last line. A browser that does not know it breaks the line as ever. */
 h1,
 h2,
@@ -167,4 +172,60 @@ a.hit {
   display: inline-block;
   min-height: 44px;
   padding-block: 10px;
+}
+
+/* A view from edge to edge: its parts are told apart by lines, not by boxes (MUI-09). */
+.flat {
+  margin: -8px -16px 0;
+}
+.flat-head {
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.flat-head > h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.flat-head > p {
+  margin: 4px 0 0;
+}
+.flat-back {
+  display: block;
+  width: 100%;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: left;
+}
+.flat-back + .flat-head {
+  padding-top: 0;
+}
+.flat-pad {
+  margin: 0;
+  padding: 12px 16px;
+}
+.flat-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.flat-rows > li {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.flat-rows > li > button {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 10px 16px;
+  text-align: left;
+}
+.flat-rows > li > button:focus-visible {
+  outline-offset: -3px;
 }

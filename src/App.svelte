@@ -66,6 +66,8 @@
       ? t('nav.queue')
       : app.screen === 'task'
         ? areaText(lang, 'task')
+        : app.screen === 'learn'
+          ? areaText(lang, 'area.learn')
         : app.place.view === 'today'
           ? areaText(lang, 'home')
           : areaText(lang, `view.${app.place.view}`),

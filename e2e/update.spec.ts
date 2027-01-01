@@ -221,7 +221,7 @@ test('a screen whose file the hub no longer has: the sentence, and the notice of
   await opened(page, hub, url);
   hub.newer = true;
   await openArea(page, 'learn');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(page.getByTestId('screen-load-failed')).toBeVisible();
   await expect(page.getByTestId('update')).toContainText('A new version of the app is there.');
   await page.getByTestId('update-reload').click();
@@ -237,7 +237,7 @@ test('a screen that could not be loaded without the hub: the notice comes as soo
   await fakeHub(page, { offline: true });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
-  await page.getByTestId('learn-pathmap').click();
+  await go(page, 'map');
   await expect(page.getByTestId('screen-load-failed')).toBeVisible();
   await expect(page.getByTestId('update')).toBeEmpty();
   await fakeHub(page, { offline: false });

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets, test, go, taskPart } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test, go, taskPart, showPart } from './fixtures';
 
 // The way "Mirror", as far as the page goes today: the PC leaves the released areas at a place the phone reaches, the
 // phone leaves its changes there as wishes, and only the PC's result ends one. The mirror is the fake one of the fake
@@ -118,8 +118,9 @@ test('Today, the list, a task, the meetings, the contacts and the learning paths
   await expect(page.getByTestId('mailto').first()).toBeVisible();
   await openArea(page, 'learn');
   await expect(page.getByTestId('learn-steps')).toBeVisible();
+  await showPart(page, 'learn', 'figures');
   await expect(page.getByTestId('learn-note')).toHaveText('This is not in the mirror.');
-  await page.getByTestId('learn-all-paths').click();
+  await go(page, 'paths');
   await page.getByTestId('paths').getByRole('button').first().click();
   await expect(page.getByTestId('points')).toBeVisible();
 });
