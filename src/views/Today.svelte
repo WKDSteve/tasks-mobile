@@ -110,7 +110,7 @@
 {/snippet}
 
 {#snippet meetingRows()}
-  <div class="meetings"><MeetingList {app} {t} limit={3} bare /></div>
+  <MeetingList {app} {t} limit={3} bare />
 {/snippet}
 
 {#snippet decideRows()}
@@ -271,9 +271,6 @@
   }
   li + li > .step {
     border-top: 1px solid var(--line);
-  }
-  .meetings {
-    padding: 0 16px;
   }
   .none,
   .pad {

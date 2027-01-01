@@ -24,7 +24,7 @@
     day === app.day ? t('meetings.today') : weekdayText(day);
 </script>
 
-<section aria-labelledby="meetings-title" data-testid="meetings">
+<section aria-labelledby="meetings-title" data-testid="meetings" class:bare>
   <h2 id="meetings-title" class:visually-hidden={bare}>{t('meetings.title')}</h2>
   {#if app.meetings === null}
     <p class="muted">{t('meetings.unread')}</p>
@@ -84,6 +84,30 @@
     gap: 2px 8px;
     text-align: left;
     padding: 10px 12px;
+  }
+  /* On the start page: flat rows from edge to edge, as the tasks above them. */
+  .bare ul {
+    gap: 0;
+    margin: 0;
+  }
+  .bare li:not(:first-child) {
+    border-top: 1px solid var(--line);
+  }
+  .bare .row {
+    border: 0;
+    border-radius: 0;
+    padding-inline: 16px;
+  }
+  .bare .title {
+    font-weight: 400;
+  }
+  .bare .day {
+    margin: 0;
+    padding: 4px 16px;
+    font-size: 0.85rem;
+  }
+  .bare :global(p) {
+    margin-inline: 16px;
   }
   .when {
     font-variant-numeric: tabular-nums;
