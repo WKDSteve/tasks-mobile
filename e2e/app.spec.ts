@@ -360,3 +360,19 @@ test('notices are offered under Waiting with what the browser says about them', 
   await expect(page.getByTestId('push-state')).toContainText(permission === 'denied' ? 'Blocked in the browser' : 'Off.');
   await expect(push.getByRole('button', { name: 'Turn notifications on' })).toHaveCount(permission === 'denied' ? 0 : 1);
 });
+
+test('the start page: three numbers, sections that fold and stay so', async ({ page }) => {
+  await open(page);
+  await go(page, 'today');
+  await expect(page.locator('[data-tile="due"] strong')).toHaveText('3');
+  const next = page.locator('details[data-sec="next"]');
+  const counts = page.locator('details[data-sec="counts"]');
+  await expect(next).toHaveAttribute('open', '');
+  await expect(counts).not.toHaveAttribute('open', '');
+  await next.locator('summary').click();
+  await counts.locator('summary').click();
+  await page.reload();
+  await expect(page.getByTestId('today-tiles')).toBeVisible();
+  await expect(next).not.toHaveAttribute('open', '');
+  await expect(counts).toHaveAttribute('open', '');
+});

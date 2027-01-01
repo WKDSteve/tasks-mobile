@@ -40,7 +40,7 @@ async function setUp(page: Page): Promise<void> {
   await nav(page, /^Waiting/);
   await page.getByTestId('mirror-use').click();
   await expect(status(page)).toContainText('Mirror · as of');
-  await expect(page.getByTestId('today-counts')).toBeVisible();
+  await expect(page.getByTestId('today-tiles')).toBeVisible();
 }
 
 async function capture(page: Page, title: string): Promise<void> {
@@ -112,7 +112,7 @@ test('Today, the list, a task, the meetings, the contacts and the learning paths
   await page.getByTestId('meetings').locator('[data-meeting="garden/zaun-besprechen"]').click();
   await expect(page.getByTestId('minutes-line')).toBeVisible();
   await nav(page, 'Today');
-  await page.getByTestId('open-contacts').click();
+  await go(page, 'contacts');
   await page.locator('[data-contact="garden/anna-berger"]').click();
   await expect(page.getByTestId('contact-name')).toBeVisible();
   await expect(page.getByTestId('mailto').first()).toBeVisible();

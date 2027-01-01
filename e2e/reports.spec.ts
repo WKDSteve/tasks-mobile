@@ -1,13 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, smallTargets, test } from './fixtures';
+import { expect, fakeHub, open, smallTargets, test, go } from './fixtures';
 
 // The reports on the phone: the list of the shown areas (a report of a private area never reaches the page), the reader
 // with its table, the references the phone can open, and what the page says with an older hub.
 
 test('lists the reports newest first, filters them, and reads one with its references', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-reports').click();
+  await go(page, 'read');
   const list = page.getByTestId('reports').locator('[data-report]');
   await expect(list).toHaveCount(3);
   await expect(list.first()).toHaveAttribute('data-report', 'kitchen/2026-12-01_oven');
@@ -52,7 +52,7 @@ test('lists the reports newest first, filters them, and reads one with its refer
 
 async function openBeds(page: Page): Promise<void> {
   await open(page, '/', 'start');
-  await page.getByTestId('open-reports').click();
+  await go(page, 'read');
   await page.locator('[data-report="garden/2026-11-02_beds"]').click();
 }
 const placeAt = (page: Page, at: string) => page.getByTestId('report-text').getByRole('button', { name: at });
@@ -133,13 +133,13 @@ test('says why a recording cannot be played, and another report starts without t
 test('says when the hub gives the phone no reports', async ({ page }) => {
   await open(page, '/', 'start');
   await fakeHub(page, { reportRoute: false });
-  await page.getByTestId('open-reports').click();
+  await go(page, 'read');
   await expect(page.getByTestId('reports-refused')).toBeVisible();
 });
 
 test('a read that fails when the phone reads again leaves what was read, and a refusal takes it away', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-reports').click();
+  await go(page, 'read');
   const list = page.getByTestId('reports').locator('[data-report]');
   await expect(list).toHaveCount(3);
   await page.getByTestId('reports-search').fill('beds');

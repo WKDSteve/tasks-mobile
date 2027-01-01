@@ -155,7 +155,7 @@ test('says that a new version is there and reloads only on the button; what is t
   }
 
   await go(page, 'today');
-  await page.getByTestId('open-contacts').click();
+  await go(page, 'contacts');
   await page.getByTestId('contact-new').click();
   await page.getByTestId('contact-field-name').fill('Cora Roth');
 
@@ -175,7 +175,7 @@ test('says that a new version is there and reloads only on the button; what is t
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByLabel('Title')).toHaveValue('Half a thought');
   await go(page, 'today');
-  await page.getByTestId('open-contacts').click();
+  await go(page, 'contacts');
   await page.getByTestId('contact-new').click();
   await expect(page.getByTestId('contact-field-name')).toHaveValue('Cora Roth');
   expect(problems).toEqual([]);

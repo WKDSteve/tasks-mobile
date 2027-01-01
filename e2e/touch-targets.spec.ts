@@ -21,16 +21,16 @@ const home = async (page: Page, name: 'Today' | 'List' | 'New' | 'Learn') => {
 
 test('every target of every screen is at least 44 px', async ({ page }) => {
   await open(page, '/', 'start');
-  await look(page, 'today', '[data-testid="today-counts"]');
+  await look(page, 'today', '[data-testid="today-tiles"]');
 
   // the short report of the PC, where the hub offers it
   await page.evaluate(() => ((window as unknown as { __fakeHub: { briefOn: boolean } }).__fakeHub.briefOn = true));
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
-  await page.getByTestId('open-brief').click();
+  await go(page, 'brief');
   await look(page, 'brief', 'h2');
   await home(page, 'Today');
 
-  await page.getByTestId('open-contacts').click();
+  await go(page, 'contacts');
   await look(page, 'contacts', '[data-testid="contacts"]');
   await page.locator('[data-contact="garden/anna-berger"]').click();
   await look(page, 'contact', '[data-testid="contact-name"]');
@@ -38,11 +38,11 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await look(page, 'contactform', '[data-testid="contact-save"]');
 
   await home(page, 'Today');
-  await page.getByTestId('open-worktime').click();
+  await go(page, 'clock');
   await look(page, 'worktime', '[data-testid="worktime-now"]');
 
   await home(page, 'Today');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   await look(page, 'checklists', '[data-list]');
   await page.locator('[data-list="_list-einkauf"]').click();
   await look(page, 'checklist', '[data-testid="list-add"]');
@@ -58,7 +58,7 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await look(page, 'meetings');
 
   await home(page, 'Today');
-  await page.getByTestId('open-reports').click();
+  await go(page, 'read');
   await look(page, 'reports', '[data-testid="reports"]');
   await page.getByTestId('reports').locator('[data-report]').first().click();
   await look(page, 'report', '[data-testid="report-title"]');

@@ -40,6 +40,7 @@
       if (area === 'tasks') {
         if (app.hasWorkOrder) items.push(screen('workorder', t('order.title')));
         items.push(screen('taskcalendar', t('calendar.title')));
+        if (app.briefOffered) items.push(screen('brief', t('nav.brief')));
         const decide = items.find((i) => i.id === 'decide');
         if (decide) decide.count = app.decisionCount ?? undefined;
       }

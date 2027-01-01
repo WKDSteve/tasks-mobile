@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, hubBackAndSend, open, test } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, test, go } from './fixtures';
 
 // The lists on the phone: only the lists the hub releases are there (a private one, and one whose class is no known word,
 // are in no part of the page), an entry is added and ticked at once, and the page is free of axe violations.
 test('the lists: the released ones are shown, a private one and one with a broken class are nowhere', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   const lists = page.getByTestId('lists');
   await expect(lists.locator('[data-list="_list-einkauf"]')).toBeVisible();
   await expect(lists.locator('[data-list="_list-ideen"]')).toBeVisible();
@@ -18,7 +18,7 @@ test('the lists: the released ones are shown, a private one and one with a broke
 
 test('an entry is added, ticked and shown again from the hub', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   await page.locator('[data-list="_list-einkauf"]').click();
   await expect(page.getByTestId('list-title')).toContainText('Einkauf');
   await page.getByTestId('list-line').fill('Eier');
@@ -35,7 +35,7 @@ test('an entry is added, ticked and shown again from the hub', async ({ page }) 
 
 test('a tick stays while the list is read again, however slow the hub is', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   await page.locator('[data-list="_list-einkauf"]').click();
   const box = page.locator('input[data-entry]:not(:checked)').first();
   const entry = await box.getAttribute('data-entry');
@@ -64,7 +64,7 @@ test('a tick stays while the list is read again, however slow the hub is', async
 
 test('without the PC an entry and a tick wait in sight and go out when it is back', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   await page.locator('[data-list="_list-einkauf"]').click();
   await expect(page.getByTestId('list-title')).toContainText('Einkauf');
   await fakeHub(page, { offline: true });
@@ -138,7 +138,7 @@ test('after a restart without the PC the titles of the lists are there, and an e
     });
   });
   await open(page, '/', 'start');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   await expect(page.locator('[data-list="_list-einkauf"]')).toBeVisible();
   // The list is shown before its copy is written: the restart comes after that.
   await expect
@@ -162,7 +162,7 @@ test('after a restart without the PC the titles of the lists are there, and an e
   await page.evaluate(() => sessionStorage.setItem('away', '1'));
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   await page.locator('[data-list="_list-einkauf"]').click();
   await page.getByTestId('list-line').fill('Eier');
   await page.getByTestId('list-add').click();
@@ -174,7 +174,7 @@ test('after a restart without the PC the titles of the lists are there, and an e
 
 test('an older hub that takes no id: the entry stays with its reason, its words can be copied, and it can be sent again', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-lists').click();
+  await go(page, 'checklists');
   await page.locator('[data-list="_list-einkauf"]').click();
   await page.evaluate(() => {
     (window as unknown as { __fakeHub: { noEntryIds: boolean } }).__fakeHub.noEntryIds = true;

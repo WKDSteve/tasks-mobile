@@ -11,7 +11,7 @@
 </script>
 
 {#if app.screen === 'today'}
-  <Today {app} {t} />
+  <Today {app} {t} {lang} />
 {:else if app.screen === 'capture'}
   <Capture {app} {t} />
 {:else if app.screen === 'decisions'}

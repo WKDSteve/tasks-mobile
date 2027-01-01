@@ -1,12 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test } from './fixtures';
+import { expect, open, test, go } from './fixtures';
 
 // The contacts on the phone: the areas it shows (a contact of a private area never reaches the page), one contact with
 // its numbers as `tel:` and its addresses as `mailto:` links where the hub gave them, none where it did not, and the
 // form that writes a new contact and a change through the queue (MOB-07). No address and no number is in a notice.
 test('the contacts: a public one is called and mailed, an internal one has no data, a private one is not there', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-contacts').click();
+  await go(page, 'contacts');
   const list = page.getByTestId('contacts');
   await expect(list.locator('[data-contact="garden/anna-berger"]')).toBeVisible();
   await expect(list.locator('[data-contact="kitchen/ben-huber"]')).toBeVisible();
@@ -34,7 +34,7 @@ test('the contacts: a public one is called and mailed, an internal one has no da
 
 test('a contact is made and changed through the form; a bad address is a problem of the field', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByTestId('open-contacts').click();
+  await go(page, 'contacts');
   await page.getByTestId('contact-new').click();
   await page.getByTestId('contact-area').selectOption('garden');
   await page.getByTestId('contact-field-name').fill('Cora Roth');

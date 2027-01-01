@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, test } from './fixtures';
+import { expect, fakeHub, open, openArea, test, go } from './fixtures';
 
 // "Work from now" and "End now": the press counts with its time, with and without the PC, and the time that runs is in
 // sight. The clock of the page stands still, so no test meets the end of a minute or of the day.
@@ -13,7 +13,7 @@ const entries = (page: Page) =>
 async function start(page: Page, h: number, m: number): Promise<void> {
   await page.clock.setFixedTime(at(h, m));
   await open(page, '/', 'start');
-  await page.getByTestId('open-worktime').click();
+  await go(page, 'clock');
   await expect(page.getByTestId('worktime-now')).toBeVisible();
 }
 
@@ -142,7 +142,7 @@ test('a beginning that arrived while the view was closed is not told as no work 
   await expect.poll(() => entries(page)).toHaveLength(1);
   await expect(page.getByTestId('queue-count')).toHaveCount(0);
   await connection(page, true);
-  await page.getByTestId('open-worktime').click();
+  await go(page, 'clock');
   await expect(page.getByTestId('worktime-now')).toContainText('not read here yet');
 });
 
@@ -150,7 +150,7 @@ test('an older hub: the page says so and offers nothing', async ({ page }) => {
   await page.clock.setFixedTime(at(9, 0));
   await open(page, '/', 'start');
   await page.evaluate(() => ((window as unknown as { __fakeHub: { worktimeRoute: boolean } }).__fakeHub.worktimeRoute = false));
-  await page.getByTestId('open-worktime').click();
+  await go(page, 'clock');
   await expect(page.getByTestId('worktime-refused')).toBeVisible();
   await expect(begin(page)).toHaveCount(0);
 });
@@ -160,7 +160,7 @@ test('a phone that may only read sees the time and gets no button to press', asy
   await open(page, '/', 'start');
   await fakeHub(page, { deviceLevel: 'read' });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
-  await page.getByTestId('open-worktime').click();
+  await go(page, 'clock');
   await expect(page.getByTestId('worktime-now')).toContainText('may not begin work');
   await expect(begin(page)).toBeDisabled();
 });

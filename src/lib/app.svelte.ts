@@ -1213,6 +1213,11 @@ export class App {
     await Promise.all([this.readSteps(), this.readSeries()]);
   }
 
+  /** The next learning steps for the start page; a hub without the paths is not asked. */
+  async readHomeLearning(): Promise<void> {
+    if (this.hasPaths) await this.readSteps();
+  }
+
   private async readSteps(): Promise<void> {
     const source = await this.online();
     if (!source) return;

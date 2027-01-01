@@ -95,7 +95,7 @@ symbol opens the list.
   open them: `https://<your-pc>/m/#area=office&view=contacts`. `#area=office` alone is the first target. What a
   notice or a shortcut of the app opens goes before the area used last. The Android app has no address; it keeps the area.
 - What the PC does not have is not offered: without learning paths there is no **Learn**, without the work time no
-  **Clock**. An address that names such a target opens the first one of its area, else **Today**.
+  **Clock**. An address that names such a target opens the first one of its area, else **Home**.
 
 ## 4. Offline
 
@@ -131,7 +131,7 @@ kept over the reload (open the form again to see them). Where something else is 
 contact, a reminder or a running voice note, the bar says that it would be lost and asks once more.
 
 **Update automatically** (under **Waiting**, off at first; the bar names it once) lets the app take the newer page without
-a tap: when you open it, come back to it or leave it, only on **Today**, and only while nothing is typed, sent or
+a tap: when you open it, come back to it or leave it, only on **Home**, and only while nothing is typed, sent or
 recorded and no dialog is open. Otherwise the bar asks as before. Afterwards the app says that it has updated itself. Each
 version is tried once: if it does not arrive, the bar asks. The choice is kept on this phone. It takes what the PC serves; the
 hub on the PC is updated there.
@@ -221,7 +221,7 @@ tasks-hub phone export tasks-export.json
 It holds the areas of the class `public` or `internal` only (a private area, or one without a class, is not in it at
 all), the tasks and what the engine would take next, and the time it was written. Copy the file to the phone (a synced
 folder, a cable, a cloned repository) and open it under **Waiting** (or on the pairing screen): **Open an export file**.
-The page refuses a file that holds anything of another class, or that is older than 14 days. It shows *Today* and the
+The page refuses a file that holds anything of another class, or that is older than 14 days. It shows *Home* and the
 list with "From a file: as of ...", read only: creating, changing and finishing say that they need the PC. Once the
 phone is paired and reaches the hub, the hub's list takes the place of the file.
 
@@ -232,13 +232,13 @@ page (the transport, and what carries the wishes out on the PC) are not there. I
 the fake build (`pnpm build:fake`). What it does there:
 
 **Set up the mirror** under **Waiting** (or on the pairing screen) makes the page read the last state the PC left at a
-place both reach. The status bar says from when it is, however old. *Today*, the list, a task, meetings, contacts and
+place both reach. The status bar says from when it is, however old. *Home*, the list, a task, meetings, contacts and
 learning paths come from it; what it does not hold is said, not shown as empty. The page refuses the whole document when
 any part of it names an area of another class.
 
 A new task, an answer, a status, a reminder, a line of the minutes, a contact and a learning point are kept on the phone as
 wishes. After something new the page asks **Saved. Send now?** (**Send** or **Later**; no question without a network);
-**Send n wishes** on *Today* sends the rest, and **Always send at once** under **Waiting** does it without asking.
+**Send n wishes** on *Home* sends the rest, and **Always send at once** under **Waiting** does it without asking.
 *Sent* is not done: the wish stays under **Waiting** until the PC answered. A conflict shows what the PC has now and
 overwrites nothing. Two changes of the same task before the PC answered: the second is likely a conflict, and the page
 says so. Dropping a sent wish takes it off the list only; the PC may still carry it out.
@@ -394,7 +394,7 @@ reached and gives the phone the decisions; answering needs the level *change*.
 
 ## 13. Work time
 
-**Today** › **Work time** has two buttons. **Work from now** begins an entry of the chosen area at the time of the press;
+The menu, **Office** › **Clock**, has two buttons. **Work from now** begins an entry of the chosen area at the time of the press;
 the time that runs then stands there large, and **End now** ends it. Below are the times of today and what they come to together (a time two
 entries share counts once; areas that stay on the PC are not in it). The entry is in the
 work time of the PC like one made there.

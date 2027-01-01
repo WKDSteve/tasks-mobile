@@ -8,7 +8,7 @@
   import type { MeetingBrief } from '../lib/types';
   import { originalTime } from '../lib/zones';
 
-  let { app, t, limit }: { app: App; t: Translate; limit?: number } = $props();
+  let { app, t, limit, bare = false }: { app: App; t: Translate; limit?: number; bare?: boolean } = $props();
 
   const shown = $derived(limit === undefined ? (app.meetings ?? []) : (app.meetings ?? []).slice(0, limit));
   const days = $derived.by(() => {
@@ -25,7 +25,7 @@
 </script>
 
 <section aria-labelledby="meetings-title" data-testid="meetings">
-  <h2 id="meetings-title">{t('meetings.title')}</h2>
+  <h2 id="meetings-title" class:visually-hidden={bare}>{t('meetings.title')}</h2>
   {#if app.meetings === null}
     <p class="muted">{t('meetings.unread')}</p>
   {:else if app.meetings.length === 0}
