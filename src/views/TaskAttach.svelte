@@ -67,7 +67,7 @@
   });
 </script>
 
-<section class="attach" aria-labelledby="attach-title" data-testid="task-attach">
+<section aria-labelledby="attach-title" data-testid="task-attach">
   <h3 id="attach-title">{at('title')}</h3>
   <div class="actions">
     <input bind:this={photoInput} class="hidden-input" type="file" accept="image/*" tabindex="-1" aria-hidden="true" onchange={picked} data-testid="task-photo-input" />
@@ -103,9 +103,6 @@
 </section>
 
 <style>
-  .attach {
-    margin-top: 14px;
-  }
   h3 {
     margin-bottom: 4px;
   }
