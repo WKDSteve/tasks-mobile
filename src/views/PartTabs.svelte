@@ -44,10 +44,14 @@
     position: relative;
     display: flex;
     overflow-x: auto;
-    scrollbar-width: none;
     padding-inline: 6px;
     background: var(--surface);
     border-block: 1px solid var(--line);
+  }
+  @supports (scrollbar-width: none) {
+    .tabs {
+      scrollbar-width: none;
+    }
   }
   button {
     position: relative;
