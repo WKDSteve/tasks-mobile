@@ -76,12 +76,13 @@
   }
 </script>
 
-<p><button onclick={() => (app.screen = app.returnTo)}>← {t('task.back')}</button></p>
+<div class="page">
+<button class="back" onclick={() => (app.screen = app.returnTo)}>← {t('task.back')}</button>
 
 {#if task}
   <article>
     <h2 class="untrusted" data-testid="task-title">{markHidden(task.title)}</h2>
-    <p class="muted">{task.area}{#if task.status} · {t(`status.${shownStatus(task)}` as TextKey)}{/if}</p>
+    <p class="muted facts" data-testid="task-facts">{#if task.prio !== null}<strong data-prio={task.prio}>P{task.prio}</strong>{/if}<span>{task.area}</span>{#if task.status}<span class="pill" data-pill={shownStatus(task)}>{t(`status.${shownStatus(task)}` as TextKey)}</span>{/if}</p>
     {#if task.claim}{#await import('./ClaimLine.svelte') then line}<line.default claim={task.claim} />{:catch}{/await}{/if}
     {#if touched.length > 0}
       <p class="muted untrusted" data-testid="task-touches">{t('task.touches', { plans: markHidden(touched.join(', ')) })}</p>
@@ -107,12 +108,51 @@
         <button disabled={app.busy || chosen === '' || chosen === task.status} onclick={() => chosen !== '' && void app.setStatus(task, chosen)}>
           {t('task.set')}
         </button>
-        <button disabled={app.busy} onclick={() => void app.askFinish(task)}>{t('task.done')}</button>
+        <button class="finish" disabled={app.busy} onclick={() => void app.askFinish(task)}>{t('task.done')}</button>
       </div>
+    {/if}
 
+    {#if app.detail}
+      {#if app.detail.questions.length > 0}
+        <h3>{t('task.questions')}</h3>
+        {#if !app.may('create')}
+          <p class="muted" data-testid="no-answer">{t('rights.answer_none', { level: app.level ?? '' })}</p>
+        {/if}
+        {#each app.detail.questions as q (q.n)}
+          <fieldset>
+            <legend class="untrusted">{markHidden(q.title)}{#if q.answered} · <span class="ok">{t('task.answered')}</span>{/if}</legend>
+            {#each q.options as o (o.n)}
+              <button
+                class="option"
+                class:chosen={o.chosen}
+                disabled={app.busy || q.key === null || o.chosen || !app.may('create')}
+                onclick={() => q.key !== null && void app.answer(task, q.key, o.n)}
+              >
+                <span class="untrusted">{markHidden(o.text)}</span>{#if o.recommended}{' '}<span class="muted">({t('task.recommended')})</span>{/if}
+              </button>
+            {/each}
+          </fieldset>
+        {/each}
+      {/if}
+      {#if app.detail.body.trim() !== ''}
+        <div class="body untrusted" data-testid="task-body">{markHidden(app.detail.body)}</div>
+      {/if}
+      {#if app.detail.bodyTruncated}
+        <p class="muted">{t('task.body_cut')}</p>
+      {/if}
+      {#if app.detail.linked.length > 0}
+        {#await import('./LinkedFiles.svelte') then files}<files.default {app} id={task.id} files={app.detail.linked} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+      {/if}
+    {/if}
+
+    {#if task.status !== 'done' && app.may('change')}
       <!-- The reminder: a day, and a time only with a day (the engine refuses a time alone; the page does not offer it). -->
+      <details data-sec="remind">
+        <summary>
+          <span class="head" id="remind-title">{t('remind.title')}</span>
+          {#if task.remind}<span class="muted">{[dayText(task.remind), task.remindAt].filter(Boolean).join(', ')}</span>{/if}
+        </summary>
       <form class="remind" aria-labelledby="remind-title" data-testid="remind" onsubmit={saveRemind}>
-        <h3 id="remind-title">{t('remind.title')}</h3>
         <p role="status" data-testid="remind-now">
           {#if task.remind}{t(task.remindAt ? 'remind.on_day_at' : 'remind.on_day', { day: dayText(task.remind), time: task.remindAt ?? '' })}{:else}{t('remind.none')}{/if}
         </p>
@@ -130,6 +170,7 @@
           {/if}
         </div>
       </form>
+      </details>
       {#if app.mirror}
         <MirrorPart {app} part="files" />
       {:else if !__SHELL__ && !app.fromFile}
@@ -235,59 +276,133 @@
         {/if}
       </section>
     {/if}
-
-    {#if app.detail}
-      {#if app.detail.questions.length > 0}
-        <h3>{t('task.questions')}</h3>
-        {#if !app.may('create')}
-          <p class="muted" data-testid="no-answer">{t('rights.answer_none', { level: app.level ?? '' })}</p>
-        {/if}
-        {#each app.detail.questions as q (q.n)}
-          <fieldset>
-            <legend class="untrusted">{markHidden(q.title)}{#if q.answered} · <span class="ok">{t('task.answered')}</span>{/if}</legend>
-            {#each q.options as o (o.n)}
-              <button
-                class="option"
-                class:chosen={o.chosen}
-                disabled={app.busy || q.key === null || o.chosen || !app.may('create')}
-                onclick={() => q.key !== null && void app.answer(task, q.key, o.n)}
-              >
-                <span class="untrusted">{markHidden(o.text)}</span>{#if o.recommended} <span class="muted">({t('task.recommended')})</span>{/if}
-              </button>
-            {/each}
-          </fieldset>
-        {/each}
-      {/if}
-      {#if app.detail.body.trim() !== ''}
-        <div class="body untrusted" data-testid="task-body">{markHidden(app.detail.body)}</div>
-      {/if}
-      {#if app.detail.bodyTruncated}
-        <p class="muted">{t('task.body_cut')}</p>
-      {/if}
-      {#if app.detail.linked.length > 0}
-        {#await import('./LinkedFiles.svelte') then files}<files.default {app} id={task.id} files={app.detail.linked} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
-      {/if}
-    {/if}
   </article>
 {/if}
+</div>
 
 <style>
-  .remind {
-    margin-top: 14px;
+  /* Flat, from edge to edge as the start page: the parts are told apart by lines, not by boxes. */
+  .page {
+    margin: -8px -16px 0;
   }
-  .remind h3 {
-    margin-bottom: 4px;
+  .back {
+    border: 0;
+    background: none;
+    color: var(--muted);
+    padding-inline: 16px;
+  }
+  article > :global(*) {
+    padding-inline: 16px;
+  }
+  article > :global(section),
+  article > details {
+    margin: 0;
+    border-top: 1px solid var(--line);
+  }
+  article > :global(section) {
+    padding-block: 12px;
+  }
+  article :global(section > h3),
+  article > h3 {
+    margin: 0 0 8px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  article > h3 {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 6px 0 12px;
+  }
+  [data-prio='1'] {
+    color: var(--bad);
+  }
+  [data-prio='2'] {
+    color: var(--warn);
+  }
+  .pill {
+    padding: 1px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  .pill[data-pill='doing'] {
+    color: var(--accent);
+    border-color: currentColor;
+  }
+  .pill[data-pill='decision'] {
+    color: var(--tertiary);
+    border-color: currentColor;
+  }
+  .pill[data-pill='blocked'] {
+    color: var(--bad);
+    border-color: currentColor;
+  }
+  article > details {
+    padding: 0;
+  }
+  legend {
+    padding: 0;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding-inline: 16px;
+    cursor: pointer;
+  }
+  summary::before {
+    content: '›' / '';
+    width: 0.6em;
+    color: var(--muted);
+  }
+  details[open] > summary::before {
+    transform: rotate(90deg);
+  }
+  summary .head {
+    flex: 1;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  summary .muted {
+    font-size: 0.85rem;
+  }
+  .remind {
+    padding: 0 16px 12px;
   }
   .status {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr auto;
     gap: 8px;
+    padding-bottom: 12px;
+  }
+  .status label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .finish {
+    grid-column: 1 / -1;
   }
   .confirm {
     width: min(92vw, 28rem);
     padding: 12px;
-    border: 2px solid var(--accent);
-    border-radius: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
   }
@@ -300,9 +415,9 @@
     flex-wrap: wrap;
   }
   fieldset {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    margin: 0 0 10px;
+    border: 0;
+    margin: 0 0 12px;
+    padding-block: 0;
     display: grid;
     gap: 6px;
   }
@@ -353,10 +468,8 @@
     padding: 0 6px;
   }
   .body {
-    margin-top: 14px;
-    padding: 12px;
-    border-radius: 10px;
+    padding-block: 12px;
     background: var(--surface);
-    border: 1px solid var(--line);
+    border-top: 1px solid var(--line);
   }
 </style>

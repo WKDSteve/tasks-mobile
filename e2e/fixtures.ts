@@ -182,3 +182,10 @@ export async function go(page: Page, nav: string): Promise<void> {
 export async function openArea(page: Page, area: 'tasks' | 'office' | 'learn'): Promise<void> {
   await go(page, { tasks: 'today', office: 'day', learn: 'next' }[area]);
 }
+
+/** Unfolds the reminder of the task that is shown. */
+export async function openRemind(page: Page): Promise<void> {
+  const part = page.locator('details[data-sec="remind"]');
+  await expect(part).not.toHaveAttribute('open');
+  await part.locator('summary').click();
+}

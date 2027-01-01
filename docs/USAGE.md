@@ -175,7 +175,7 @@ does disconnecting.
 
 ### Setting a reminder
 
-On an open task, **Reminder** shows the reminder it has (`Reminds on 24 Dec 2026 at 09:30`, or `No reminder.`) and
+On an open task, **Reminder** (folded below the text of the task, with the day beside the word; a tap opens it) shows the reminder it has (`Reminds on 24 Dec 2026 at 09:30`, or `No reminder.`) and
 sets it:
 
 - **Day**: the day of the reminder (the date picker of the phone). With a day alone the reminder comes in the one

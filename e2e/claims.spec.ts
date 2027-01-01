@@ -34,7 +34,7 @@ test('a claimed task shows as doing and says who works on it; the status it writ
 
   await row.click();
   await expect(page.getByTestId('task-claim')).toContainText('cdx · box1 (private) · shed, paint · chat Paint the shed · until');
-  await expect(page.getByText(/^garden\s*· doing$/)).toBeVisible();
+  await expect(page.getByTestId('task-facts')).toHaveText(/garden\s*doing$/);
   // The choice of the status is the one of the file: `doing` can still be set, `open` is there already.
   await expect(page.getByLabel('Status')).toHaveValue('open');
   await expect(page.getByRole('button', { name: 'Set status', exact: true })).toBeDisabled();

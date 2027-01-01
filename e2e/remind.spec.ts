@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, test, openRemind } from './fixtures';
 
 // The reminder of a task, set on the phone: a day, and a time only with a day (the engine refuses a time alone).
 
@@ -10,14 +10,28 @@ async function writes(page: import('@playwright/test').Page): Promise<unknown[]>
 test('shows the reminder of a task with its day and time', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="garden/water-the-plants"]').click();
+  await openRemind(page);
   await expect(page.getByTestId('remind-now')).toHaveText('Reminds on Jun 1, 2099 at 09:30.');
   await expect(page.getByLabel('Day', { exact: true })).toHaveValue('2099-06-01');
   await expect(page.getByLabel('Time (optional)')).toHaveValue('09:30');
 });
 
+test('the reminder stands folded below the text of the task, its day and time beside the word', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-id="garden/water-the-plants"]').click();
+  const part = page.locator('details[data-sec="remind"]');
+  await expect(part.locator('summary')).toHaveText(/^Reminder\s*Jun 1, 2099, 09:30$/);
+  await expect(page.getByTestId('remind')).toBeHidden();
+  const text = (await page.getByTestId('task-body').boundingBox())!;
+  const row = (await part.boundingBox())!;
+  expect(row.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+  expect(row.height).toBeLessThan(56);
+});
+
 test('offers a time only with a day, then sets, changes and removes the reminder', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="kitchen/fix-the-tap"]').click();
+  await openRemind(page);
   await expect(page.getByTestId('remind-now')).toHaveText('No reminder.');
   // No day: no time to pick, and nothing to remove.
   await expect(page.getByLabel('Time (optional)')).toHaveCount(0);
@@ -50,6 +64,7 @@ test('offers a time only with a day, then sets, changes and removes the reminder
 test('a hub that takes only the status from a phone: said in words, the form goes back, the write waits to be dropped', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="kitchen/fix-the-tap"]').click();
+  await openRemind(page);
   await fakeHub(page, { statusOnlyHub: true });
   await page.getByLabel('Day', { exact: true }).fill('2026-12-24');
   await page.getByRole('button', { name: 'Save reminder' }).click();
@@ -64,6 +79,7 @@ test('a hub that takes only the status from a phone: said in words, the form goe
 test('the reminder works with thumb and screen reader: 48 px, labels, axe', async ({ page }) => {
   await open(page);
   await page.locator('[data-id="garden/water-the-plants"]').click();
+  await openRemind(page);
   const small = await page.evaluate(() =>
     [...document.querySelectorAll('[data-testid="remind"] button, [data-testid="remind"] input')]
       .map((el) => ({ el: el.outerHTML.slice(0, 60), r: el.getBoundingClientRect() }))
