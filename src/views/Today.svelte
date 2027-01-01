@@ -90,7 +90,7 @@
 {#snippet section(id: SectionId, title: string, side: string | number, body: Snippet)}
   <details data-sec={id} open={isOpen(folds, id)} ontoggle={(e) => keep(id, e.currentTarget.open)}>
     <summary>
-      <h2 id="today-{id}">{title}</h2>
+      <span class="head">{title}</span>
       <span class="muted">{side}</span>
     </summary>
     {@render body()}
@@ -252,13 +252,13 @@
   details[open] > summary {
     border-bottom: 1px solid var(--line);
   }
-  h2 {
+  summary .head {
     flex: 1;
-    margin: 0;
     font-size: 0.9rem;
+    font-weight: 700;
     color: var(--muted);
   }
-  summary span {
+  summary span:not(.head) {
     font-size: 0.85rem;
   }
   .step {

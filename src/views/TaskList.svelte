@@ -95,7 +95,7 @@
       {@const key = group.prio === null ? 'none' : `p${group.prio}`}
       <details data-prio-group={key} open={searching || (folds[key] ?? true)} ontoggle={(e) => keep(key, e.currentTarget.open)}>
         <summary>
-          <h2>{group.prio === null ? areaText(lang, 'noPrio') : `P${group.prio}`}</h2>
+          <span class="head">{group.prio === null ? areaText(lang, 'noPrio') : `P${group.prio}`}</span>
           <span class="muted">{group.tasks.length}</span>
         </summary>
         <ul>
@@ -182,10 +182,10 @@
   details[open] > summary {
     border-bottom: 1px solid var(--line);
   }
-  h2 {
+  summary .head {
     flex: 1;
-    margin: 0;
     font-size: 0.9rem;
+    font-weight: 700;
     color: var(--muted);
   }
   ul {

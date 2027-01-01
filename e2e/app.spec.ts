@@ -367,6 +367,8 @@ test('the start page: three numbers, sections that fold and stay so', async ({ p
   await expect(page.locator('[data-tile="due"] strong')).toHaveText('3');
   const next = page.locator('details[data-sec="next"]');
   const counts = page.locator('details[data-sec="counts"]');
+  // A heading inside a summary is dropped by screen readers: none there, on the start page and in the list.
+  await expect(page.locator('summary :is(h1, h2, h3)')).toHaveCount(0);
   await expect(next).toHaveAttribute('open', '');
   await expect(counts).not.toHaveAttribute('open', '');
   await next.locator('summary').click();
@@ -375,4 +377,10 @@ test('the start page: three numbers, sections that fold and stay so', async ({ p
   await expect(page.getByTestId('today-tiles')).toBeVisible();
   await expect(next).not.toHaveAttribute('open', '');
   await expect(counts).toHaveAttribute('open', '');
+});
+
+test('the groups of the list carry no heading inside their summary', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('details[data-prio-group]').first()).toBeVisible();
+  await expect(page.locator('summary :is(h1, h2, h3)')).toHaveCount(0);
 });
