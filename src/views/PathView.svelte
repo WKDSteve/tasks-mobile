@@ -36,8 +36,10 @@
   const reasonMissing = $derived(attempted && pointReason.text.trim() === '');
 
   // Another path, or another screen: what was loaded for the text is given back.
+  // By its id alone: the same path read again (after a tick) keeps what is loaded.
+  const shownId = $derived(path?.id);
   $effect(() => {
-    void path?.id;
+    void shownId;
     return forget;
   });
 

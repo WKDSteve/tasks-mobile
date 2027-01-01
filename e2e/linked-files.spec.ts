@@ -103,6 +103,10 @@ test('a picture of the text is drawn there once it is loaded', async ({ page }, 
   await tab.waitForLoadState();
   expect(await tab.evaluate(() => document.contentType)).toBe('image/png');
   await tab.close();
+  // The path is read again after a tick: what is loaded stays.
+  await page.locator('li[data-point="book"]').getByRole('button', { name: 'Learned' }).click();
+  await expect(page.locator('li[data-point="book"]')).toHaveAttribute('data-state', 'learned');
+  await expect(picture).toBeVisible();
   // Large, or to save: a drawing is never opened as a page of its own.
   await point.getByRole('button', { name: 'Open the picture: Zustände' }).click();
   await expect(dialogOf(page).getByRole('img', { name: 'states.svg' })).toBeVisible();

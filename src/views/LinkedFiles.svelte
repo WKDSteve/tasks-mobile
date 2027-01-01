@@ -13,8 +13,10 @@
   let { app, id, files }: { app: App; id: string; files: readonly File[] } = $props();
   const lt = linkedTranslator(pageLang() === 'de' ? 'de' : 'en');
 
+  // By its id alone: the same task read again keeps what is loaded.
+  const shownId = $derived(id);
   $effect(() => {
-    void id;
+    void shownId;
     return forget;
   });
 </script>
