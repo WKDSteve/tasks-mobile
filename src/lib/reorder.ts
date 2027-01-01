@@ -26,7 +26,13 @@ export function moveOp(ids: readonly string[], id: string, to: number, area: str
   return { op: 'reorder', id, ...(to < from ? { before: neighbour } : { after: neighbour }), basis: 'work_order', area, if_match: etag };
 }
 
-export type Reordered = { ok: true; writes: number; inverse: ReorderOp | null } | { ok: false; code: string };
+/** The rule that kept a task from a place, as the engine names it, and the task it is about. */
+export interface Refused {
+  rule: 'waits_for' | 'place';
+  task: string;
+}
+
+export type Reordered = { ok: true; writes: number; inverse: ReorderOp | null } | { ok: false; code: string; why?: Refused };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -40,6 +46,15 @@ function inverseOf(v: unknown, of: ReorderOp): ReorderOp | null {
   return { op: 'reorder', id: of.id, ...(near(before) ? { before } : {}), ...(near(after) ? { after } : {}), basis: 'work_order', area: of.area, if_match };
 }
 
+/** The reason the hub passes on; null for one this page does not know or that names no task of the area. */
+function whyOf(details: unknown, of: ReorderOp): Refused | null {
+  if (!isObj(details)) return null;
+  const { key, task } = details;
+  const rule = key === 'waits_for' ? 'waits_for' : key === 'after' || key === 'before' ? 'place' : null;
+  if (rule === null || !isTaskId(task) || !task.startsWith(`${of.area}/`)) return null;
+  return { rule, task };
+}
+
 /** The answer of the hub to the move `of`. */
 export function reordered(doc: unknown, of: ReorderOp): Reordered {
   if (!isObj(doc)) return { ok: false, code: 'shape' };
@@ -49,5 +64,6 @@ export function reordered(doc: unknown, of: ReorderOp): Reordered {
     return { ok: true, writes: typeof writes === 'number' && Number.isInteger(writes) && writes > 0 ? writes : 0, inverse: inverseOf(entry['inverse'], of) };
   }
   const error = isObj(entry) && isObj(entry['error']) ? entry['error'] : isObj(doc['error']) ? doc['error'] : {};
-  return { ok: false, code: typeof error['code'] === 'string' ? error['code'] : 'shape' };
+  const why = whyOf(error['details'], of);
+  return { ok: false, code: typeof error['code'] === 'string' ? error['code'] : 'shape', ...(why ? { why } : {}) };
 }

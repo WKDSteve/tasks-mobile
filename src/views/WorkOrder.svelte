@@ -9,7 +9,7 @@
   import { dateTimeText, dayText } from '../lib/format';
   import type { Lang, Translate } from '../lib/i18n';
   import { modal } from '../lib/modal';
-  import { CONFIRM_ABOVE, moveOp, reordered, type ReorderOp } from '../lib/reorder';
+  import { CONFIRM_ABOVE, moveOp, reordered, type Reordered, type ReorderOp } from '../lib/reorder';
   import { HubRefused } from '../lib/source';
   import type { TaskBrief } from '../lib/types';
   import { choice, keepOrder, keptOrder, VARIANTS, workOrder, type OrderHeld, type WorkOrder } from '../lib/workOrder';
@@ -81,10 +81,12 @@
     return kept ? { state: 'read', ...kept, old: why } : { state: why };
   }
 
-  type Said = 'moved' | 'undone' | 'moved_on_pc' | 'not_possible' | 'too_old' | 'move_failed' | 'no_version';
+  type Said = 'moved' | 'undone' | 'moved_on_pc' | 'not_possible' | 'waits_first' | 'no_place' | 'too_old' | 'move_failed' | 'no_version';
   let arranging = $state(false);
   let moving = $state(false);
   let said = $state<Said | null>(null);
+  /** The task the refusal of the engine is about (`waits_first`, `no_place`). */
+  let saidTask = $state('');
   /** The way back of the last move, and the order it left: taken back only while the order is still that one. */
   let undo = $state.raw<{ op: ReorderOp; ids: string[] } | null>(null);
   let asked = $state.raw<{ op: ReorderOp; writes: number; ids: string[] } | null>(null);
@@ -123,6 +125,12 @@
     return code === 'invalid_argument' ? 'not_possible' : 'move_failed';
   }
 
+  /** Say why the engine said no: its reason when the hub passes it, else what the code tells. */
+  function say(result: Extract<Reordered, { ok: false }>): void {
+    saidTask = result.why?.task ?? '';
+    said = result.why ? (result.why.rule === 'waits_for' ? 'waits_first' : 'no_place') : refusal(result.code);
+  }
+
   async function guarded(step: () => Promise<void>): Promise<void> {
     if (moving) return;
     moving = true;
@@ -143,7 +151,7 @@
   async function write(op: ReorderOp, back: boolean): Promise<void> {
     const result = reordered(await app.reorder(op, false), op);
     if (!result.ok) {
-      said = refusal(result.code);
+      say(result);
       again += 1;
       return;
     }
@@ -167,7 +175,7 @@
       const op = moveOp(seen, id, to, area, etag);
       if (!op) return;
       const would = reordered(await app.reorder(op, true), op);
-      if (!would.ok) said = refusal(would.code);
+      if (!would.ok) say(would);
       else if (would.writes > CONFIRM_ABOVE) asked = { op, writes: would.writes, ids: seen };
       else await write(op, false);
     });
@@ -270,7 +278,7 @@
 <!-- One line that stays in sight while the list is scrolled: what happened, the way back, and in or out of arranging. -->
 <div class="said">
   <div role="status">
-    {#if said}<p class="note" data-testid="order-said">{wt(said)}</p>{/if}
+    {#if said}<p class="note" data-testid="order-said">{wt(said, { task: name(saidTask) })}</p>{/if}
   </div>
   {#if undo && movable}
     <button data-testid="order-undo" disabled={moving} onclick={takeBack}>{wt('undo')}</button>

@@ -1590,6 +1590,8 @@ export class FakeSource implements DataSource, FakeControls {
   orders = new Map<string, string[]>();
   /** How many files a move says it writes. */
   orderWrites = 1;
+  /** The reason the fake engine refuses the next moves with, as the hub passes it on; null: it moves. */
+  orderRefusal: { key: string; task: string } | null = null;
   /** The moves that were sent and written (not the dry runs). */
   moves: ReorderOp[] = [];
 
@@ -1600,6 +1602,7 @@ export class FakeSource implements DataSource, FakeControls {
     const task = this.tasks.find((t) => t.id === op.id);
     if (!task) return no('not_found');
     if (op.if_match !== `e${task.etag}`) return no('conflict');
+    if (this.orderRefusal) return { kind: 'tasks.result', ok: false, results: [{ ok: false, error: { code: 'conflict', details: this.orderRefusal } }] };
     const ids = doc.entries.map((e) => e.id);
     const from = ids.indexOf(op.id);
     const next = ids.filter((id) => id !== op.id);

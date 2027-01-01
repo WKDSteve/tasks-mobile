@@ -21,4 +21,14 @@ describe('a move in the working order', () => {
     }
     expect(reordered({ ok: false, results: [{ ok: false, error: { code: 'conflict' } }] }, op)).toEqual({ ok: false, code: 'conflict' });
   });
+
+  it('reads the reason of the engine, only for a task of the area', () => {
+    const op: ReorderOp = { op: 'reorder', id: 'a/z', before: 'a/x', basis: 'work_order', area: 'a', if_match: 'e' };
+    const no = (details: unknown) => reordered({ ok: false, results: [{ ok: false, error: { code: 'conflict', details } }] }, op);
+    expect(no({ key: 'waits_for', task: 'a/y' })).toEqual({ ok: false, code: 'conflict', why: { rule: 'waits_for', task: 'a/y' } });
+    expect(no({ key: 'before', task: 'a/y' })).toEqual({ ok: false, code: 'conflict', why: { rule: 'place', task: 'a/y' } });
+    for (const bad of [{ key: 'group', task: 'a/y' }, { key: 'waits_for', task: 'b/y' }, { key: 'neighbours' }, null]) {
+      expect(no(bad)).toEqual({ ok: false, code: 'conflict' });
+    }
+  });
 });

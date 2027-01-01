@@ -106,7 +106,11 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   and keeps the last read orders, at most 20 and 14 days, for the time without the PC. A hub that does not release the
   route answers `not_for_devices`: the view says so and the kept copy goes. A task is moved with `reorder` of `ops`
   (basis `work_order`, its own area, `if_match`; offered where `hello` names `reorder_area`), sent at once and never
-  queued: the page reads the order again before it sends, and a dry run tells how many files would be written);
+  queued: the page reads the order again before it sends, and a dry run tells how many files would be written. A refused
+  move answers with `details` `{"key", "task"}` where the hub knows them (`waits_for`, `after`, `before`: which rule,
+  and which task of a released area), never with the engine's text. The `inverse` of the answer is the way back: a hub
+  that still holds the last move of this phone gives every written file its old number back when exactly that operation
+  comes, otherwise it moves the task back to its place and the numbers stay);
   `/api/tasks/decisions` (the decisions of AI sessions in released areas, cut by the hub: no session, machine, file or
   references; asked only where `hello` names the capability `decisions`, never kept on the phone. An answer is
   `decision_answer` of `ops` with `{"ok": true}` or `{"option": n}` and `if_match`, at the level `change`; where

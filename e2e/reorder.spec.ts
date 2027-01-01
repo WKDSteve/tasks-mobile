@@ -6,7 +6,7 @@ import { expect, open, test } from './fixtures';
 // written files are named first; without the PC nothing is moved.
 
 /** The fake hub of the page, to play the PC. */
-interface Hub { orders: Map<string, string[]>; moves: unknown[]; orderWrites: number }
+interface Hub { orders: Map<string, string[]>; moves: unknown[]; orderWrites: number; orderRefusal: { key: string; task: string } | null }
 type Win = { __fakeHub: Hub };
 
 const rows = (page: Page) => page.getByTestId('order-list').locator('li');
@@ -63,6 +63,15 @@ test('an order the PC changed meanwhile wins and is said', async ({ page }) => {
   await rows(page).nth(1).getByRole('button', { name: /one up$/ }).click();
   await expect(said(page)).toContainText('nothing was moved');
   expect(await ids(page)).toEqual(pc);
+  expect(await page.evaluate(() => (window as unknown as Win).__fakeHub.moves.length)).toBe(0);
+});
+
+test('says why the engine refuses a place', async ({ page }) => {
+  const before = await arrange(page);
+  await page.evaluate((task) => ((window as unknown as Win).__fakeHub.orderRefusal = { key: 'waits_for', task }), before[0]!);
+  await rows(page).nth(1).getByRole('button', { name: /one up$/ }).click();
+  await expect(said(page)).toContainText('cannot go before it');
+  expect(await ids(page)).toEqual(before);
   expect(await page.evaluate(() => (window as unknown as Win).__fakeHub.moves.length)).toBe(0);
 });
 
