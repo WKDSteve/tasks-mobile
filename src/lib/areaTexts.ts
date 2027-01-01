@@ -6,9 +6,6 @@ const en = {
   'area.tasks': 'Tasks',
   'area.office': 'Office',
   'area.learn': 'Learn',
-  'hint.tasks': 'Today, list, new task, decisions',
-  'hint.office': 'Day, meetings, work time, contacts',
-  'hint.learn': 'Next step, paths, map, reports',
   'view.today': 'Today',
   'view.list': 'List',
   'view.new': 'New',
@@ -21,7 +18,11 @@ const en = {
   'view.paths': 'Paths',
   'view.map': 'Map',
   'view.read': 'Read',
-  switch: 'Switch the area',
+  home: 'Home',
+  task: 'Task',
+  menu: 'Menu',
+  search: 'Search',
+  device: 'Waiting and device',
   close: 'Close',
 };
 type AreaTextKey = keyof typeof en;
@@ -29,9 +30,6 @@ const de: Record<AreaTextKey, string> = {
   'area.tasks': 'Tasks',
   'area.office': 'Büro',
   'area.learn': 'Lernen',
-  'hint.tasks': 'Heute, Liste, neue Task, Entscheidungen',
-  'hint.office': 'Tag, Meetings, Arbeitszeit, Kontakte',
-  'hint.learn': 'Nächster Schritt, Pfade, Karte, Berichte',
   'view.today': 'Heute',
   'view.list': 'Liste',
   'view.new': 'Neu',
@@ -44,8 +42,12 @@ const de: Record<AreaTextKey, string> = {
   'view.paths': 'Pfade',
   'view.map': 'Karte',
   'view.read': 'Lesen',
-  switch: 'Bereich wechseln',
+  home: 'Start',
+  task: 'Task',
+  menu: 'Menü',
+  search: 'Suchen',
+  device: 'Wartet und Gerät',
   close: 'Schließen',
 };
 
-export const areaText = (lang: Lang, key: AreaTextKey | `area.${Area}` | `hint.${Area}` | `view.${View}`): string => (lang === 'de' ? de : en)[key];
+export const areaText = (lang: Lang, key: AreaTextKey | `area.${Area}` | `view.${View}`): string => (lang === 'de' ? de : en)[key];

@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, type Page } from '@playwright/test';
 import { PERMISSIONS, POLICY } from '../tools/csp.mjs';
-import { expect, fakeHub, open, openArea } from './fixtures';
+import { expect, fakeHub, open, openArea, go } from './fixtures';
 
 // "A new version is there": a hub that is updated while the page is open. The server of this file serves the built page
 // and, from `update()` on, a newer one: its script has another name, its worker other bytes, and the script and the
@@ -154,7 +154,7 @@ test('says that a new version is there and reloads only on the button; what is t
     await page.screenshot({ path: info.outputPath(`update-${scheme}.png`) });
   }
 
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await go(page, 'today');
   await page.getByTestId('open-contacts').click();
   await page.getByTestId('contact-new').click();
   await page.getByTestId('contact-field-name').fill('Cora Roth');
@@ -174,7 +174,7 @@ test('says that a new version is there and reloads only on the button; what is t
   await openArea(page, 'tasks');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByLabel('Title')).toHaveValue('Half a thought');
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await go(page, 'today');
   await page.getByTestId('open-contacts').click();
   await page.getByTestId('contact-new').click();
   await expect(page.getByTestId('contact-field-name')).toHaveValue('Cora Roth');
@@ -194,7 +194,7 @@ test('an entry that waits is still there after the reload and is sent', async ({
   await page.getByTestId('update-reload').click();
   await expect.poll(() => script(page)).toMatch(/_N\.js$/);
   // The synthetic hub starts anew with the page: the task is there only because the entry outlived the reload.
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(page.getByText('Waits for the PC')).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -264,7 +264,7 @@ test('says first when a typed text would be lost, and reloads at the second tap'
 async function chooseAuto(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Waiting', exact: true }).click();
   await page.getByLabel('Update automatically').check();
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await go(page, 'today');
 }
 
 /** The person leaves the app: the page is hidden. */
@@ -346,7 +346,7 @@ test('with the choice nothing is taken in the middle of something: not on anothe
   await backToFront(page);
   await expect(page.getByTestId('update-reload')).toBeVisible();
   // On Today, but the new task is half filled in.
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await go(page, 'today');
   await leave(page);
   await page.clock.fastForward(5_000);
   expect(await script(page)).toBe(before);
@@ -356,7 +356,7 @@ test('with the choice nothing is taken in the middle of something: not on anothe
   await leave(page);
   await page.clock.fastForward(5_000);
   expect(await script(page)).toBe(before);
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await go(page, 'today');
   // A tap does not reload; leaving the app does.
   await page.clock.fastForward(5_000);
   expect(await script(page)).toBe(before);

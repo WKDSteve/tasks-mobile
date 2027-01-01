@@ -5,8 +5,8 @@
   import type { Shared } from './lib/share';
   import type { Elsewhere, Hubs } from './lib/shellHubs';
   import { hashOfPlace, placeFromHash } from './lib/areas';
+  import { tick } from 'svelte';
   import { areaText } from './lib/areaTexts';
-  import AreaBar from './views/AreaBar.svelte';
   import StatusBar from './views/StatusBar.svelte';
   import Pair from './views/Pair.svelte';
   import Queue from './views/Queue.svelte';
@@ -32,7 +32,7 @@
       () => import('./areas/TasksArea.svelte'),
       () => import('./areas/OfficeArea.svelte'),
       () => import('./areas/LearnArea.svelte'),
-      () => import('./views/AreaSheet.svelte'),
+      () => import('./views/Menu.svelte'),
       () => import('./views/Learn.svelte'),
       () => import('./views/MeetingView.svelte'),
       () => import('./views/MeetingDay.svelte'),
@@ -56,7 +56,34 @@
   // svelte-ignore state_referenced_locally
   if (shared) app.takeShare(shared);
 
-  let switching = $state(false);
+  let menu = $state(false);
+
+  const waiting = $derived(app.pending.length + app.unread);
+  /** What the header calls the place that is shown. */
+  const title = $derived(
+    app.screen === 'queue'
+      ? t('nav.queue')
+      : app.screen === 'task'
+        ? areaText(lang, 'task')
+        : app.screen === 'workorder'
+          ? t('order.title')
+          : app.screen === 'taskcalendar'
+            ? t('calendar.title')
+            : app.place.view === 'today'
+              ? areaText(lang, 'home')
+              : areaText(lang, `view.${app.place.view}`),
+  );
+
+  async function search(): Promise<void> {
+    app.goTo({ area: 'tasks', view: 'list' });
+    // The list is loaded on its own: wait for its field.
+    for (let i = 0; i < 50; i++) {
+      await tick();
+      const field = document.getElementById('list-search');
+      if (field) return field.focus();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  }
 
   // The address names the place, so a reload, a copied link and a shortcut of the phone open it. The shell has none.
   $effect(() => {
@@ -80,22 +107,19 @@
 
 <header>
   <div class="top">
-    <!-- The names of the areas are names, as the docs write them. -->
-    <h1 translate="no">
-      {#if app.screen === 'pair'}
-        {t('app.title')}
-      {:else}
-        <button aria-haspopup="dialog" data-testid="area" title={areaText(lang, 'switch')} onclick={() => (switching = true)}
-          >{areaText(lang, `area.${app.area}`)} <span aria-hidden="true">▾</span></button
-        >
-      {/if}
-    </h1>
+    {#if app.screen !== 'pair'}
+      <button class="icon" data-testid="menu" aria-label={areaText(lang, 'menu')} aria-haspopup="dialog" onclick={() => (menu = true)}>☰</button>
+    {/if}
+    <h1>{app.screen === 'pair' ? t('app.title') : title}</h1>
     {#if app.kind === 'fake'}
       <span class="fake" data-testid="fake-badge">{t('app.fake')}</span>
     {/if}
+    {#if app.screen !== 'pair'}
+      <button class="icon end" aria-label={areaText(lang, 'search')} onclick={() => void search()}>⌕</button>
+    {/if}
   </div>
 
-  <StatusBar {app} {t} {lang} />
+  <StatusBar {app} {t} {lang} part="lines" />
 
   {#if storageMissing}
     <p class="notice bad" role="alert">{t('error.storage')}</p>
@@ -142,22 +166,45 @@
   {/if}
 </main>
 
-{#if switching}
-  {#await import('./views/AreaSheet.svelte') then view}<view.default {app} {lang} onclose={() => (switching = false)} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+{#if menu}
+  {#await import('./views/Menu.svelte') then view}<view.default {app} {t} {lang} onclose={() => (menu = false)} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
 {/if}
 
-{#if app.screen !== 'pair'}<AreaBar {app} {t} {lang} />{/if}
+{#if app.screen !== 'pair' && app.screen !== 'capture'}
+  <button class="fab primary" aria-label={areaText(lang, 'view.new')} onclick={() => app.goTo({ area: 'tasks', view: 'new' })}>+</button>
+{/if}
+
+<footer class="strip">
+  <StatusBar {app} {t} {lang} part="bar" />
+  {#if app.screen !== 'pair'}
+    <button class="waiting" aria-current={app.screen === 'queue' ? 'page' : undefined} onclick={() => (app.screen = 'queue')}>
+      {t('nav.queue')}{#if waiting > 0}<span class="badge" aria-hidden="true" data-testid="queue-count">{waiting}</span>{/if}
+    </button>
+    {#if waiting > 0}<p class="visually-hidden">{t('nav.queue')}: {waiting}</p>{/if}
+  {/if}
+</footer>
 
 <style>
   .top {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 16px 0;
+    gap: 8px;
+    padding: 4px 4px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
   }
   h1 {
-    font-size: 1.2rem;
+    font-size: 1.1rem;
     margin: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  .icon {
+    border: 0;
+    background: none;
+    font-size: 1.4rem;
+    padding: 0;
   }
   .fake {
     font-size: 0.8rem;
@@ -175,10 +222,39 @@
     border: 1px solid var(--line);
   }
   main {
-    padding: 8px 16px calc(88px + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(136px + env(safe-area-inset-bottom));
   }
-  h1 button {
-    font: inherit;
-    font-weight: 700;
+  .fab {
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+    font-size: 1.6rem;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+  }
+  .strip {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 env(safe-area-inset-bottom) 12px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .waiting {
+    border: 0;
+    background: none;
+    font-size: 0.9rem;
+  }
+  .badge {
+    margin-inline-start: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-text);
   }
 </style>

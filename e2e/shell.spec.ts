@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, smallTargets, test } from './fixtures';
+import { expect, smallTargets, test, go } from './fixtures';
 
 // The build for the Tauri shell (`dist-shell/`), against a bridge the test stands in for the shell. It is served with
 // `connect-src 'none'` (tools/csp.mjs), so a request the page made by itself would fail and show in the console.
@@ -96,7 +96,7 @@ test('pairs by scanning through the shell, reads over the bridge, and reaches th
   await page.getByTestId('pair-scan').click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   expect(stand.calls.find((c) => c.cmd === 'phone_pair')!.args!.request).toEqual({ link: LINK, name: 'Phone' });
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(page.getByText('Paint the shed')).toBeVisible();
   const paths = stand.calls.filter((c) => c.cmd === 'link_fetch').map((c) => c.args!.request!.path!);
   expect(paths).toContain('/api/tasks/snapshot');

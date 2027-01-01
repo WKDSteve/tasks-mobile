@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
-import { expect, open, openArea, test } from './fixtures';
+import { expect, open, openArea, test, go } from './fixtures';
 
 // What a phone needs of a web page beyond the features: names that a translator must leave alone, long foreign words
 // that break, numbers that keep their width, fingers that hit, forms that say what is wrong at the field, text that
@@ -204,11 +204,11 @@ test('every control of every screen is at least 44 px, a checkbox with its label
     ['Contacts', async () => {
       await page.keyboard.press('Escape');
       await openArea(page, 'office');
-      await page.locator('nav.bottom').getByRole('button', { name: 'Contacts' }).click();
+      await go(page, 'contacts');
     }],
     ['List', async () => {
       await openArea(page, 'tasks');
-      await page.getByRole('button', { name: 'List', exact: true }).click();
+      await go(page, 'list');
     }],
     ['Task', () => page.locator('[data-id="garden/choose-a-fence"]').click()],
     ['New', () => page.getByRole('button', { name: 'New', exact: true }).click()],

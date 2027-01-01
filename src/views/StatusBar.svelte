@@ -6,11 +6,13 @@
   import type { Lang, Translate } from '../lib/i18n';
   import MirrorPart from './MirrorPart.svelte';
 
-  let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
+  /** `bar`: the line of the connection at the foot of the page; `lines`: what is wrong or missing, under the header. */
+  let { app, t, lang, part }: { app: App; t: Translate; lang: Lang; part: 'bar' | 'lines' } = $props();
 
   const at = $derived(app.viewAt ? dateTimeText(new Date(app.viewAt).getTime()) : null);
 </script>
 
+{#if part === 'bar'}
 <div class="bar" data-testid="connection" data-state={app.connection === 'offline' && app.loginBusy ? 'busy' : app.connection}>
   {#if app.local}
     <!-- The vault is on the phone: the line names that way (MOB-06), not a connection to a PC. -->
@@ -32,25 +34,23 @@
   {:else}
     <span class="bad">○ {t('conn.offline_none')}</span>
   {/if}
-  {#if app.canRetry && app.connection !== 'checking'}
-    <button onclick={() => void app.refresh()}>{t('conn.refresh')}</button>
-  {/if}
 </div>
+{:else}
 {#if app.engineProblem}
   <p class="line bad" role="alert">{t('conn.engine', { problem: app.engineProblem })}</p>
 {/if}
 {#if app.view && app.view.hiddenAreas > 0}
   <p class="line muted" data-testid="partial">{t('part.hidden', { n: app.view.hiddenAreas })}</p>
 {/if}
+{/if}
 
 <style>
   .bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
-    padding: 4px 16px;
-    min-height: 56px;
+    min-height: 48px;
+    font-size: 0.9rem;
   }
   .line {
     margin: 0 16px 4px;

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, openArea, smallTargets as small, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets as small, test, go } from './fixtures';
 
 // MUI-02: every control of every screen is at least 44 px high and wide, and nothing is offered by hover or key only.
 // A link inside a sentence is not a target of its own (WCAG 2.5.8, inline); a tick or a radio counts with its label.
@@ -53,7 +53,7 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await home(page, 'Today');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   await look(page, 'meetingday', '[data-testid="meeting-day"]');
-  await page.locator('nav.bottom').getByRole('button', { name: 'Meetings' }).click();
+  await go(page, 'meetings');
   await look(page, 'meetings');
 
   await home(page, 'Today');
@@ -107,7 +107,7 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await home(page, 'New');
   await page.getByLabel('Title').fill('waits');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.locator('nav.bottom').getByRole('button', { name: /Waiting/ }).click();
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
   await look(page, 'queue', '[data-testid="queue-count"], h2');
   await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
   await look(page, 'forget-dialog', '[data-testid="forget-confirm"]');

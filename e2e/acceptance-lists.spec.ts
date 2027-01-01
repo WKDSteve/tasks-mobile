@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, test, go } from './fixtures';
 
 // The switch of the list "Hide acceptance lists": the tasks with the tag `needs-live-test` go from the list, and the
 // list says how many it hid. Off unless chosen; kept on this device over a reload and offline (the kept copy knows
@@ -23,7 +23,7 @@ test('hides the acceptance lists of the list, says how many, keeps the choice ov
   // Kept on this device: after a reload the switch is still on.
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(page.getByLabel('Hide acceptance lists')).toBeChecked();
   await expect(page.locator(kettle)).toHaveCount(0);
 

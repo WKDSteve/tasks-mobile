@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, hubBackAndSend, open, test } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, test, go } from './fixtures';
 
 test('shows only the areas that may leave the PC, says it is a part, and keeps nothing else (MOB-02, MUI-06)', async ({ page }) => {
   await open(page);
@@ -49,7 +49,7 @@ test('captures a task; the list shows it after the engine said yes', async ({ pa
   await page.getByLabel('Area').selectOption('garden');
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('notice')).toContainText('Buy seeds');
-  await page.getByRole('button', { name: 'List' }).click();
+  await go(page, 'list');
   await expect(page.locator('[data-id="garden/buy-seeds"]')).toBeVisible();
 });
 
@@ -59,7 +59,7 @@ test('names the problems of a capture and creates nothing', async ({ page }) => 
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('problems')).toContainText('The title is missing.');
   // Opened anew, the form starts without the problems of the last try.
-  await page.getByRole('button', { name: 'List' }).click();
+  await go(page, 'list');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByTestId('problems')).toHaveCount(0);
 });
@@ -76,7 +76,7 @@ test('keeps a capture offline, then sends it (MOB-08)', async ({ page }) => {
   await page.getByRole('button', { name: /Waiting/ }).click();
   await hubBackAndSend(page);
   await expect(page.getByText('Nothing waits.')).toBeVisible();
-  await page.getByRole('button', { name: 'List' }).click();
+  await go(page, 'list');
   await expect(page.locator('[data-id="garden/call-the-plumber"]')).toBeVisible();
 });
 
@@ -223,11 +223,11 @@ test('the main views pass axe', async ({ page }) => {
   await open(page);
   for (const step of [
     async () => {},
-    async () => page.getByRole('button', { name: 'Today', exact: true }).click(),
+    async () => go(page, 'today'),
     async () => page.getByRole('button', { name: 'New', exact: true }).click(),
     async () => page.getByRole('button', { name: /Waiting/ }).click(),
     async () => {
-      await page.getByRole('button', { name: 'List' }).click();
+      await go(page, 'list');
       await page.locator('[data-id="garden/choose-a-fence"]').click();
     },
   ]) {

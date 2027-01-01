@@ -1,4 +1,4 @@
-import { expect, open, openArea, smallTargets, test } from './fixtures';
+import { expect, open, openArea, smallTargets, test, go } from './fixtures';
 
 const bar = '[data-testid="area"]';
 
@@ -14,12 +14,12 @@ test('the switcher changes the area and its bar; the area is remembered', async 
   await expect(page.locator(bar)).toBeFocused();
   await expect(page.locator('nav.bottom [aria-current="page"]')).toHaveText('Day');
   await expect(page).toHaveURL(/#area=office&view=day$/);
-  await page.locator('nav.bottom').getByRole('button', { name: 'Contacts' }).click();
+  await go(page, 'contacts');
   await expect(page.getByTestId('contacts')).toBeVisible();
   await expect(page).toHaveURL(/#area=office&view=contacts$/);
 
   // The queue belongs to no area: the bar stays, and the area chosen again leads back to its first target.
-  await page.locator('nav.bottom').getByRole('button', { name: 'Waiting' }).click();
+  await page.getByRole('button', { name: 'Waiting', exact: true }).click();
   await expect(page.locator(bar)).toContainText('Office');
   await openArea(page, 'office');
   await expect(page.locator('nav.bottom [aria-current="page"]')).toHaveText('Day');

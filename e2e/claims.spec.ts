@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, open, test } from './fixtures';
+import { expect, open, test, go } from './fixtures';
 
 // A task somebody works on now (a claim) shows as "doing" in the list, in the counts and when it is opened; its file
 // keeps its status, and that is what the page writes.
@@ -20,7 +20,7 @@ test('a claimed task shows as doing and says who works on it; the status it writ
   await expect(count('open')).toHaveText('4');
   await expect(count('doing')).toHaveText('2');
 
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   const row = page.getByTestId('task-list').locator('[data-id="garden/water-the-plants"]');
   await expect(row).toContainText(/garden\s*· doing/);
   const shot = async (name: string) => {
@@ -45,7 +45,7 @@ test('a claim that ran out is none', async ({ page }) => {
   await open(page, '/', 'start');
   await claimTap(page, { ...held(), expired: true });
   await page.getByRole('button', { name: 'Reload' }).click();
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   const row = page.getByTestId('task-list').locator('[data-id="garden/water-the-plants"]');
   await expect(row).toContainText(/garden\s*· open/);
   await row.click();

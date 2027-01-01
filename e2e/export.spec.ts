@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, open, test } from './fixtures';
+import { expect, open, test, go } from './fixtures';
 
 // The third way to the vault: an export file of `tasks-hub phone export`, opened on the phone, read only. The example
 // is synthetic; its time is set to now, as a kept list older than 14 days is not shown (MOB-08).
@@ -16,7 +16,7 @@ test('an export file is shown with its time, and creating says it needs the PC',
   await page.getByTestId('export-file').setInputFiles(exportFile());
   await expect(page.getByTestId('notice')).toHaveText('Export file opened: 2 tasks, read only.');
   await expect(page.getByTestId('from-file')).toContainText('From a file: as of');
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(page.getByTestId('task-list').getByRole('button')).toHaveCount(2);
   await expect(page.locator('[data-id="orchard/prune-the-apple-trees"]')).toBeVisible();
   await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -30,6 +30,6 @@ test('an export file with an area of another class is refused whole', async ({ p
   await page.getByTestId('export-file').setInputFiles(exportFile({ areas }));
   await expect(page.getByTestId('notice')).toContainText('may not be on the phone');
   await expect(page.getByTestId('from-file')).toHaveCount(0);
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(page.locator('[data-id="orchard/prune-the-apple-trees"]')).toHaveCount(0);
 });

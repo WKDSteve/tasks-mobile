@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, test } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, test, go } from './fixtures';
 
 // A photo and a voice note at a task that is there already: sent at once, kept without the PC and sent later, and never
 // lost when the PC does not take them (the task finished meanwhile, its area not released any more).
@@ -141,7 +141,7 @@ test('a recording running when the task is left goes to that task', async ({ pag
   await allowMicrophone(page);
   await expect(page.getByTestId('task-voice-stop')).toHaveAttribute('data-state', 'recording', { timeout: 30_000 });
   await expect(page.getByTestId('task-voice-stop')).toContainText('0:01', { timeout: 15_000 });
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(page.getByTestId('notice')).toContainText('Attached to “Water the plants”');
   expect((await uploads(page)).map((u) => u.id)).toEqual([PLANTS]);
   await expect.poll(() => microphoneReleased(page)).toBe(true);

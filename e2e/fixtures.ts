@@ -23,7 +23,7 @@ export { expect };
 export async function open(page: Page, path = '/', screen: 'list' | 'start' = 'list'): Promise<void> {
   await page.goto(path);
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
-  if (screen === 'list') await page.getByRole('button', { name: 'List', exact: true }).click();
+  if (screen === 'list') await go(page, 'list');
 }
 
 /** Control the synthetic hub of the page (only in the fake build). */
@@ -167,9 +167,18 @@ export async function smallTargets(page: Page): Promise<string[]> {
   }, MIN_TARGET);
 }
 
-/** Switch to an area with the sheet from below; it opens at its first target. */
+/** Go to a place through the menu (`data-nav`): the group that holds it is opened first. */
+export async function go(page: Page, nav: string): Promise<void> {
+  await page.getByTestId('menu').click();
+  const drawer = page.getByTestId('menu-drawer');
+  const item = drawer.locator(`[data-nav="${nav}"]`);
+  await expect(item).toHaveCount(1);
+  if (!(await item.isVisible())) await drawer.locator('details').filter({ has: item }).locator('summary').click();
+  await item.click();
+  await expect(drawer).toHaveCount(0);
+}
+
+/** Switch to an area: its first target. */
 export async function openArea(page: Page, area: 'tasks' | 'office' | 'learn'): Promise<void> {
-  await page.getByTestId('area').click();
-  await page.getByTestId('area-sheet').locator(`[data-area="${area}"]`).click();
-  await expect(page.getByTestId('area-sheet')).toHaveCount(0);
+  await go(page, { tasks: 'today', office: 'day', learn: 'next' }[area]);
 }

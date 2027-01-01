@@ -1,4 +1,4 @@
-import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, hubBackAndSend, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, test, go } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // A capture with a photo or a voice note: shown before the task is made, kept with it offline, sent to the id the
@@ -119,7 +119,7 @@ test('a file the hub refused waits visibly; the task stays and the file can be s
   await addPhoto(page);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('notice')).toContainText('An attachment has not reached the PC yet');
-  await page.getByRole('button', { name: 'List' }).click();
+  await go(page, 'list');
   await expect(page.locator('[data-id="garden/refused-photo"]')).toBeVisible();
   await page.getByRole('button', { name: /Waiting/ }).click();
   await expect(page.getByTestId('queue').locator('li[data-state="refused"]')).toContainText('Refused photo: attachment photo-');
@@ -151,7 +151,7 @@ test('a recording running when another view is opened is kept as a voice note, w
   await page.getByTestId('voice-start').click();
   await expect(page.getByTestId('voice-stop')).toHaveAttribute('data-state', 'recording', { timeout: 60_000 });
   await page.waitForTimeout(1200);
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(page.getByTestId('notice')).toContainText('waits as a voice note in the form');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByLabel('Title')).toHaveValue('Do not lose me');
@@ -171,7 +171,7 @@ test('a form left while the microphone starts, which is then refused, says no vo
   await newCapture(page, 'Refused after leaving');
   await page.getByTestId('voice-start').click();
   await expect(page.getByTestId('voice-stop')).toHaveAttribute('data-state', 'starting');
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await refuseMicrophone(page);
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByLabel('Title')).toHaveValue('Refused after leaving');
@@ -219,7 +219,7 @@ test('a chosen photo stays in the form while Today is looked at, and is sent wit
   await open(page);
   await newCapture(page, 'Photo kept');
   await addPhoto(page);
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await go(page, 'today');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByTestId('attachments').locator('img')).toHaveCount(1);
   await page.getByRole('button', { name: 'Create' }).click();

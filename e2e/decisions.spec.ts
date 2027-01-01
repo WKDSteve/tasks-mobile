@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, test, go } from './fixtures';
 
 // The decisions of AI sessions on the phone: one at a time, the important one first; "Later" writes nothing, "Fits"
 // confirms, another option is picked from those that are there, and an answer can be changed.
@@ -29,7 +29,7 @@ test('goes through the decisions one at a time and changes an answer', async ({ 
   await card.getByRole('button', { name: 'Fits' }).click();
   await expect(page.getByTestId('decisions-left')).toHaveText('Nothing open.');
   await expect(intro).toHaveCount(0);
-  await page.locator('nav.bottom').getByRole('button', { name: 'List', exact: true }).click();
+  await go(page, 'list');
   await expect(way).toHaveText('Decisions (1)');
   await way.click();
 
