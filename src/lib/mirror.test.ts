@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App, type AppDeps } from './app.svelte';
 import { FakeMirror } from './fakeMirror';
 import { FakeSource } from './fakeSource';
 import { leaveMirror, sendMirror, setAlways, useMirror } from './mirror';
 import { mirrorLine, mirrorTexts } from './mirrorTexts';
 import { memoryStore, restoreView, type KeptView } from './storage';
+
+// The words of the page follow the language of the machine; these tests read the English ones.
+vi.stubGlobal('navigator', { languages: ['en'] });
 
 const NOW = new Date();
 let n = 0;
