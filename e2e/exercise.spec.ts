@@ -28,9 +28,10 @@ test('a note of several lines is drawn as Markdown, not as its source', async ({
   await expect(note.getByRole('link', { name: 'the book' })).toHaveAttribute('href', 'https://doc.rust-lang.org/book/');
 });
 
-test('a note leads to a task and back, and names a file and a picture that are only on the PC', async ({ page }) => {
+test('a note leads to a task and back, and names a file and a picture that are only on the PC where the hub hands on none', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await open(page);
+  await fakeHub(page, { linkedFiles: false });
   await openPath(page);
   const point = page.locator('li[data-point="async"]');
   const files = point.getByTestId('pc-files');

@@ -111,6 +111,12 @@ export interface FakeControls {
   testingProblem: 'testing_app_too_old' | 'testing_hub_too_old' | null;
   /** The runs started, by task, each with the confirmation it carried. */
   readonly testingStarts: { id: string; confirm: string }[];
+  /** Whether the hub hands a phone the files a text links to; false: an older one, which names none. */
+  linkedFiles: boolean;
+  /** The parts of linked files asked for. */
+  readonly linkedAsked: string[];
+  /** The next parts of a linked file wait until this is false again. */
+  linkedHeld: boolean;
   /** The hub gives a phone the questions of the self checks and takes its answers; false: an older one, which refuses both. */
   questionRoute: boolean;
   /** Whether the engine asks single questions (capability `learn_questions`). */
@@ -272,11 +278,38 @@ interface FakePoint {
   label: string;
   parent?: number;
   link?: string;
+  /** A relative link of the label: the hub gives it only with the files it hands on. */
+  file?: string;
   note?: string;
   state: string;
   reason?: string;
   /** Under `{safety}`: closed only with `ack` (the engine's rule). */
   safety?: true;
+}
+
+/** What the fake hub hands on of the files the texts link to, by text (synthetic, with what the hub lists for each). */
+const LITERATURE = '../../../../Literatur/02_Programming/Rust/';
+const LINKED: Record<string, { link: string; size?: number; github?: string; type?: string; bytes?: string }[]> = {
+  'garden/lernpfad-rust': [
+    {
+      link: `${LITERATURE}The-Rust-Programming-Language_Klabnik-Nichols_2023_2ed.pdf`,
+      github: 'https://github.com/example-garden/Literatur/blob/HEAD/02_Programming/Rust/The-Rust-Programming-Language_Klabnik-Nichols_2023_2ed.pdf',
+      type: 'application/pdf',
+      bytes: `%PDF-1.4\n${'% synthetic\n'.repeat(300)}%%EOF\n`,
+    },
+    { link: 'assets/states.svg', type: 'image/svg+xml', bytes: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" fill="#8ad"/></svg>' },
+    { link: `${LITERATURE}Rustlings.pdf`, github: 'https://github.com/example-garden/Literatur/blob/HEAD/02_Programming/Rust/Rustlings.pdf' },
+  ],
+  'kitchen/fix-the-tap': [
+    { link: 'assets/washer.html', type: 'text/html', bytes: '<script>document.title = "ran"</script>' },
+    { link: 'assets/lost.pdf' },
+    { link: 'assets/film.pdf', size: 900 * 1024 * 1024 },
+  ],
+};
+
+function listed(id: string): Record<string, unknown> {
+  const files = LINKED[id]?.map((f) => ({ link: f.link, ...(f.size !== undefined || f.bytes !== undefined ? { size: f.size ?? f.bytes!.length } : {}), ...(f.github ? { github: f.github } : {}) }));
+  return files ? { linked_files: files } : {};
 }
 
 interface FakePath {
@@ -297,7 +330,7 @@ function initialPaths(): FakePath[] {
       points: [
         { key: 'basics', label: 'Grundlagen', state: 'open' },
         { key: 'book', label: 'The Book lesen', parent: 1, link: 'https://doc.rust-lang.org/book/', note: '## Ziel\n\n- Ownership verstehen\n- `&str` leihen\n\nKapitel 1 bis 4 in [the book](https://doc.rust-lang.org/book/).', state: 'open' },
-        { key: 'rustlings', label: 'Rustlings', parent: 1, state: 'open' },
+        { key: 'rustlings', label: 'Rustlings', parent: 1, file: `${LITERATURE}Rustlings.pdf`, state: 'open' },
         { key: 'async', label: 'Async verstehen', state: 'open', safety: true, note: 'Needs `garden/water-the-plants` first, then [Rustlings](#rustlings).\n\n[Klabnik](../../../../Literatur/02_Programming/Rust/The-Rust-Programming-Language_Klabnik-Nichols_2023_2ed.pdf#page=68)\n\n![Zustände](assets/states.svg)\n\n```toml\nedition = "2024"\n```' },
         // An exercise point (LP-21): its block asks for a proof, so the engine learns it only with a result.
         {
@@ -653,6 +686,9 @@ export class FakeSource implements DataSource, FakeControls {
   /** Whether the engine of this fake hub says in the tree of a path which point needs a result (capability `path_needs_result`). */
   pathNeedsResult = true;
   private asked = initialQuestions();
+  linkedFiles = true;
+  readonly linkedAsked: string[] = [];
+  linkedHeld = false;
   questionRoute = true;
   questionEngine = true;
   questionsFail = false;
@@ -916,6 +952,7 @@ export class FakeSource implements DataSource, FakeControls {
       task: this.entry(t),
       body: t.body,
       body_truncated: false,
+      ...(this.linkedFiles ? listed(id) : {}),
       steps: [],
       questions: (t.questions ?? []).map((q, i) => ({
         n: i + 1,
@@ -1185,6 +1222,21 @@ export class FakeSource implements DataSource, FakeControls {
   async recording(query: string, init: RequestInit): Promise<Response> {
     this.reachable();
     const { pathname, searchParams } = new URL(query, 'http://hub.invalid/');
+    if (pathname === '/linked_file') {
+      if (!this.linkedFiles) return new Response('', { status: 403 });
+      const range = new Headers(init.headers).get('Range') ?? '';
+      this.linkedAsked.push(`${searchParams.get('kind')} ${searchParams.get('link')} ${range}`);
+      const file = LINKED[searchParams.get('id') ?? '']?.find((f) => f.link === searchParams.get('link'));
+      if (file?.bytes === undefined) return new Response('', { status: 404 });
+      const at = Number(/^bytes=(\d+)-$/.exec(range)?.[1] ?? 0);
+      while (this.linkedHeld && at > 0) {
+        init.signal?.throwIfAborted();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const bytes = file.bytes.slice(at, at + 1024);
+      const type = file.type === 'text/html' ? 'text/plain; charset=utf-8' : (file.type ?? '');
+      return new Response(bytes, { status: 206, headers: { 'Content-Type': type, ETag: '"v1"', 'Content-Range': `bytes ${at}-${at + bytes.length - 1}/${file.bytes.length}` } });
+    }
     if (!this.mediaRoute) return new Response('', { status: 403 });
     if (pathname === '/chapters') {
       const chapters = [{ start_ms: 0, title: 'The south beds' }, { start_ms: 300_000, title: 'The north bed' }];
@@ -1415,14 +1467,14 @@ export class FakeSource implements DataSource, FakeControls {
         children,
         label: pt.label,
         progress: this.progressOf(below),
-        ...(pt.link ? { link: pt.link } : {}),
+        ...(pt.link ? { link: pt.link } : pt.file && this.linkedFiles ? { link: pt.file } : {}),
         ...(pt.note ? { note: pt.note } : {}),
         ...(pt.reason ? { reason: pt.reason } : {}),
         // the engine's word for a leaf learned with its result (`path_needs_result`, `exercise.needs_result` there)
         ...(this.pathNeedsResult && children === 0 && needsResult(pt.note) ? { needs_result: true } : {}),
       };
     });
-    return { ...HEAD, kind: 'tasks.path', path: this.pathEntry(p), body: 'Vom Einstieg bis Async.', nodes };
+    return { ...HEAD, kind: 'tasks.path', path: this.pathEntry(p), body: 'Vom Einstieg bis Async.', nodes, ...(this.linkedFiles ? listed(id) : {}) };
   }
 
   /** A tick of today in the series: learned and seen count up, opening one again counts it down (a difference). */

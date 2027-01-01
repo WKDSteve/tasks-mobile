@@ -126,12 +126,26 @@ export interface CodePlace {
   githubFile?: string;
 }
 
+/**
+ * A file on the PC the text of a task or a path links to, as the hub lists it (`linked_files`): only what the text really
+ * links to and the PC may hand on. Everything else a text links to stays a name.
+ */
+export interface LinkedFile {
+  /** The link as the text has it, without its place (`#page=68`). */
+  link: string;
+  /** Null: the file is not on the PC (GitHub may have it). */
+  size: number | null;
+  /** Its page on GitHub; null where its checkout is none of GitHub. */
+  github: string | null;
+}
+
 export interface TaskDetail {
   task: TaskBrief;
   /** Untrusted text, shown as text only. */
   body: string;
   bodyTruncated: boolean;
   questions: Question[];
+  linked: LinkedFile[];
 }
 
 /** How a learning point is closed, or open again: what a phone may set (`node_set`; blocked is the PC's). */
@@ -239,6 +253,8 @@ export interface PathPoint {
   reason: string | null;
   /** A web address only (`http`, `https`): the hub drops any other. */
   link: string | null;
+  /** A relative link of its label, to a file the hub lists (`PathDetail.linked`). */
+  file: string | null;
   /** The task the point was made into. */
   promoted: string | null;
   xp: number | null;
@@ -254,6 +270,7 @@ export interface PathDetail {
   path: PathBrief;
   body: string;
   points: PathPoint[];
+  linked: LinkedFile[];
 }
 
 /** The next point to learn of a running path (the hub's cut, `tasks.learn_next`; the engine chose it). */

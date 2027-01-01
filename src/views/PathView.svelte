@@ -6,6 +6,9 @@
   import { questionsTranslator } from '../lib/questionsTexts';
   import PointExercise from './PointExercise.svelte';
   import LearnText from './LearnText.svelte';
+  import LinkedFile from './LinkedFile.svelte';
+  import { forget, linked, tapped } from '../lib/linked.svelte';
+  import { placeOf } from '../lib/linkedFiles';
   // One learning path: its points as a tree, each with its state and, for a point with points below it, the state of
   // its leaves (the engine's, MOB-05). A leaf is ticked here: learned at once; seen or dropped with a reason (the engine
   // takes them only with one); a closed one opened again. Each tick is one `node_set` on the version seen (MOB-08),
@@ -31,6 +34,12 @@
   let attempted = $state(false);
   let reasonField: HTMLInputElement | undefined = $state();
   const reasonMissing = $derived(attempted && pointReason.text.trim() === '');
+
+  // Another path, or another screen: what was loaded for the text is given back.
+  $effect(() => {
+    void path?.id;
+    return forget;
+  });
 
   const CLOSED = new Set(['learned', 'seen', 'dropped']);
   const shownState = (p: PathPoint) => (p.children > 0 ? p.derived : p.state);
@@ -93,11 +102,12 @@
     <ul class="points" data-testid="points">
       {#each points as p (p.index)}
         {@const state = shownState(p)}
+        {@const book = p.file === null ? null : placeOf(app.pathView.linked, p.file)}
         <li style:padding-left={`${Math.min(p.depth, 6) * 14}px`} tabindex="-1" data-point={p.key} data-state={state}>
           <div class="line">
             <span class="mark" aria-hidden="true">{CLOSED.has(state) ? '✓' : '○'}</span>
             <span class="label untrusted">
-              {#if p.link}<a class="hit" href={p.link} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{markHidden(p.label)}</a>{:else}{markHidden(p.label)}{/if}
+              {#if p.link}<a class="hit" href={p.link} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{markHidden(p.label)}</a>{:else if book}<button class="book" aria-haspopup="dialog" onclick={() => tapped({ owner: { kind: 'path', id: path.id }, ...book, inText: false })} data-testid="point-file">{markHidden(p.label)}</button>{:else}{markHidden(p.label)}{/if}
             </span>
             <span class="state muted">{t(`point.${state}` as TextKey)}</span>
           </div>
@@ -145,6 +155,7 @@
       {/each}
     </ul>
     {#if exercise}<PointExercise {app} {t} point={exercise} />{/if}
+    {#if linked.asked}<LinkedFile {app} asked={linked.asked} />{/if}
   {/if}
 {/if}
 
@@ -164,6 +175,10 @@
   .label {
     flex: 1;
     overflow-wrap: anywhere;
+  }
+  .book {
+    max-width: 100%;
+    text-align: left;
   }
   .state {
     font-size: 0.85rem;

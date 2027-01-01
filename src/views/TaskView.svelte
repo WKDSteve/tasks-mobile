@@ -264,6 +264,9 @@
       {#if app.detail.bodyTruncated}
         <p class="muted">{t('task.body_cut')}</p>
       {/if}
+      {#if app.detail.linked.length > 0}
+        {#await import('./LinkedFiles.svelte') then files}<files.default {app} id={task.id} files={app.detail.linked} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
+      {/if}
     {/if}
   </article>
 {/if}

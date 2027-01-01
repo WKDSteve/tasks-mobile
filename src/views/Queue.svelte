@@ -134,6 +134,7 @@
 </section>
 
 {#await import('./UpdateSetting.svelte') then setting}<setting.default {lang} />{:catch}<!-- the choice of updates is not there without its file -->{/await}
+{#await import('./LinkedSetting.svelte') then setting}<setting.default {lang} />{:catch}<!-- the choice is not there without its file -->{/await}
 {/if}
 {#await import('./Versions.svelte') then versions}<versions.default hub={app.hubVersion} {lang} />{:catch}<!-- the window of the versions is not there without its file -->{/await}
 

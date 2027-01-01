@@ -778,3 +778,31 @@ describe('the page Lernen: the next steps and the series', () => {
     expect(hubHello({ version: '1', engine: { ready: true, capabilities: many } }).capabilities?.length).toBe(MAX_CAPS);
   });
 });
+
+describe('the linked files of a text', () => {
+  it('takes what the hub lists and drops what is none, in a task and in a path', () => {
+    const linked_files = [
+      { link: '../../../../Lit/a.pdf', size: 12, github: 'https://github.com/o/Lit/blob/HEAD/a.pdf' },
+      { link: 'assets/gone.pdf', size: -1, github: 'https://evil.example/o/r/blob/HEAD/a.pdf' },
+      { link: '', size: 1 },
+      { size: 1 },
+      'x',
+    ];
+    const read = [
+      { link: '../../../../Lit/a.pdf', size: 12, github: 'https://github.com/o/Lit/blob/HEAD/a.pdf' },
+      { link: 'assets/gone.pdf', size: null, github: null },
+    ];
+    const shown = new Map([['garden', 'public' as const]]);
+    const task = { kind: 'tasks.task', task: { id: 'garden/a', area: 'garden', title: 'A' }, body: '' };
+    expect(taskDetail({ ...task, linked_files }, shown).linked).toEqual(read);
+    expect(taskDetail(task, shown).linked).toEqual([]);
+    const path = { id: 'garden/p', area: 'garden', slug: 'p', title: 'P', status: 'open', progress: {} };
+    const nodes = [
+      { index: 1, key: 'a', label: 'A', link: '../../../../Lit/a.pdf#page=2' },
+      { index: 2, key: 'b', label: 'B', link: 'https://example.org/' },
+    ];
+    const detail = pathDetail({ kind: 'tasks.path', path, body: '', nodes, linked_files }, shown);
+    expect(detail.linked).toEqual(read);
+    expect(detail.points.map((p) => [p.link, p.file])).toEqual([[null, '../../../../Lit/a.pdf#page=2'], ['https://example.org/', null]]);
+  });
+});

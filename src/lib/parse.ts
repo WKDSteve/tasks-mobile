@@ -40,7 +40,7 @@ import type {
   VaultView,
   LearnDay,
   LearnSeries,
-  LearnStep,
+  LearnStep, LinkedFile,
 } from './types';
 import { STATUSES } from './types';
 import { heldClaim } from './claims';
@@ -386,6 +386,20 @@ function question(value: unknown): Question | null {
   return { n, key: key !== null && /^q\d+$/.test(key) ? key : null, title, answered: value['answered'] === true, options };
 }
 
+/** The most linked files of one text taken (the hub lists at most as many). */
+const MAX_LINKED = 300;
+
+/** `linked_files` of a task or a path; an older hub sends none. */
+function linkedFiles(value: unknown): LinkedFile[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, MAX_LINKED).flatMap((f) => {
+    const link = isObj(f) ? f['link'] : undefined;
+    if (!isObj(f) || typeof link !== 'string' || link === '' || link.length > 500) return [];
+    const size = f['size'];
+    return [{ link, size: Number.isSafeInteger(size) && (size as number) >= 0 ? (size as number) : null, github: githubUrl(f['github'], true) }];
+  });
+}
+
 /** `/api/tasks/task`: one task with its body, only when its area may be shown. */
 export function taskDetail(doc: unknown, classes: Map<string, DataClass>): TaskDetail {
   if (!isObj(doc) || doc['kind'] !== 'tasks.task') throw new ShapeError('task');
@@ -401,6 +415,7 @@ export function taskDetail(doc: unknown, classes: Map<string, DataClass>): TaskD
     body: rawBody.slice(0, MAX_BODY),
     bodyTruncated: doc['body_truncated'] === true || rawBody.length > MAX_BODY,
     questions,
+    linked: linkedFiles(doc['linked_files']),
   };
 }
 
@@ -579,6 +594,7 @@ function pathPoint(value: unknown): PathPoint | null {
     note: str(value['note'], 4000),
     reason: str(value['reason']),
     link: webLink(value['link']),
+    file: webLink(value['link']) === null ? str(value['link'], 2000) : null,
     promoted: isTaskId(promoted) ? promoted : null,
     xp: int(value['xp']),
     needsResult: value['needs_result'] === true,
@@ -597,7 +613,7 @@ export function pathDetail(doc: unknown, classes: Map<string, DataClass>): PathD
         .filter((p): p is PathPoint => p !== null)
     : [];
   const rawBody = typeof doc['body'] === 'string' ? doc['body'] : '';
-  return { path, body: rawBody.slice(0, MAX_BODY), points };
+  return { path, body: rawBody.slice(0, MAX_BODY), points, linked: linkedFiles(doc['linked_files']) };
 }
 
 /** The longest list of contacts taken (the page reads at most 10 pages of 100 from the hub). */

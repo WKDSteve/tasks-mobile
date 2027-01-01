@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { askChapters, chaptersFor, isSound, partsOf, readRecording, RecordingError, type PartRequest } from './recording';
+import { askChapters, chaptersFor, isSound, linkedPartsOf, partsOf, readRecording, RecordingError, type PartRequest } from './recording';
 
 const WHOLE = Uint8Array.from({ length: 10 }, (_, i) => i);
 
@@ -21,6 +21,18 @@ const problem = (read: Promise<unknown>) =>
     () => 'read',
     (e: unknown) => (e instanceof RecordingError ? e.problem : e),
   );
+
+describe('a linked file read in parts', () => {
+  it('asks for the link as the text has it, escaped once, and leaves its folders', async () => {
+    const asked: string[] = [];
+    const ask = async (query: string) => {
+      asked.push(query);
+      return new Response('');
+    };
+    await linkedPartsOf(ask, 'path', 'garden/rust', "../../Lit/A%20b (c)'s.pdf")({}, never);
+    expect(asked).toEqual(['linked_file?kind=path&id=garden/rust&link=../../Lit/A%2520b%20%28c%29%27s.pdf']);
+  });
+});
 
 describe('a recording read in parts', () => {
   it('asks on from where the last part ended, of the same version, and puts the parts together', async () => {

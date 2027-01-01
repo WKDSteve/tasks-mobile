@@ -48,8 +48,13 @@ import { gzipSync } from 'node:zlib';
  * Raised 2026-12-30 by 700 B raw and 200 B gzip for the recordings of the reports: the start holds the one request of
  * the player and what the runtime of Svelte needs for it (shared module); the reader of the parts, the player and
  * their texts load with the reports. Measured before: 297,492 B raw, 90,244 B gzip; after: 298,089 B raw, 90,385 B gzip.
+ *
+ * Raised 2027-01-01 by 1.4 kB raw and 400 B gzip for the files on the PC a text links to: the start reads their list in
+ * a task and a path, holds the two places that show them (the task, the setting) and the addresses of three more files
+ * loaded later; the question, the loading and their texts are in those. Provisional, to be confirmed by Stefan.
+ * Measured before: 298,089 B raw, 90,385 B gzip; after: 299,501 B raw, 90,798 B gzip.
  */
-export const BUDGET = { rawBytes: 298_700, gzipBytes: 90_700 };
+export const BUDGET = { rawBytes: 300_100, gzipBytes: 91_100 };
 
 const START = new Set(['.html', '.js', '.css']);
 

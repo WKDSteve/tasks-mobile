@@ -2,10 +2,13 @@
 // as Markdown, with the references inside it. What the phone knows (an open task, a learning path of a shown area) is
 // a link of the page. A link to a file on the PC (a book, a cheatsheet, a source file) cannot be followed here: a page
 // in a browser reaches no folder of the phone or the PC. Its words stay, and the file is named below the text with its
-// repository and page, instead of a link that leads nowhere.
+// repository and page, instead of a link that leads nowhere. What the hub lists for this text (`linked_files`) is a
+// reference of the page again: a tap asks how to open it (linked.svelte.ts).
 
 import { parseMarkdown, type Block, type RefTarget } from 'appkit-ui/markdown';
 import { markHidden } from 'appkit-ui/text';
+import { pageOf, placeOf } from './linkedFiles';
+import type { LinkedFile } from './types';
 
 export interface PcFile {
   /** The path as it stands below the folder of the repositories, or below the vault: `Literatur/…/Book.pdf`. */
@@ -22,11 +25,15 @@ export interface Known {
   paths: ReadonlySet<string>;
   /** The keys of the points of the path the text belongs to: `#key` leads to one. */
   points: ReadonlySet<string>;
+  /** The files of the PC the hub hands on for this text. */
+  linked?: readonly LinkedFile[];
 }
 
 export interface LearnText {
   blocks: Block[];
   files: PcFile[];
+  /** The pictures of the text the hub hands on: the address the text draws (`src`), the file, and its description. */
+  pictures: { src: string; alt: string; file: LinkedFile }[];
 }
 
 function known(id: string, ids: Known): RefTarget | null {
@@ -35,11 +42,11 @@ function known(id: string, ids: Known): RefTarget | null {
 }
 
 /** What a tap on a drawn reference opens; null for a route that is none of these. */
-export function openedBy(href: string): { kind: 'task' | 'path' | 'point'; id: string } | null {
-  const m = /^#(task|path|point)=(.+)$/.exec(href);
+export function openedBy(href: string): { kind: 'task' | 'path' | 'point' | 'file'; id: string } | null {
+  const m = /^#(task|path|point|file)=(.+)$/.exec(href);
   if (!m) return null;
   try {
-    return { kind: m[1] as 'task' | 'path' | 'point', id: decodeURIComponent(m[2]!) };
+    return { kind: m[1] as 'task' | 'path' | 'point' | 'file', id: decodeURIComponent(m[2]!) };
   } catch {
     return null;
   }
@@ -68,6 +75,7 @@ function idsOf(parts: string[], area: string): string[] {
 }
 
 export function learnText(source: string, ids: Known): LearnText {
+  const linked = ids.linked ?? [];
   const files = new Map<string, PcFile>();
   const refs = (raw: string, where: 'text' | 'code' | 'link'): RefTarget | null => {
     const direct = known(raw, ids);
@@ -79,13 +87,30 @@ export function learnText(source: string, ids: Known): LearnText {
       const target = known(id, ids);
       if (target !== null) return target;
     }
+    if (placeOf(linked, raw) !== null) return { kind: 'file', href: `#file=${encodeURIComponent(raw)}` };
     // A file beside the text (`assets/x.svg`) is no source of its own to look up.
     if (found.up > 0) {
-      const page = /(?:^|&)page=(\d{1,5})(?:&|$)/.exec(found.hash)?.[1];
-      const file: PcFile = { path: found.parts.join('/'), page: page === undefined ? null : Number(page) };
+      const file: PcFile = { path: found.parts.join('/'), page: pageOf(found.hash) };
       files.set(`${file.path}#${file.page ?? ''}`, file);
     }
     return null;
   };
-  return { blocks: parseMarkdown(markHidden(source), { refs, assets: true }), files: [...files.values()] };
+  const blocks = parseMarkdown(markHidden(source), { refs, assets: true });
+  return { blocks, files: [...files.values()], pictures: linked.length === 0 ? [] : picturesIn(blocks, linked) };
+}
+
+/** The pictures anywhere in the read text that the hub lists, each once. */
+function picturesIn(blocks: Block[], linked: readonly LinkedFile[]): LearnText['pictures'] {
+  const found = new Map<string, LearnText['pictures'][number]>();
+  const look = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return;
+    const { t, src, alt } = value as { t?: unknown; src?: unknown; alt?: unknown };
+    if (t === 'image' && typeof src === 'string') {
+      const file = placeOf(linked, src)?.file;
+      if (file) found.set(src, { src, alt: typeof alt === 'string' ? alt : '', file });
+    }
+    Object.values(value).forEach(look);
+  };
+  look(blocks);
+  return [...found.values()];
 }

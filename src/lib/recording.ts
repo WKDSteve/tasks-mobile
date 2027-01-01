@@ -20,8 +20,16 @@ const escaped = (part: string): string =>
 
 /** The requests for the parts of the recording `file` (`assets/...`) of a report. */
 export function partsOf(ask: Ask, report: string, file: string): PartRequest {
-  const query = `media?kind=report&id=${idParam(report)}&file=${file.split('/').map(escaped).join('/')}`;
+  return parts(ask, `media?kind=report&id=${idParam(report)}&file=${file.split('/').map(escaped).join('/')}`);
+}
+
+function parts(ask: Ask, query: string): PartRequest {
   return (headers, signal) => ask(query, { headers, signal: AbortSignal.any([signal, AbortSignal.timeout(PART_TIMEOUT_MS)]) });
+}
+
+/** The requests for the parts of a file the text of a task or a path links to (`link` as the hub lists it). */
+export function linkedPartsOf(ask: Ask, kind: 'task' | 'path', id: string, link: string): PartRequest {
+  return parts(ask, `linked_file?kind=${kind}&id=${idParam(id)}&link=${link.split('/').map(escaped).join('/')}`);
 }
 
 /** The chapters of the recording `file` of a report; none where the hub or the engine gives none. */

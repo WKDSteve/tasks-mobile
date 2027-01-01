@@ -90,6 +90,13 @@ Done in tasks-desktop (its `mobile.lock`, `tools/build-mobile.py`, `crates/tasks
   most 256 MB, and plays it from a `blob:` address (`media-src`), which it gives back when the player closes; nothing
   of it is stored. The chapters are the engine's document `tasks.chapters`; without them the recording plays all the
   same. The app of the Tauri shell asks neither: its bridge carries no bytes;
+  `linked_files` of `/api/tasks/task` and `/api/tasks/path`, and `/api/tasks/linked_file?kind=task|path&id=&link=` (the
+  files on the PC the text links to: `link` as the text has it without its place, `size` absent where the file is not on
+  the PC, `github` absent where there is none; a point whose label links to one has that link as its `link`). The page
+  asks for the bytes only after a tap, in parts like a recording, `link` with each part percent-encoded; `404` for a file the
+  text does not link to. It holds them in `blob:` addresses until the text is left and opens as a page only what runs no script
+  (PDF, plain text, pixel pictures); an SVG is drawn as a PNG made of it. A hub that sends no `linked_files` has none:
+  the page then names the files as before. The Tauri shell loads none (its bridge carries no bytes), it offers GitHub;
   `/api/tasks/brief?since=&until=` (the short report of a span, in seconds since 1970, at most 32 days; offered where
   `/api/tasks/device` says `brief: true`. A hub that does not give it answers `404 brief_off`, and the page deletes the
   report it kept);

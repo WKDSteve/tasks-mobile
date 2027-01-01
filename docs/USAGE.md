@@ -248,9 +248,24 @@ PC says to tick the point off there. A point already learned shows its result in
 
 The introduction of a path, the note of a point and the parts of an exercise are drawn as formatted text (headings, lists,
 tables, code; JSON, YAML, TOML and Lua in colour). A task that is open or another learning path named in them, by its id or as a link to its
-file, is a link: a tap opens it; `#key` leads to the point of the same path with that key, and Back leads from the task to the path. A link to a file on the PC, such as a book, cannot be opened
-from the phone: its words stay, and **Opens only on the PC** below the text names the file and the page. A picture is
-replaced by its description.
+file, is a link: a tap opens it; `#key` leads to the point of the same path with that key, and Back leads from the task to the path.
+
+A tap on a link to a file on the PC, such as a book, shows its name and size and asks how to open it:
+
+- **Open on GitHub**: where the file lies in a repository of GitHub. A private one wants you signed in there, and GitHub
+  does not draw every large PDF.
+- **Load from the PC**: read in parts over the connection you have, 256 MB at most, with a way to stop. Then **Open** (a PDF at the
+  page of the link, as far as your browser does that) or **Save on the phone**. What is loaded stays in the memory of the app
+  only while the text is open.
+- **Cancel**: nothing is loaded.
+
+Only the ways that work are offered, and a file that is not on the PC is said to be missing. A picture of the text has a
+button **Load the picture** below it and then stands in its place. The text of a task is shown as it is written; its files are
+listed below it. **Waiting > Linked files** remembers a choice for this phone: always ask, GitHub, or load.
+
+The PC gives only files such a text really links to, in the released areas and in your repositories, and no document of the
+vault. For any other, and with an older PC, the words stay and **Opens only on the PC** names the file and the page; in the
+question cards it is always so.
 
 The next step on **Learn** carries no note: an exercise point that asks for a proof is learned in its path, not from the
 step. Where the engine on the PC says so (`needs_result`), such a step has no **Learned** but **Enter the result**,

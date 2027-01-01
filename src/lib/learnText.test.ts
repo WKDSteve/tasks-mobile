@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Block } from 'appkit-ui/markdown';
 import { learnText, openedBy, type Known } from './learnText';
+import { placeOf } from './linkedFiles';
 
 const ids: Known = {
   area: 'garden',
@@ -56,5 +57,18 @@ describe('learnText', () => {
     expect(openedBy('#path=garden%2Fpath-soil')).toEqual({ kind: 'path', id: 'garden/path-soil' });
     expect(openedBy('#report=x')).toBeNull();
     expect(openedBy('#task=%E0%A4%A')).toBeNull();
+  });
+
+  it('makes a reference of a file the hub lists, with its place, and a picture the page can load', () => {
+    const book = { link: '../../../../Literatur/A%20b.pdf', size: 5, github: null };
+    const drawing = { link: './assets/x.svg', size: 9, github: null };
+    const text = '[A](<../../../../Literatur/A b.pdf#page=7>), [B](../../../../Literatur/B.pdf)\n\n- ![Pump](assets/x.svg) ![no](assets/y.svg)';
+    const { blocks, files, pictures } = learnText(text, { ...ids, linked: [book, drawing] });
+    const [href] = refs(blocks);
+    const to = openedBy(href!);
+    expect(to?.kind).toBe('file');
+    expect(placeOf([book, drawing], to!.id)).toEqual({ file: book, place: 'page=7' });
+    expect(files).toEqual([{ path: 'Literatur/B.pdf', page: null }]);
+    expect(pictures).toEqual([{ src: 'assets/x.svg', alt: 'Pump', file: drawing }]);
   });
 });
