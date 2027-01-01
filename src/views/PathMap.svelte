@@ -33,8 +33,6 @@
     row.path.stage === 'waiting' && row.waitingOn.length > 0 ? mt('waiting_on', { names: waitNames(row, mt) }) : row.path.stage ? mt(`stage.${row.path.stage}`) : '';
 </script>
 
-<p><button onclick={() => void app.openLearn()}>← {t('learn.title')}</button></p>
-
 <h2>{t('pathmap.title')}</h2>
 <p class="muted">{mt('intro')}</p>
 {#if app.connection !== 'live'}

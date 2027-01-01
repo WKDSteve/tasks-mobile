@@ -1,12 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test } from './fixtures';
+import { expect, open, openArea, test } from './fixtures';
 
 // The learning paths on the phone: the list of the shown areas (a path of a private area never reaches the page), one
 // path as a tree, a point ticked as learned and another as looked at with a reason; the tree shows it once the engine
 // said yes (MOB-07).
 test('lists the learning paths, opens one and ticks its points', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await page.getByTestId('learn-all-paths').click();
   const list = page.getByTestId('paths');
   await expect(list.getByRole('button')).toHaveCount(1);

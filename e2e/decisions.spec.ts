@@ -29,7 +29,7 @@ test('goes through the decisions one at a time and changes an answer', async ({ 
   await card.getByRole('button', { name: 'Fits' }).click();
   await expect(page.getByTestId('decisions-left')).toHaveText('Nothing open.');
   await expect(intro).toHaveCount(0);
-  await page.getByRole('button', { name: '← List' }).click();
+  await page.locator('nav.bottom').getByRole('button', { name: 'List', exact: true }).click();
   await expect(way).toHaveText('Decisions (1)');
   await way.click();
 

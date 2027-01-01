@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
-import { expect, open, test } from './fixtures';
+import { expect, open, openArea, test } from './fixtures';
 
 // What a phone needs of a web page beyond the features: names that a translator must leave alone, long foreign words
 // that break, numbers that keep their width, fingers that hit, forms that say what is wrong at the field, text that
@@ -109,8 +109,7 @@ test('a line of the minutes sent empty says so at the field, with the focus ther
   await field.fill('Ask about the gate');
   await expect(field).not.toHaveAttribute('aria-invalid', 'true');
   // Another screen and back: the line is still there (the back gesture sends no warning, so it is kept).
-  await page.getByRole('button', { name: 'List', exact: true }).click();
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await openArea(page, 'tasks');
   await page.getByTestId('meetings').locator(MEETING).click();
   await expect(page.getByTestId('minutes-line')).toHaveValue('Ask about the gate');
 });
@@ -198,17 +197,29 @@ test('every control of every screen is at least 44 px, a checkbox with its label
   await open(page, '/', 'start');
   const screens: [string, () => Promise<unknown>][] = [
     ['Today', async () => {}],
-    ['List', () => page.getByRole('button', { name: 'List', exact: true }).click()],
+    ['Switcher', async () => {
+      await page.getByTestId('area').click();
+      await expect(page.getByTestId('area-sheet')).toBeVisible();
+    }],
+    ['Contacts', async () => {
+      await page.keyboard.press('Escape');
+      await openArea(page, 'office');
+      await page.locator('nav.bottom').getByRole('button', { name: 'Contacts' }).click();
+    }],
+    ['List', async () => {
+      await openArea(page, 'tasks');
+      await page.getByRole('button', { name: 'List', exact: true }).click();
+    }],
     ['Task', () => page.locator('[data-id="garden/choose-a-fence"]').click()],
     ['New', () => page.getByRole('button', { name: 'New', exact: true }).click()],
     ['Waiting', () => page.getByRole('button', { name: /Waiting/ }).click()],
     ['Paths', async () => {
-      await page.getByRole('button', { name: 'Learn' }).click();
+      await openArea(page, 'learn');
       await page.getByTestId('learn-all-paths').click();
     }],
     ['Path', () => page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click()],
     ['Competence map', async () => {
-      await page.getByRole('button', { name: 'Learn', exact: true }).click();
+      await openArea(page, 'learn');
       await page.getByTestId('learn-pathmap').click();
       await expect(page.locator('[data-box="p:garden/lernpfad-c"]')).toBeVisible();
     }],
@@ -217,7 +228,7 @@ test('every control of every screen is at least 44 px, a checkbox with its label
       await expect(page.locator('[data-path="garden/lernpfad-c"]')).toBeVisible();
     }],
     ['Meeting', async () => {
-      await page.getByRole('button', { name: 'Today', exact: true }).click();
+      await openArea(page, 'tasks');
       await page.getByTestId('meetings').locator(MEETING).click();
       await expect(page.getByTestId('participants')).toContainText('Anna Berger');
     }],

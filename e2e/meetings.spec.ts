@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, recorderGivesDataAtOnce, refuseMicrophone, smallTargets, test } from './fixtures';
+import { allowMicrophone, expect, fakeHub, holdMicrophone, microphoneReleased, open, openArea, recorderGivesDataAtOnce, refuseMicrophone, smallTargets, test } from './fixtures';
 
 // The meetings on the phone: Today names the coming ones of the shown areas (a meeting of a private area never reaches
 // the page), one opens with Join where the hub let the address out, and a line of the minutes is written through the
@@ -182,8 +182,8 @@ test('the meetings of a day as a list, the one going on marked, kept offline wit
     });
   });
   await page.goto('/');
+  // (the area used last, Office, opens with its day)
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'offline');
-  await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   await expect(page.getByTestId('meetday-as-of')).toContainText('without a connection');
   await expect(list.locator('li:has([data-meeting])').first()).toContainText('18:00–19:00');
 });
@@ -308,7 +308,7 @@ test('without the PC the released calendars show the last reading with its age, 
   await expect(standup).toBeVisible();
   await expect(page.getByTestId('meetday-calendars')).not.toContainText('as of');
   await reload(page, true);
-  await page.locator('nav.bottom').getByRole('button', { name: 'Today', exact: true }).click();
+  await openArea(page, 'tasks');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   await expect(standup).toBeVisible();
   await expect(page.getByTestId('meetday-calendars')).toContainText('Other calendars: as of');

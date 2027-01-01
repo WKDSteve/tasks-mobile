@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, type Page } from '@playwright/test';
 import { PERMISSIONS, POLICY } from '../tools/csp.mjs';
-import { expect, fakeHub, open } from './fixtures';
+import { expect, fakeHub, open, openArea } from './fixtures';
 
 // "A new version is there": a hub that is updated while the page is open. The server of this file serves the built page
 // and, from `update()` on, a newer one: its script has another name, its worker other bytes, and the script and the
@@ -170,6 +170,8 @@ test('says that a new version is there and reloads only on the button; what is t
   // The new worker took over with the reload, and none is left waiting.
   expect(await waiting()).toBeNull();
 
+  // (the contacts were open: the area is still Office)
+  await openArea(page, 'tasks');
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByLabel('Title')).toHaveValue('Half a thought');
   await page.getByRole('button', { name: 'Today', exact: true }).click();
@@ -218,7 +220,7 @@ test('"Later" hides it until the app comes back; the look keeps no half new page
 test('a screen whose file the hub no longer has: the sentence, and the notice of the new version', async ({ page, hub, url, problems }) => {
   await opened(page, hub, url);
   hub.newer = true;
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await page.getByTestId('learn-pathmap').click();
   await expect(page.getByTestId('screen-load-failed')).toBeVisible();
   await expect(page.getByTestId('update')).toContainText('A new version of the app is there.');
@@ -230,7 +232,7 @@ test('a screen whose file the hub no longer has: the sentence, and the notice of
 test('a screen that could not be loaded without the hub: the notice comes as soon as the hub answers again', async ({ page, hub, url }) => {
   await opened(page, hub, url);
   hub.newer = true;
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await expect(page.getByTestId('learn-pathmap')).toBeVisible();
   await fakeHub(page, { offline: true });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();

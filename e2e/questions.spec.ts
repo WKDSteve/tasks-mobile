@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, smallTargets, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test } from './fixtures';
 
 // The question cards of the learning paths on the phone: what is due is the engine's word, the answer to compare with
 // is not in the page before "Compare", what is typed never leaves it, and only "knew it" or not is sent, at once.
@@ -15,7 +15,7 @@ const answers = (page: Page) => page.evaluate(() => (window as unknown as { __fa
 const card = (page: Page) => page.getByTestId('question-card');
 const known = (page: Page) => page.getByTestId('question-known');
 const missed = (page: Page) => page.getByTestId('question-missed');
-const learn = (page: Page) => page.locator('nav.bottom').getByRole('button', { name: 'Learn', exact: true });
+const learn = (page: Page) => openArea(page, 'learn');
 
 /** An ISO day `n` days from today as the page writes it in English. */
 const day = (n: number) => {
@@ -25,14 +25,14 @@ const day = (n: number) => {
 };
 
 async function openCards(page: Page): Promise<void> {
-  await learn(page).click();
+  await learn(page);
   await page.getByTestId('learn-questions-open').click();
   await expect(page.getByRole('heading', { name: 'Question cards', level: 2 })).toBeVisible();
 }
 
 test('a due question: answered first, compared, its choice sent alone and changed the same day', async ({ page }) => {
   await open(page);
-  await learn(page).click();
+  await learn(page);
   const tile = page.getByRole('region', { name: 'Question cards' });
   await expect(tile).toContainText('2 questions are due today.');
   await tile.getByRole('button').click();
@@ -201,13 +201,13 @@ test('a phone that may only read compares, and is offered no choice', async ({ p
 test('an engine without questions shows nothing of them; a hub that keeps them on the PC is said', async ({ page }) => {
   await open(page);
   await fakeHub(page, { questionRoute: false });
-  await learn(page).click();
+  await learn(page);
   await expect(page.getByTestId('learn-questions')).toContainText('This PC does not give the questions to the phone.');
   await expect(page.getByTestId('learn-questions-open')).toHaveCount(0);
 
   // Taken back while the cards are open: the run goes, and the page says why.
   await fakeHub(page, { questionRoute: true });
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await openArea(page, 'tasks');
   await openCards(page);
   await page.getByTestId('questions-start').click();
   await page.getByTestId('question-compare').click();
@@ -219,7 +219,7 @@ test('an engine without questions shows nothing of them; a hub that keeps them o
 
   await fakeHub(page, { questionEngine: false });
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
-  await learn(page).click();
+  await learn(page);
   await expect(page.getByTestId('learn-all-paths')).toBeVisible();
   await expect(page.getByTestId('learn-questions')).toHaveCount(0);
 });
@@ -227,7 +227,7 @@ test('an engine without questions shows nothing of them; a hub that keeps them o
 test('a reading that fails can be tried again, on Learn and on the page of the cards', async ({ page }) => {
   await open(page);
   await fakeHub(page, { questionsFail: true });
-  await learn(page).click();
+  await learn(page);
   const tile = page.getByTestId('learn-questions');
   await expect(tile).toContainText('The questions could not be read.');
   await fakeHub(page, { questionsFail: false });
@@ -294,7 +294,7 @@ test.describe('in German', () => {
   test('the card speaks German', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
-    await page.locator('nav.bottom').getByRole('button', { name: 'Lernen', exact: true }).click();
+    await openArea(page, 'learn');
     await expect(page.getByTestId('learn-questions')).toContainText('Heute sind 2 Fragen fällig.');
     await page.getByTestId('learn-questions-open').click();
     await page.getByRole('button', { name: 'Fällige Fragen beantworten' }).click();

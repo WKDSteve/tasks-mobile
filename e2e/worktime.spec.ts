@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, openArea, test } from './fixtures';
 
 // "Work from now" and "End now": the press counts with its time, with and without the PC, and the time that runs is in
 // sight. The clock of the page stands still, so no test meets the end of a minute or of the day.
@@ -137,7 +137,7 @@ test('a beginning that arrived while the view was closed is not told as no work 
   await connection(page, true);
   await begin(page).click();
   await expect(page.getByTestId('worktime-now')).toContainText('Running since 09:00');
-  await page.locator('nav.bottom').getByRole('button', { name: 'Today', exact: true }).click();
+  await openArea(page, 'tasks');
   await connection(page, false);
   await expect.poll(() => entries(page)).toHaveLength(1);
   await expect(page.getByTestId('queue-count')).toHaveCount(0);

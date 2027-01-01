@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, smallTargets, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test } from './fixtures';
 
 // A book or a picture on the PC that a learning path or a task links to: a tap names it with its size and asks how to
 // open it (GitHub, load, cancel); nothing is read before that. A loaded PDF opens at the page of the link, a picture is
@@ -9,7 +9,7 @@ import { expect, fakeHub, open, smallTargets, test } from './fixtures';
 const BOOK = 'The-Rust-Programming-Language_Klabnik-Nichols_2023_2ed.pdf';
 
 async function openPath(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await page.getByTestId('learn-all-paths').click();
   await page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click();
   await expect(page.getByTestId('path-title')).toContainText('Rust lernen');

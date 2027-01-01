@@ -24,9 +24,6 @@
     day === app.day ? t('meetings.today') : weekdayText(day);
 </script>
 
-{#if limit === undefined}
-  <p><button onclick={() => (app.screen = 'today')}>← {t('nav.today')}</button></p>
-{/if}
 <section aria-labelledby="meetings-title" data-testid="meetings">
   <h2 id="meetings-title">{t('meetings.title')}</h2>
   {#if app.meetings === null}

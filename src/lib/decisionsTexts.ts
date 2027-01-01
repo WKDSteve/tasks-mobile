@@ -6,7 +6,6 @@ import type { Lang } from './i18n';
 
 const de = {
   'intro': 'Was eine KI-Sitzung selbst entschieden hat, eine nach der anderen. Weglegen oder Schließen antwortet nichts.',
-  'back': 'Liste',
   'loading': 'Lädt …',
   'offline': 'Der PC ist nicht erreichbar. Entscheidungen gibt es nur mit ihm.',
   'refused': 'Dieser PC gibt dem Handy die Entscheidungen noch nicht. Ein neuerer Hub bringt sie mit.',
@@ -38,7 +37,6 @@ export type DecisionTextKey = keyof typeof de;
 
 const en: Record<DecisionTextKey, string> = {
   'intro': 'What an AI session decided by itself, one at a time. Putting it aside or closing answers nothing.',
-  'back': 'List',
   'loading': 'Loading …',
   'offline': 'The PC cannot be reached. Decisions need it.',
   'refused': 'This PC does not give the phone the decisions yet. A newer hub brings them.',

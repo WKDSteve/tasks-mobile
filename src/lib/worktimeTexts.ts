@@ -5,7 +5,6 @@ import { lookup } from 'appkit-ui/i18n';
 import type { Lang } from './i18n';
 
 const de = {
-  'back': 'Heute',
   'area': 'Bereich',
   'area_pick': 'Bereich wählen',
   'begin': 'Arbeit ab jetzt',
@@ -32,7 +31,6 @@ const de = {
 export type WorktimeTextKey = keyof typeof de;
 
 const en: Record<WorktimeTextKey, string> = {
-  'back': 'Today',
   'area': 'Area',
   'area_pick': 'Choose an area',
   'begin': 'Work from now',

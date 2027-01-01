@@ -166,3 +166,10 @@ export async function smallTargets(page: Page): Promise<string[]> {
     return out;
   }, MIN_TARGET);
 }
+
+/** Switch to an area with the sheet from below; it opens at its first target. */
+export async function openArea(page: Page, area: 'tasks' | 'office' | 'learn'): Promise<void> {
+  await page.getByTestId('area').click();
+  await page.getByTestId('area-sheet').locator(`[data-area="${area}"]`).click();
+  await expect(page.getByTestId('area-sheet')).toHaveCount(0);
+}

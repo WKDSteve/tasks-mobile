@@ -76,6 +76,25 @@ one you change here.
 In Chrome on Android: menu > **Install app** (or **Add to home screen**). The app then appears among the targets when
 you share a link or a text from another app.
 
+### The three areas
+
+The page has three areas. A tap on the name at the top (**Tasks ▾**) opens a sheet from below with the three; the bar at
+the lower edge then shows the targets of the chosen one. **Waiting** is the last target of every bar.
+
+| Area | Targets | Address |
+|---|---|---|
+| **Tasks** | Today, List, New, Decide | `#area=tasks&view=` `today`, `list`, `new`, `decide` |
+| **Office** | Day, Meetings, Clock, Contacts | `#area=office&view=` `day`, `meetings`, `clock`, `contacts` |
+| **Learn** | Next, Paths, Map, Read (the reports) | `#area=learn&view=` `next`, `paths`, `map`, `read` |
+
+- The area used last is kept on this phone; the page opens at its first target. Choosing the area that is shown leads
+  back to its first target.
+- The address names the area and the target that are shown, so a copied or shared link and a shortcut on the home screen
+  open them: `https://<your-pc>/m/#area=office&view=contacts`. `#area=office` alone is the first target. What a
+  notice or a shortcut of the app opens goes before the area used last. The Android app has no address; it keeps the area.
+- What the PC does not have is not offered: without learning paths there is no **Learn**, without the work time no
+  **Clock**. An address that names such a target opens the first one of its area, else **Today**.
+
 ## 4. Offline
 
 Without the tunnel the app shows the last list it read, with the time it is from. What you create or change waits under

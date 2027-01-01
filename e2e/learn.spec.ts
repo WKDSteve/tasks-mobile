@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, open, test } from './fixtures';
+import { expect, open, openArea, test } from './fixtures';
 
 // The page Lernen on the phone (synthetic vault): the tile My learning with its period by radios (kept on the device),
 // the figures against as many days of the period before in words with a mark, and the next step of the running path,
@@ -7,7 +7,7 @@ import { expect, open, test } from './fixtures';
 // once the engine said yes (MOB-07). A path of a private area never reaches the page. axe in both themes.
 test('the page Lernen: the period, the figures in words, a step ticked learned and one seen with a reason', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await expect(page.getByRole('heading', { name: 'Learn', level: 2 })).toBeVisible();
   const mine = page.getByRole('region', { name: 'My learning' });
   const period = mine.getByRole('group', { name: 'Period' });
@@ -60,14 +60,14 @@ test('the page Lernen: the period, the figures in words, a step ticked learned a
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('li[data-point="borrow"]')).toHaveAttribute('data-state', 'learned');
   // back on the page Lernen: no step is left
-  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await openArea(page, 'learn');
   await expect(page.getByTestId('learn-steps-none')).toBeVisible();
   // the figures stand in one live region that stays
   await expect(mine.getByTestId('learn-live')).toHaveAttribute('aria-live', 'polite');
 
   // kept on the device
   await page.reload();
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await expect(page.getByRole('region', { name: 'My learning' }).getByRole('radio', { name: 'Today' })).toBeChecked();
 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

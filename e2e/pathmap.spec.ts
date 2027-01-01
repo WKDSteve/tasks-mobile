@@ -1,13 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test as base } from '@playwright/test';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, openArea, test } from './fixtures';
 
 // The competence map on the phone as the list: grouped by project, each path with its stage in symbol and word, its
 // progress, what it needs and what it is required for. A requirement of a private area is said as "not released",
 // never named; finished paths can be hidden (kept on the device); a tap opens the path, and back returns to the map.
 test('lists the paths by project with stage and chain, hides the finished ones and opens a path', async ({ page }) => {
   await open(page, '/', 'start');
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await page.getByTestId('learn-pathmap').click();
   await expect(page.getByRole('heading', { name: 'Competence map' })).toBeVisible();
   await page.getByRole('button', { name: 'As list' }).click();
@@ -35,7 +35,7 @@ test('lists the paths by project with stage and chain, hides the finished ones a
   await expect(c).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await page.getByTestId('learn-pathmap').click();
   await expect(page.getByRole('checkbox', { name: 'Hide finished' })).toBeChecked();
   await expect(page.locator('[data-path="garden/lernpfad-c"]')).toHaveCount(0);
@@ -62,7 +62,7 @@ base.describe(() => {
     page.on('pageerror', (e) => problems.push(e.message));
     await page.route('**/assets/PathMap-*.js', (route) => route.abort());
     await open(page, '/', 'start');
-    await page.getByRole('button', { name: 'Learn' }).click();
+    await openArea(page, 'learn');
     await page.getByTestId('learn-pathmap').click();
     await expect(page.getByTestId('screen-load-failed')).toHaveText('This part of the page could not be loaded. Open it again while the PC can be reached.');
     expect(problems.length).toBeGreaterThan(0);
@@ -75,7 +75,7 @@ base.describe(() => {
 test('says when the hub sends no requirements yet and still lists the paths', async ({ page }) => {
   await open(page, '/', 'start');
   await fakeHub(page, { requiresCut: true });
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await page.getByTestId('learn-pathmap').click();
   await expect(page.getByTestId('pathmap-no-requires')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Hide finished' })).toHaveCount(0);

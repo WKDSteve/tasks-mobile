@@ -22,8 +22,6 @@
     void import('./ContactForm.svelte').catch(() => {});
   });
 </script>
-
-<p><button onclick={() => (app.screen = 'today')}>← {t('nav.today')}</button></p>
 <section aria-labelledby="contacts-title" data-testid="contacts">
   <h2 id="contacts-title">{t('contacts.title')}</h2>
   {#if app.contactsRefused}

@@ -15,6 +15,7 @@ import { parsePeriod, periodFrame, type LearnPeriod, type PeriodFrame } from './
 import type { Shortcut } from './shortcut';
 import type { LocalState, LocalWay } from './localWay';
 import type { MirrorState, MirrorWay } from './mirrorWay';
+import { type Area, type Place, placeNamed, placeOf, screenOf, TARGETS, type View } from './areas';
 import { freshAt, isFresh, type KeptLists, type KeptOrders, type KeptView, keptMeeting } from './storage';
 import { contactOp, type ContactForm, type ContactProblem } from './contactForm';
 import { localDay } from './today';
@@ -34,6 +35,7 @@ import type { Shared } from './share';
 const MAP_PREF = 'tasks-mobile.pathmap-';
 /** The switch of the list "hide acceptance lists", kept on this device (offline too). */
 const HIDE_ACCEPTANCE_PREF = 'tasks-mobile.list-hide-acceptance';
+const AREA_PREF = 'tasks-mobile.area';
 /** What the view of the work time and the day of the meetings (the calendars of other programs) keep on this phone. */
 const WORK_PREF = 'tasks-mobile.worktime-';
 
@@ -153,8 +155,98 @@ export function pairingCodeOf(text: string): string | null {
 const BLOCKED_TEXT = { app_too_old: 'error.app_too_old', hub_too_old: 'error.hub_too_old', refused: 'error.login_refused' } as const satisfies Record<Blockade, string>;
 
 export class App {
-  /** The page starts on "Today" (what is next, open questions, what is due, the counts). */
-  screen = $state<Screen>('today');
+  #screen = $state<Screen>('today');
+  /** The area that is shown, and the target of its bar (`areas.ts`); a screen of no area leaves it as it is. */
+  place = $state.raw<Place>({ area: 'tasks', view: 'today' });
+
+  /** The page starts on "Today" (what is next, open questions, what is due, the counts), or where `startAt` says. */
+  get screen(): Screen {
+    return this.#screen;
+  }
+  set screen(to: Screen) {
+    this.#screen = to;
+    const place = placeOf(to);
+    if (!place) return;
+    if (place.area !== this.place.area) this.deps.prefs?.set(AREA_PREF, place.area);
+    this.place = place;
+  }
+  get area(): Area {
+    return this.place.area;
+  }
+
+  /** What the bar of an area offers: nothing the hub does not have. None: the area is not offered. */
+  targetsOf(area: Area): View[] {
+    const offered = (view: View): boolean => {
+      if (view === 'decide') return this.decisionCount !== null;
+      if (view === 'clock') return this.hasWorktime;
+      if (view === 'read') return this.capabilities === null || this.capabilities.includes('reports');
+      return area !== 'learn' || this.hasPaths;
+    };
+    return TARGETS[area].map(([view]) => view).filter(offered);
+  }
+
+  /** Open an area at its first target. */
+  goToArea(area: Area): void {
+    const view = this.targetsOf(area)[0];
+    if (view) this.goTo({ area, view });
+  }
+
+  /** Open a target and read what it shows. One the hub does not have: the first of its area, else Today. */
+  goTo({ area, view }: Place): void {
+    const targets = this.targetsOf(area);
+    switch (targets.includes(view) ? view : targets[0]) {
+      case 'list':
+        this.screen = 'list';
+        break;
+      case 'new':
+        this.screen = 'capture';
+        break;
+      case 'decide':
+        this.screen = 'decisions';
+        break;
+      case 'day':
+        void this.openMeetingDay(this.day);
+        break;
+      case 'meetings':
+        this.screen = 'meetings';
+        break;
+      case 'clock':
+        this.screen = 'worktime';
+        break;
+      case 'contacts':
+        void this.openContacts();
+        break;
+      case 'next':
+        void this.openLearn();
+        break;
+      case 'paths':
+        void this.openPaths();
+        break;
+      case 'map':
+        void this.openPathMap();
+        break;
+      case 'read':
+        this.screen = 'reports';
+        break;
+      default:
+        this.screen = 'today';
+    }
+  }
+
+  private startPlace: Place | null = null;
+
+  /** Before the start: show the place of the address, else the area used last, from the first moment. */
+  startAt(asked: Place | null): void {
+    this.startPlace = asked ?? placeNamed(this.deps.prefs?.get(AREA_PREF));
+    if (this.startPlace) this.screen = screenOf(this.startPlace);
+  }
+
+  /** After the start: read what that place shows, unless the start or a person went elsewhere meanwhile. */
+  arrive(): void {
+    const at = this.startPlace;
+    this.startPlace = null;
+    if (at && this.screen === screenOf(at)) this.goTo(at);
+  }
   connection = $state<Connection>('checking');
 
   /**

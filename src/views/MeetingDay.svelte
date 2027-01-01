@@ -101,8 +101,6 @@
     {/if}
   </details>
 {/snippet}
-
-<p><button onclick={() => (app.screen = 'meetings')}>← {t('meetings.back')}</button></p>
 <section aria-labelledby="meetday-title" data-testid="meeting-day" data-day={day}>
   <h2 id="meetday-title">{day === app.day ? `${rt('today')}, ` : ''}{weekdayText(day)} <span class="muted">{dayText(day)}</span></h2>
   <nav class="steps" aria-label={rt('grid')}>

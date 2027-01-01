@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, smallTargets, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets, test } from './fixtures';
 
 // The way "Mirror", as far as the page goes today: the PC leaves the released areas at a place the phone reaches, the
 // phone leaves its changes there as wishes, and only the PC's result ends one. The mirror is the fake one of the fake
@@ -28,7 +28,10 @@ async function pcWorks(page: Page): Promise<void> {
 }
 const left = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __fakeMirror: { wishes: { op: { op: string } }[] } }).__fakeMirror.wishes.map((w) => w.op.op));
 
-const nav = (page: Page, name: string | RegExp) => page.locator('nav.bottom').getByRole('button', { name }).click();
+const nav = async (page: Page, name: 'Today' | 'List' | 'New' | RegExp) => {
+  if (typeof name === 'string') await openArea(page, 'tasks');
+  await page.locator('nav.bottom').getByRole('button', { name }).click();
+};
 const status = (page: Page) => page.getByTestId('mirror-status');
 
 /** The mirror in use, and the hub gone: what is shown and written from here on does not come from it. */
@@ -66,6 +69,7 @@ test('the mirror is the first of the ways without the PC, beside the others; set
   const card = page.getByTestId('mirror-way');
   await expect(card.getByRole('heading', { name: 'Mirror' })).toBeVisible();
   // The default: first in the list, and the one with the button of the first choice.
+  await expect(page.getByTestId('local-way')).toBeVisible();
   const order = await page.locator('[data-testid="mirror-way"], [data-testid="export"], [data-testid="local-way"]').evaluateAll((all) => all.map((e) => e.getAttribute('data-testid')));
   expect(order).toEqual(['mirror-way', 'export', 'local-way']);
   await expect(page.getByTestId('mirror-use')).toHaveClass(/primary/);
@@ -112,7 +116,7 @@ test('Today, the list, a task, the meetings, the contacts and the learning paths
   await page.locator('[data-contact="garden/anna-berger"]').click();
   await expect(page.getByTestId('contact-name')).toBeVisible();
   await expect(page.getByTestId('mailto').first()).toBeVisible();
-  await nav(page, 'Learn');
+  await openArea(page, 'learn');
   await expect(page.getByTestId('learn-steps')).toBeVisible();
   await expect(page.getByTestId('learn-note')).toHaveText('This is not in the mirror.');
   await page.getByTestId('learn-all-paths').click();
@@ -128,7 +132,9 @@ test('what the mirror does not hold is said, not shown as empty', async ({ page 
   await expect(status(page)).toBeVisible();
   await openTask(page);
   await expect(page.getByTestId('notice')).toHaveText('The mirror has no more of this than the list shows.');
-  await expect(page.locator('nav.bottom').getByRole('button', { name: 'Learn' })).toHaveCount(0);
+  await page.getByTestId('area').click();
+  await expect(page.locator('[data-area="office"]')).toBeVisible();
+  await expect(page.locator('[data-area="learn"]')).toHaveCount(0);
 });
 
 test('a new task: "Send now?", sent is not done, and done only once the PC answered', async ({ page }) => {
@@ -237,7 +243,7 @@ test('an answer, a status, a reminder, a line of the minutes and a learning poin
   await page.getByTestId('minutes-line').fill('The fence stays');
   await page.getByRole('button', { name: 'Decision', exact: true }).click();
   await expect(status(page)).toContainText('4 not sent');
-  await nav(page, 'Learn');
+  await openArea(page, 'learn');
   await page.getByTestId('learn-steps').getByRole('button', { name: /learned/i }).first().click();
   await expect(status(page)).toContainText('5 not sent');
   await nav(page, 'Today');

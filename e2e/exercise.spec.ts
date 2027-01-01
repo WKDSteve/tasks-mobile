@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, hubBackAndSend, open, test } from './fixtures';
+import { expect, fakeHub, hubBackAndSend, open, openArea, test } from './fixtures';
 
 // The exercise of a learning point (rule LP-21) on the phone: the point shows its title and a button instead of its raw
 // block; a tap opens a sheet with the task, "done when" and the proof, each named, code as code and no `**` left. Its
@@ -9,7 +9,7 @@ import { expect, fakeHub, hubBackAndSend, open, test } from './fixtures';
 // in the queue like every other (MOB-07, MOB-08).
 
 async function openPath(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Learn' }).click();
+  await openArea(page, 'learn');
   await page.getByTestId('learn-all-paths').click();
   await page.getByTestId('paths').getByRole('button', { name: /Rust lernen/ }).click();
   await expect(page.getByTestId('path-title')).toContainText('Rust lernen');

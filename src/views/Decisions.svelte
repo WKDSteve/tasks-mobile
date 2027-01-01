@@ -101,8 +101,6 @@
   }
 </script>
 
-<p><button onclick={() => (app.screen = 'list')}>← {dt('back')}</button></p>
-
 <h2>{t('decisions.title')}</h2>
 <!-- Said until the first answer is there: after that the page speaks for itself. -->
 {#if read.state !== 'read' || answered.length === 0}<p class="muted">{dt('intro')}</p>{/if}

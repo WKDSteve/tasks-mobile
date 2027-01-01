@@ -22,6 +22,9 @@ What is there:
 - **Today**, where the app starts: what the engine would take next, the tasks that wait for an answer, the tasks whose
   due or reminder day has come, and the engine's counts per status over the areas shown here (it says when areas are
   missing). Offline it shows the kept copy with its time.
+- Three areas, **Tasks**, **Office** and **Learn**, each with a bar of its own at the lower edge; the name at the top
+  switches between them. The page opens with the area used last, and every target has an address
+  ([docs/USAGE.md](docs/USAGE.md#the-three-areas)).
 - **List** of the open tasks of the areas that may be shown on a phone, with a filter by area and words, and the
   switch **Hide acceptance lists** (tasks tagged `needs-live-test`; off unless chosen, kept on the phone).
 - **Task calendar** (from the list): every task of the shown areas on the day of a date it carries (made, finished,
@@ -80,7 +83,7 @@ What is there:
   reached, and their files stay on the PC, but for recordings: a place in one (`05:12`) opens a player at the
   lower edge that begins at that second and lists the chapters. The recording is read when the place is tapped (256 MB
   at most) and held only while the player is open. With a hub that gives a phone no recordings the player says so.
-- **Report** (experimental; a tab of its own, only when the PC gives it to this phone): what happened in a span (one hour
+- **Report** (experimental; a button on **Today**, only when the PC gives it to this phone): what happened in a span (one hour
   to a week, or a range of your own up to 32 days): the commits, features, fixes and tasks as figures, the decisions of
   that time, each with the way to its task, and the texts of the short reports by hour. Read only. Without the PC it
   shows the last report read, with its time.

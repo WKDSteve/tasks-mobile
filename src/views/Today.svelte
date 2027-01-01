@@ -119,6 +119,9 @@
 {#if app.capabilities?.includes('reports')}
   <p><button data-testid="open-reports" onclick={() => (app.screen = 'reports')}>{t('reports.open')}</button></p>
 {/if}
+{#if app.briefOffered}
+  <p><button data-testid="open-brief" onclick={() => (app.screen = 'brief')}>{t('nav.brief')}</button></p>
+{/if}
 
 <style>
   section {

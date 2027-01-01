@@ -6,6 +6,7 @@ import { ApiError, HubClient } from 'appkit-ui/client';
 import { canConfirm, confirmHeader, indexedDbDeviceStore, type DeviceDeps } from 'appkit-ui/device';
 import { takePairingCode } from 'appkit-ui/pair';
 import App from './App.svelte';
+import { placeFromHash } from './lib/areas';
 import { App as AppState, type AppDeps, type DeviceAccess } from './lib/app.svelte';
 import { loginAt, pairAt } from './lib/device';
 import { indexedDbFileStore, memoryFileStore } from './lib/attach';
@@ -86,7 +87,7 @@ async function main(): Promise<void> {
   const suffix = __SHELL__ ? shell!.suffix : '';
 
   // What came in through the address leaves it at once: the pairing code (WEB-06) and a share (MSEC-07).
-  const pairingCode = __SHELL__ ? null : takePairingCode(window.location, window.history);
+  const pairingCode = __SHELL__ ? null : takePairingCode(window.location, window.history, undefined, { keepRoute: true });
   const shared = __SHELL__ ? null : readShare(window.location.search);
   if (shared) {
     window.history.replaceState(null, '', withoutShare(window.location.pathname, window.location.search, window.location.hash));
@@ -156,6 +157,9 @@ async function main(): Promise<void> {
     push: __SHELL__ ? undefined : browserPush(navigator, typeof Notification === 'undefined' ? undefined : Notification),
   };
   const state = new AppState(deps);
+  // Before the page is there: it writes the place it shows into the address. Inside the shell there is no address; the
+  // area used last is kept there too.
+  state.startAt(__SHELL__ ? null : placeFromHash(window.location.hash));
   const target = document.getElementById('app');
   if (!target) return;
   mount(App, {
@@ -188,6 +192,7 @@ async function main(): Promise<void> {
   else if (openMeeting) await state.openMeetingById(openMeeting);
   else if (openMilestone) await state.openMilestoneById(openMilestone);
   else if (shortcut) await state.openShortcut(shortcut);
+  else state.arrive();
 
   // Back online, or back to the app: send what waits and read again.
   window.addEventListener('online', () => void state.refresh());

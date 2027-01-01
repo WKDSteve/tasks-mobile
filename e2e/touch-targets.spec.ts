@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, smallTargets as small, test } from './fixtures';
+import { expect, fakeHub, open, openArea, smallTargets as small, test } from './fixtures';
 
 // MUI-02: every control of every screen is at least 44 px high and wide, and nothing is offered by hover or key only.
 // A link inside a sentence is not a target of its own (WCAG 2.5.8, inline); a tick or a radio counts with its label.
@@ -13,7 +13,10 @@ async function look(page: Page, name: string, marker?: string): Promise<void> {
   if (list.length > 0) found[name] = [...new Set(list)];
 }
 
-const home = (page: Page, name: 'Today' | 'List' | 'New' | 'Learn') => page.locator('nav.bottom').getByRole('button', { name, exact: true }).click();
+const home = async (page: Page, name: 'Today' | 'List' | 'New' | 'Learn') => {
+  await openArea(page, name === 'Learn' ? 'learn' : 'tasks');
+  if (name !== 'Learn') await page.locator('nav.bottom').getByRole('button', { name, exact: true }).click();
+};
 
 test('every target of every screen is at least 44 px', async ({ page }) => {
   await open(page, '/', 'start');
@@ -22,7 +25,7 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   // the short report of the PC, where the hub offers it
   await page.evaluate(() => ((window as unknown as { __fakeHub: { briefOn: boolean } }).__fakeHub.briefOn = true));
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
-  await page.locator('nav.bottom').getByRole('button', { name: 'Report', exact: true }).click();
+  await page.getByTestId('open-brief').click();
   await look(page, 'brief', 'h2');
   await home(page, 'Today');
 
@@ -50,7 +53,7 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
   await home(page, 'Today');
   await page.getByTestId('meetings').locator('[data-meeting-day]').first().click();
   await look(page, 'meetingday', '[data-testid="meeting-day"]');
-  await page.getByRole('button', { name: /^←/ }).click();
+  await page.locator('nav.bottom').getByRole('button', { name: 'Meetings' }).click();
   await look(page, 'meetings');
 
   await home(page, 'Today');

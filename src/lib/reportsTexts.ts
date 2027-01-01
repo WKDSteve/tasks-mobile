@@ -6,7 +6,6 @@ import type { Lang } from './i18n';
 
 const de = {
   'title': 'Reports',
-  'today': 'Heute',
   'list': 'Alle Reports',
   'back': 'Voriger Report',
   'search': 'Suchen',
@@ -44,7 +43,6 @@ export type ReportsTextKey = keyof typeof de;
 
 const en: Record<ReportsTextKey, string> = {
   'title': 'Reports',
-  'today': 'Today',
   'list': 'All reports',
   'back': 'Previous report',
   'search': 'Search',

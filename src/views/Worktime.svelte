@@ -124,8 +124,6 @@
     now = app.now();
   }
 </script>
-
-<p><button onclick={() => (app.screen = 'today')}>← {wt('back')}</button></p>
 <h2>{t('worktime.title')}</h2>
 
 <div role="status">

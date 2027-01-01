@@ -137,7 +137,6 @@
 {/snippet}
 
 {#if opened === null}
-  <p><button onclick={() => (app.screen = 'today')}>← {rt('today')}</button></p>
   <section aria-labelledby="reports-title" data-testid="reports">
     <h2 id="reports-title">{rt('title')}</h2>
     {#if list.state !== 'read'}
