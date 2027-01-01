@@ -22,19 +22,20 @@ What is there:
 - **Home**, where the app starts: three numbers (due today, to decide, worked today), then sections that fold and stay as
   you left them: what the engine would take next, the meetings, what waits for a decision, what is due, reminders, the next
   learning steps and the counts per status. What the PC does not give this phone is left out.
-- **List** of the open tasks of the areas that may be shown on a phone, with a filter by area and words, and the
-  switch **Hide acceptance lists** (tasks tagged `needs-live-test`; off unless chosen, kept on the phone).
-- **Task calendar** (from the list): every task of the shown areas on the day of a date it carries (made, finished,
+- **List** of the open tasks of the areas that may be shown on a phone, one line each, in groups by priority that fold, with
+  a search and, behind the filter symbol, a filter by area and the switch **Hide acceptance lists** (tasks tagged
+  `needs-live-test`; off unless chosen, kept on the phone).
+- **Task calendar** (in the menu): every task of the shown areas on the day of a date it carries (made, finished,
   due, start, changed, reminder), over a day, a week or a month, one list per day; open ones (○) open on a tap,
   finished ones carry ✓. The open tasks come from the snapshot (offline too, from the kept copy), the finished ones
   from the hub's `tasks.finished` while it can be reached and where it gives them to a phone; otherwise a sentence
   says why only the open ones stand there. Read only; the placing is the PC's (`ui/src/lib/taskCalendar.ts` of
   tasks-desktop), the year and a range of one's own stay on the PC.
-- **Working order** (from the list): the open tasks of an area in the order the engine gives, each with its reason, and
+- **Working order** (in the menu): the open tasks of an area in the order the engine gives, each with its reason, and
   apart what cannot be started yet. **Change the order** moves a task (one up, one down, to the top, or by its grip) and
   takes the last move back; an order the PC changed meanwhile wins. Without the PC it shows the order as last read, with
   its time, and moves nothing.
-- **Decisions** (from the list, with the number of open ones; a hub that gives them to a phone): what AI sessions decided
+- **Decisions** (in the menu, with the number of open ones; a hub that gives them to a phone): what AI sessions decided
   by themselves, one at a time, the important ones first. **Fits** confirms it, **Something else** picks one of the other
   options that are there or takes a sentence of your own (where the hub accepts one), **Later** writes nothing; an answered one can be changed. Read
   live: without the PC there is no view.

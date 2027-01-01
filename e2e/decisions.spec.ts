@@ -6,9 +6,14 @@ import { expect, fakeHub, open, test, go } from './fixtures';
 
 test('goes through the decisions one at a time and changes an answer', async ({ page }) => {
   await open(page);
-  const way = page.getByTestId('open-decisions');
-  await expect(way).toHaveText('Decisions (2)');
-  await way.click();
+  const way = page.getByTestId('menu-drawer').locator('[data-nav="decide"]');
+  const counted = async (n: string) => {
+    await page.getByTestId('menu').click();
+    await expect(way).toContainText(n);
+    await page.keyboard.press('Escape');
+  };
+  await counted('2');
+  await go(page, 'decide');
 
   const card = page.getByTestId('decision');
   await expect(card).toContainText('Descale the boiler now');
@@ -30,8 +35,8 @@ test('goes through the decisions one at a time and changes an answer', async ({ 
   await expect(page.getByTestId('decisions-left')).toHaveText('Nothing open.');
   await expect(intro).toHaveCount(0);
   await go(page, 'list');
-  await expect(way).toHaveText('Decisions (1)');
-  await way.click();
+  await counted('1');
+  await go(page, 'decide');
 
   await expect(card).toContainText('Descale the boiler now');
   await card.getByRole('button', { name: 'Something else' }).click();
@@ -53,7 +58,7 @@ for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [320, 360, 390].
     const page = await context.newPage();
     await page.goto('/');
     await go(page, 'list');
-    await page.getByTestId('open-decisions').click();
+    await go(page, 'decide');
     const buttons = page.locator('.thumb button');
     await expect(buttons).toHaveCount(3);
     // A word that stands in one line has one box; a broken one has two.
@@ -77,7 +82,7 @@ for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [320, 360, 390].
 
 test('answers with a sentence of one\'s own where the hub takes one', async ({ page }) => {
   await open(page);
-  await page.getByTestId('open-decisions').click();
+  await go(page, 'decide');
   const card = page.getByTestId('decision');
   await card.getByRole('button', { name: 'Something else' }).click();
   const send = card.getByRole('button', { name: 'Send answer' });
@@ -99,7 +104,7 @@ test('offers no field of its own where the hub takes none', async ({ page }) => 
   await fakeHub(page, { decisionOther: false });
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
-  await page.getByTestId('open-decisions').click();
+  await go(page, 'decide');
   const card = page.getByTestId('decision');
   await card.getByRole('button', { name: 'Something else' }).click();
   await expect(card.getByRole('button', { name: 'In spring' })).toBeVisible();
@@ -108,7 +113,7 @@ test('offers no field of its own where the hub takes none', async ({ page }) => 
 
 test('a sentence half written outlives the connection, waits in the queue and arrives later', async ({ page }) => {
   await open(page);
-  await page.getByTestId('open-decisions').click();
+  await go(page, 'decide');
   const card = page.getByTestId('decision');
   await card.getByRole('button', { name: 'Something else' }).click();
   const field = card.getByLabel('Your own answer, in one sentence');
@@ -129,7 +134,7 @@ test('a sentence half written outlives the connection, waits in the queue and ar
 
 test('a sentence never goes to the next decision when the PC answers this one meanwhile', async ({ page }) => {
   await open(page);
-  await page.getByTestId('open-decisions').click();
+  await go(page, 'decide');
   const card = page.getByTestId('decision');
   const id = await card.getAttribute('data-id');
   await card.getByRole('button', { name: 'Something else' }).click();

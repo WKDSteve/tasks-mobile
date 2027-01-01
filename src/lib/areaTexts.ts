@@ -30,6 +30,8 @@ const en = {
   'sec.remind': 'Reminders',
   'sec.learn': 'Learning',
   of: '{n} of {all}',
+  filter: 'Filter',
+  noPrio: 'No priority',
   device: 'Waiting and device',
   close: 'Close',
 };
@@ -62,6 +64,8 @@ const de: Record<AreaTextKey, string> = {
   'sec.remind': 'Erinnerungen',
   'sec.learn': 'Lernen',
   of: '{n} von {all}',
+  filter: 'Filter',
+  noPrio: 'Ohne Priorität',
   device: 'Wartet und Gerät',
   close: 'Schließen',
 };

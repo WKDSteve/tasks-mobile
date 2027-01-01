@@ -15,7 +15,7 @@ const said = (page: Page) => page.getByTestId('order-said');
 
 async function arrange(page: Page): Promise<string[]> {
   await open(page);
-  await page.getByTestId('open-order').click();
+  await go(page, 'workorder');
   await page.getByLabel('Area', { exact: true }).selectOption('kitchen');
   await page.getByTestId('order-arrange').click();
   return (await ids(page)) as string[];
@@ -101,7 +101,7 @@ for (const [locale, width] of ['de-DE', 'en-US'].flatMap((l) => [360, 390].map((
     const page = await context.newPage();
     await page.goto('/');
     await go(page, 'list');
-    await page.getByTestId('open-order').click();
+    await go(page, 'workorder');
     await page.locator('#order-area').selectOption('kitchen');
     // The chosen words of each choice fit into it.
     for (const id of ['#order-area', '#order-variant']) {

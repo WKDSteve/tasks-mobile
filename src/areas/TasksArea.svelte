@@ -42,5 +42,5 @@
       >{t('screen.load_failed')}</p
     >{/await}
 {:else}
-  <TaskList {app} {t} />
+  <TaskList {app} {t} {lang} />
 {/if}

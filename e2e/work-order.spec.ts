@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, test, go } from './fixtures';
 
 // The working order on the phone: the tasks of an area in the engine's order with its reasons, apart what cannot be
 // started, and without the PC the order as last read. A task of an area that stays on the PC never shows (MOB-02).
@@ -9,7 +9,7 @@ const area = (page: Page) => page.getByLabel('Area', { exact: true });
 const rows = (page: Page) => page.getByTestId('order-list').locator('li');
 
 async function openOrder(page: Page, name: string): Promise<void> {
-  await page.getByTestId('open-order').click();
+  await go(page, 'workorder');
   await expect(page.getByRole('heading', { name: 'Working order' })).toBeVisible();
   await area(page).selectOption(name);
 }

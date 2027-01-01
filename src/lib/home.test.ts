@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueAndReminders, isOpen, readFolds, toDecide } from './home';
+import { byPrio, dueAndReminders, isOpen, readFolds, toDecide } from './home';
 import type { TaskBrief } from './types';
 
 const task = (id: string, over: Partial<TaskBrief> = {}): TaskBrief => ({
@@ -26,6 +26,11 @@ describe('home', () => {
     const { due, remind } = dueAndReminders(tasks, '2026-06-01');
     expect(due.map((d) => d.task.id)).toEqual(['c', 'a']);
     expect(remind.map((d) => d.task.id)).toEqual(['a']);
+  });
+
+  it('groups by priority, those without one last, the order inside kept', () => {
+    const tasks = [task('a'), task('b', { prio: 2 }), task('c', { prio: 1 }), task('d', { prio: 2 })];
+    expect(byPrio(tasks).map((g) => [g.prio, g.tasks.map((t) => t.id)])).toEqual([[1, ['c']], [2, ['b', 'd']], [null, ['a']]]);
   });
 
   it('counts decisions and open questions as waiting for the person', () => {

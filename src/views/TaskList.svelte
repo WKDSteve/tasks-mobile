@@ -1,14 +1,16 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { dayText } from '../lib/format';
-  // The open tasks of the shown areas, in the order the engine sent them; filtered by area and words here (a filter
+  // The open tasks of the shown areas, one line each, in groups by priority that fold; inside a group in the order the
+  // engine sent them. Filtered by words here, and behind the filter symbol by area and the acceptance lists (a filter
   // of what is shown, no rule of the tasks).
-  import { markHidden } from 'appkit-ui/text';
   import { shownStatus } from '../lib/claims';
   import type { App } from '../lib/app.svelte';
-  import type { Translate, TextKey } from '../lib/i18n';
+  import { areaText } from '../lib/areaTexts';
+  import { byPrio, LIST_FOLDS_PREF, readFolds } from '../lib/home';
+  import type { Lang, Translate, TextKey } from '../lib/i18n';
+  import TaskRow from './TaskRow.svelte';
 
-  let { app, t }: { app: App; t: Translate } = $props();
+  let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
 
   // The task calendar and the working order are loaded on their own (App.svelte): fetched now, so they open offline too
   // (the calendar with the open tasks only, the order as last read).
@@ -18,6 +20,16 @@
   });
   let area = $state('');
   let words = $state('');
+  let filtering = $state(false);
+  let folds = $state(readFolds(untrack(() => app.prefs?.get(LIST_FOLDS_PREF) ?? null)));
+
+  // A search opens every group, so that no hit is folded away; what the person folded stays as it was.
+  const searching = $derived(words.trim() !== '');
+  function keep(key: string, open: boolean): void {
+    if (searching || open === (folds[key] ?? true)) return;
+    folds = { ...folds, [key]: open };
+    app.prefs?.set(LIST_FOLDS_PREF, JSON.stringify(folds));
+  }
 
   // Area and words first; then the acceptance lists (tag `needs-live-test`) if the switch hides them: how many it hid
   // is said, so nothing goes from the list unnoticed.
@@ -38,7 +50,21 @@
   const hasAcceptance = $derived(app.hideAcceptanceLists || (app.view?.tasks ?? []).some((task) => task.acceptanceList));
 </script>
 
+<div class="list">
 <div class="filters">
+  <label for="list-search" class="visually-hidden">{t('list.search')}</label>
+  <input id="list-search" type="search" placeholder={t('list.search')} bind:value={words} />
+  <button
+    class:on={area !== '' || app.hideAcceptanceLists}
+    aria-label={areaText(lang, 'filter')}
+    aria-expanded={filtering}
+    aria-controls="list-filter"
+    data-testid="list-filter-toggle"
+    onclick={() => (filtering = !filtering)}><span aria-hidden="true">≡</span></button
+  >
+</div>
+
+<div id="list-filter" class="filter" hidden={!filtering}>
   <label for="list-area" class="visually-hidden">{t('list.filter')}</label>
   <select id="list-area" bind:value={area}>
     <option value="">{t('list.all')}</option>
@@ -46,50 +72,75 @@
       <option value={a.name}>{a.name}</option>
     {/each}
   </select>
-  <label for="list-search" class="visually-hidden">{t('list.search')}</label>
-  <input id="list-search" type="search" placeholder={t('list.search')} bind:value={words} />
+  {#if hasAcceptance}
+    <label class="switch">
+      <input type="checkbox" checked={app.hideAcceptanceLists} onchange={(e) => app.setHideAcceptanceLists(e.currentTarget.checked)} data-testid="list-hide-acceptance" />
+      {t('list.hideAcceptance')}
+    </label>
+  {/if}
 </div>
 
-{#if hasAcceptance}
-  <label class="switch">
-    <input type="checkbox" checked={app.hideAcceptanceLists} onchange={(e) => app.setHideAcceptanceLists(e.currentTarget.checked)} data-testid="list-hide-acceptance" />
-    {t('list.hideAcceptance')}
-  </label>
-{/if}
 {#if hidden > 0}
-  <p class="muted" data-testid="list-acceptance-hidden">
+  <p class="muted note" data-testid="list-acceptance-hidden">
     {t('list.acceptanceHidden', { n: hidden })}
     <button onclick={() => app.setHideAcceptanceLists(false)}>{t('list.showAcceptance')}</button>
   </p>
 {/if}
 
-<p><button data-testid="open-calendar" onclick={() => (app.screen = 'taskcalendar')}>{t('calendar.title')}</button>
-  {#if app.hasWorkOrder}<button data-testid="open-order" onclick={() => (app.screen = 'workorder')}>{t('order.title')}</button>{/if}
-  {#if app.decisionCount !== null}<button data-testid="open-decisions" onclick={() => (app.screen = 'decisions')}>{t('decisions.title')} ({app.decisionCount})</button>{/if}</p>
-
 {#if tasks.length === 0}
-  <p class="muted">{t('list.empty')}</p>
+  <p class="muted note">{t('list.empty')}</p>
 {:else}
-  <ul data-testid="task-list">
-    {#each tasks as task (task.id)}
-      <li>
-        <button class="row" onclick={() => void app.openTask(task)} data-id={task.id}>
-          <span class="title untrusted">{markHidden(task.title)}</span>
-          <span class="meta muted">
-            {task.area}{#if task.status} · {t(`status.${shownStatus(task)}` as TextKey)}{/if}{#if task.prio !== null} · P{task.prio}{/if}{#if task.due} · {t('list.due', { day: dayText(task.due) })}{/if}{#if task.openQuestions > 0} · {t('list.questions', { n: task.openQuestions })}{/if}
-          </span>
-        </button>
-      </li>
+  <div data-testid="task-list">
+    {#each byPrio(tasks) as group (group.prio)}
+      {@const key = group.prio === null ? 'none' : `p${group.prio}`}
+      <details data-prio-group={key} open={searching || (folds[key] ?? true)} ontoggle={(e) => keep(key, e.currentTarget.open)}>
+        <summary>
+          <h2>{group.prio === null ? areaText(lang, 'noPrio') : `P${group.prio}`}</h2>
+          <span class="muted">{group.tasks.length}</span>
+        </summary>
+        <ul>
+          {#each group.tasks as task (task.id)}
+            <TaskRow
+              id={task.id}
+              title={task.title}
+              prio={task.prio}
+              status={task.status ? shownStatus(task) : null}
+              statusText={task.status ? t(`status.${shownStatus(task)}` as TextKey) : ''}
+              open={() => void app.openTask(task)}
+            />
+          {/each}
+        </ul>
+      </details>
     {/each}
-  </ul>
+  </div>
 {/if}
+</div>
 
 <style>
-  .filters {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  .list {
+    margin: -8px -16px 0;
+  }
+  .filters,
+  .filter {
+    display: flex;
     gap: 8px;
-    margin-bottom: 10px;
+    padding: 8px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .filter {
+    flex-direction: column;
+  }
+  .filter[hidden] {
+    display: none;
+  }
+  .filters button {
+    flex: none;
+    font-size: 1.3rem;
+  }
+  .filters button.on {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .switch {
     display: flex;
@@ -105,28 +156,41 @@
     padding: 0;
     accent-color: var(--accent);
   }
+  .note {
+    margin: 0;
+    padding: 10px 16px;
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding-inline: 16px;
+    cursor: pointer;
+  }
+  summary::before {
+    content: '›' / '';
+    width: 0.6em;
+    color: var(--muted);
+  }
+  details[open] > summary::before {
+    transform: rotate(90deg);
+  }
+  details[open] > summary {
+    border-bottom: 1px solid var(--line);
+  }
+  h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 8px;
-  }
-  .row {
-    width: 100%;
-    text-align: left;
-    display: grid;
-    gap: 2px;
-  }
-  .title {
-    font-weight: 600;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .meta {
-    font-size: 0.88rem;
   }
 </style>

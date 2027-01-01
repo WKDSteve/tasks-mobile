@@ -65,16 +65,16 @@ test('every target of every screen is at least 44 px', async ({ page }) => {
 
   await home(page, 'List');
   await look(page, 'list', '[data-id]');
-  await page.getByTestId('open-calendar').click();
+  await go(page, 'taskcalendar');
   await look(page, 'taskcalendar', '[data-testid="cal-today"]');
   await home(page, 'List');
-  await page.getByTestId('open-order').click();
+  await go(page, 'workorder');
   await look(page, 'workorder', '[data-testid="order-list"]');
   await page.getByLabel('Area', { exact: true }).selectOption('kitchen');
   await page.getByTestId('order-arrange').click();
   await look(page, 'workorder-arrange', '[data-testid="order-grip"]');
   await home(page, 'List');
-  await page.getByTestId('open-decisions').click();
+  await go(page, 'decide');
   await look(page, 'decisions', '[data-testid="decisions-left"]');
   await home(page, 'List');
   await page.locator('[data-id="garden/water-the-plants"]').click();

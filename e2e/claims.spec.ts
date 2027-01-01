@@ -22,7 +22,7 @@ test('a claimed task shows as doing and says who works on it; the status it writ
 
   await go(page, 'list');
   const row = page.getByTestId('task-list').locator('[data-id="garden/water-the-plants"]');
-  await expect(row).toContainText(/garden\s*· doing/);
+  await expect(row).toContainText('doing');
   const shot = async (name: string) => {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -47,7 +47,7 @@ test('a claim that ran out is none', async ({ page }) => {
   await page.getByRole('button', { name: 'Reload' }).click();
   await go(page, 'list');
   const row = page.getByTestId('task-list').locator('[data-id="garden/water-the-plants"]');
-  await expect(row).toContainText(/garden\s*· open/);
+  await expect(row).toContainText('open');
   await row.click();
   await expect(page.getByTestId('task-body')).toBeVisible();
   await expect(page.getByTestId('task-claim')).toHaveCount(0);

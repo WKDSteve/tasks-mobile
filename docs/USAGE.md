@@ -150,7 +150,7 @@ private), what you wrote stays under **Waiting**, to copy the text or save the p
 with one exception: an entry that had arrived and was deleted on the PC before you sent it again is made again. All
 photos and files that wait may take 100 MB together; a file that does not fit is refused when you pick it.
 
-**Hide acceptance lists** (in **List**, there while a task carries the tag `needs-live-test`) hides those tasks; the
+**Hide acceptance lists** (behind the filter symbol of **List**, there while a task carries the tag `needs-live-test`) hides those tasks; the
 list then says how many it hid, and **Show** brings them back. The choice is kept on this phone, offline too; off unless
 chosen. Only the tag counts, as the hub sent it: the page computes no rule of the tasks.
 
@@ -356,7 +356,7 @@ map with frames per project; the phone only reads.
 
 ## 10. The task calendar
 
-**List** › **Task calendar** places every task of the shown areas on the day of a date it carries: **Date** chooses
+The menu, **Tasks** › **Task calendar**, places every task of the shown areas on the day of a date it carries: **Date** chooses
 made, finished, due, start, changed or reminder, **Period** a day, a week (Monday to Sunday) or a month, and **Back**,
 **Today** and **Next** move through the periods. Each day with a task is a list: open tasks first (○, a tap opens the
 task, back returns to the calendar as it was), then the finished ones (✓, read only). Tasks without the chosen date
@@ -370,7 +370,7 @@ reachable, the calendar opens offline too.
 
 ## 11. The working order
 
-**List** › **Working order** shows the open tasks of one area in the order they are due to be worked on, each with the
+The menu, **Tasks** › **Working order**, shows the open tasks of one area in the order they are due to be worked on, each with the
 reason of its place in the words of tasks.nvim (always English). **Area** chooses the area, **First** what goes first:
 the most important tasks, or quick wins. Under the list stand the tasks that cannot be started yet, with the reason; a
 task it waits for in an area that stays on the PC is not named. A tap opens the task, back returns to the order.
@@ -385,7 +385,7 @@ restores the place; numbers the move gave to other tasks stay.
 
 ## 12. Decisions of AI sessions
 
-**List** › **Decisions (n)** shows what AI sessions decided by themselves and nobody has looked at, one at a time, the
+The menu, **Tasks** › **Decide**, shows what AI sessions decided by themselves and nobody has looked at, one at a time, the
 important ones first: the question, what the session did, and under **Why** its reason. **Fits** confirms it.
 **Something else** lists the options; picking another one undoes nothing, it leaves a follow-up task or a note on the PC.
 Where the PC takes it, a sentence of your own can be sent below the options. **Later** writes nothing, and so does

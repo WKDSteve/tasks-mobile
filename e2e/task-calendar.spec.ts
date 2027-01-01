@@ -1,13 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fakeHub, open, test } from './fixtures';
+import { expect, fakeHub, open, test, go } from './fixtures';
 
 // The task calendar on the phone: every task of the shown areas on the day of a chosen date, one list per day, open
 // ones as buttons that open the task, finished ones with a check mark. The finished tasks come from the hub's
 // `tasks.finished`; a task of an area that stays on the PC never shows, open or finished (MOB-02).
 
 async function openCalendar(page: Page): Promise<void> {
-  await page.getByTestId('open-calendar').click();
+  await go(page, 'taskcalendar');
   await expect(page.getByRole('heading', { name: 'Task calendar' })).toBeVisible();
 }
 

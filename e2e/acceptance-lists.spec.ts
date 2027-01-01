@@ -10,6 +10,7 @@ const fence = '[data-id="garden/choose-a-fence"]';
 
 test('hides the acceptance lists of the list, says how many, keeps the choice over a reload and offline', async ({ page }) => {
   await open(page);
+  await page.getByTestId('list-filter-toggle').click();
   const toggle = page.getByLabel('Hide acceptance lists');
   await expect(toggle).not.toBeChecked();
   await expect(page.locator(kettle)).toBeVisible();
@@ -24,6 +25,7 @@ test('hides the acceptance lists of the list, says how many, keeps the choice ov
   await page.reload();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
   await go(page, 'list');
+  await page.getByTestId('list-filter-toggle').click();
   await expect(page.getByLabel('Hide acceptance lists')).toBeChecked();
   await expect(page.locator(kettle)).toHaveCount(0);
 
@@ -43,6 +45,7 @@ test('hides the acceptance lists of the list, says how many, keeps the choice ov
 
 test('the switch of the acceptance lists passes axe', async ({ page }) => {
   await open(page);
+  await page.getByTestId('list-filter-toggle').click();
   await page.getByLabel('Hide acceptance lists').check();
   await expect(page.getByTestId('list-acceptance-hidden')).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();
