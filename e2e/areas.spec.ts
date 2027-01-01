@@ -52,6 +52,39 @@ test('the drawer closes without a change, its choices fit a finger, and the focu
   await expect(page.getByTestId('menu')).toBeFocused();
 });
 
+test('a group the person opened in the menu stays open when the number of decisions arrives late', async ({ page }) => {
+  // The hub of the test data answers how much is to be decided only when the test lets it.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __fakeHub: { decisions: (...a: unknown[]) => Promise<unknown> }; __answer: () => void };
+    const gate = new Promise<void>((resolve) => (w.__answer = resolve));
+    let hub: typeof w.__fakeHub;
+    Object.defineProperty(w, '__fakeHub', {
+      configurable: true,
+      get: () => hub,
+      set: (made: typeof hub) => {
+        const real = made.decisions.bind(made);
+        made.decisions = async (...a) => {
+          await gate;
+          return real(...a);
+        };
+        hub = made;
+      },
+    });
+  });
+  await open(page, '/', 'start');
+  await page.getByTestId('menu').click();
+  const drawer = page.getByTestId('menu-drawer');
+  await drawer.locator('details[data-area="tasks"] summary').click();
+  await drawer.locator('details[data-area="learn"] summary').click();
+  await expect(drawer.locator('[data-nav="map"]')).toBeVisible();
+  await expect(drawer.locator('[data-nav="decide"]')).toHaveCount(0);
+
+  await page.evaluate(() => (window as unknown as { __answer: () => void }).__answer());
+  await expect(drawer.locator('[data-nav="decide"]')).toHaveText(/\d+$/);
+  await expect(drawer.locator('[data-nav="map"]')).toBeVisible();
+  await expect(drawer.locator('details[data-area="tasks"]')).not.toHaveAttribute('open');
+});
+
 test('an area is loaded when it is opened, not before', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => asked.push(new URL(r.url()).pathname));

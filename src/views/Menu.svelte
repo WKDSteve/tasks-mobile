@@ -16,6 +16,9 @@
     if (app.connection === 'live') untrack(() => void (app.decisionCount ?? app.countDecisions()));
   });
 
+  /** Which groups stand open: that of the shown area at first, then as the person folds them; a late count changes none. */
+  const folds = $state(untrack(() => Object.fromEntries(AREAS.map((area) => [area, area === app.area])) as Record<Area, boolean>));
+
   interface Item {
     id: string;
     label: string;
@@ -77,7 +80,7 @@
     </div>
     {@render entry(home, 'home')}
     {#each groups as group (group.area)}
-      <details data-area={group.area} open={group.area === app.area}>
+      <details data-area={group.area} bind:open={folds[group.area]}>
         <summary><Icon name={group.area} />{areaText(lang, `area.${group.area}`)}</summary>
         {#each group.items as item (item.id)}{@render entry(item)}{/each}
       </details>
