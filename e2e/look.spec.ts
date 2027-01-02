@@ -1,5 +1,5 @@
 import AxeBuilder from './axe';
-import { atRest, expect, go, open, test } from './fixtures';
+import { atRest, expect, go, open, openArea, showPart, test } from './fixtures';
 
 // The look: each area has a colour, and with it always a symbol and a word; a button shows how much it matters; what
 // opens moves in for a moment, unless the person wants no movement.
@@ -87,3 +87,31 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     expect(await drawer.evaluate((el) => [getComputedStyle(el).opacity, el.getBoundingClientRect().x])).toEqual(['1', 0]);
   });
 }
+
+test('the lists of a meeting stand in one card each, with lines between the rows', async ({ page }) => {
+  await open(page, '/', 'start');
+  await openArea(page, 'office');
+  await go(page, 'meetings');
+  await page.locator('[data-meeting="garden/zaun-besprechen"]').click();
+  await showPart(page, 'meeting', 'people');
+  const list = page.getByTestId('participants');
+  await expect(list).toBeVisible();
+  const look = await list.evaluate((ul) => {
+    const rows = [...ul.children];
+    return {
+      corner: parseFloat(getComputedStyle(ul).borderTopLeftRadius),
+      edge: getComputedStyle(ul).borderTopStyle,
+      line: rows.length > 1 ? getComputedStyle(rows[1]!).borderTopStyle : 'solid',
+    };
+  });
+  expect(look.corner).toBeGreaterThan(0);
+  expect(look.edge).toBe('solid');
+  expect(look.line).toBe('solid');
+});
+
+test('the page behind a dialog is darkened', async ({ page }) => {
+  await open(page, '/', 'start');
+  await page.getByTestId('menu').click();
+  const shade = await page.getByTestId('menu-drawer').evaluate((d) => getComputedStyle(d.closest('dialog') ?? d, '::backdrop').backgroundColor);
+  expect(shade).toBe('rgba(0, 0, 0, 0.5)');
+});

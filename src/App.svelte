@@ -266,7 +266,7 @@
     height: 56px;
     border-radius: var(--radius-fab);
     font-size: 1.6rem;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+    box-shadow: var(--shadow-fab);
   }
   .strip {
     position: fixed;

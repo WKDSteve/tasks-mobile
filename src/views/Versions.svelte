@@ -38,9 +38,6 @@
     background: var(--surface);
     color: var(--text);
   }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.5);
-  }
   dialog :global(.kit-versions-title) {
     font-size: 1.15rem;
   }

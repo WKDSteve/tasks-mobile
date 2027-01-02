@@ -398,9 +398,6 @@
     background: var(--surface);
     color: var(--text);
   }
-  .confirm::backdrop {
-    background: rgb(0 0 0 / 0.5);
-  }
   .actions {
     display: flex;
     gap: 8px;

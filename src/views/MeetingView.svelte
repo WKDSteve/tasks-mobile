@@ -141,7 +141,7 @@
       {#if app.meetingView.minutes.length === 0}
         <p class="muted">{t('meeting.minutes_none')}</p>
       {:else}
-        <ul class="plain" data-testid="minutes">
+        <ul class="card-rows" data-testid="minutes">
           {#each app.meetingView.minutes as m, i (`${m.at}:${i}`)}<li class="untrusted"><span class="at">{m.at}</span> {markHidden(shown(m.text))}</li>{/each}
         </ul>
       {/if}
@@ -208,14 +208,14 @@
     </PartPanel>
     {#if app.meetingView.agenda.length > 0}
       <PartPanel name="meeting" id="agenda" current={part}>
-        <ul class="plain">
+        <ul class="card-rows">
           {#each app.meetingView.agenda as a (a.n)}<li class="untrusted">{a.ticked ? '✓' : '○'} {markHidden(a.text)}</li>{/each}
         </ul>
       </PartPanel>
     {/if}
     {#if app.meetingView.participants.length > 0}
       <PartPanel name="meeting" id="people" current={part}>
-        <ul class="plain" data-testid="participants">
+        <ul class="card-rows" data-testid="participants">
           {#each app.meetingView.participants as p (p.n)}
             <li class="untrusted">
               {#if canWrite && meeting.status !== 'cancelled'}
@@ -246,7 +246,7 @@
     {/if}
     {#if app.meetingView.followups.length > 0}
       <PartPanel name="meeting" id="followups" current={part}>
-        <ul class="plain">
+        <ul class="card-rows">
           {#each app.meetingView.followups as f (f.n)}<li class="untrusted">{f.ticked ? '✓' : '○'} {markHidden(f.text)}{#if f.task}{' → '}<span translate="no">{f.task}</span>{/if}</li>{/each}
         </ul>
       </PartPanel>
@@ -256,13 +256,6 @@
 </div>
 
 <style>
-  .plain {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    gap: 4px;
-  }
   .at {
     font-variant-numeric: tabular-nums;
     color: var(--muted);

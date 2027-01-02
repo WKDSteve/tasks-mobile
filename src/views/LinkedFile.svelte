@@ -90,9 +90,6 @@
     background: var(--surface);
     color: var(--text);
   }
-  .linked::backdrop {
-    background: rgb(0 0 0 / 0.5);
-  }
   h1 {
     margin: 0 0 6px;
     font-size: 1.1rem;

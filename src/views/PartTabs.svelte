@@ -94,7 +94,7 @@
     background: var(--surface);
     color: var(--tone);
     font-weight: 700;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+    box-shadow: var(--shadow-tab);
   }
   @media (forced-colors: active) {
     [aria-selected='true'] {

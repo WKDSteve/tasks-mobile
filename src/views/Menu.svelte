@@ -105,11 +105,6 @@
     color: var(--text);
     overscroll-behavior: contain;
   }
-  .drawer::backdrop {
-    background: rgb(0 0 0 / 0.5);
-    overflow: hidden;
-    overscroll-behavior: contain;
-  }
   nav {
     display: flex;
     flex-direction: column;
