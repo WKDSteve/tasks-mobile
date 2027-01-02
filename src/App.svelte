@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { App, Screen } from './lib/app.svelte';
-  import { chooseLang, reason, translator, type TextKey } from './lib/i18n';
+  import { chooseLang, reason, translator, type TextKey, type Translate } from './lib/i18n';
+  import { shellText } from './lib/shellTexts';
   import { preloadViews } from './lib/preload';
   import type { Shared } from './lib/share';
   import type { Elsewhere, Hubs } from './lib/shellHubs';
@@ -49,7 +50,11 @@
   });
 
   const lang = chooseLang(typeof navigator === 'undefined' ? [] : navigator.languages);
-  const t = translator(lang);
+  const words = translator(lang);
+  // Without a PC no PC refuses anything: the vault from GitHub is only read, and that is what is said then.
+  const t: Translate = __SHELL__
+    ? (key, params) => (app.local && /^rights\..*_none$|^testing\.no_trigger$/.test(key) ? shellText(lang, 'github.read_only') : words(key, params))
+    : words;
   if (typeof document !== 'undefined') document.documentElement.lang = lang;
 
   // A share opens the form with what was shared in it (once: the form keeps it from then on).
@@ -192,7 +197,7 @@
   {#await import('./views/Menu.svelte') then view}<view.default {app} {t} {lang} onclose={() => (menu = false)} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
 {/if}
 
-{#if app.screen !== 'pair'}
+{#if app.screen !== 'pair' && !(__SHELL__ && app.local)}
   <button class="fab primary" aria-label={areaText(lang, 'view.new')} onclick={() => app.goTo({ area: 'tasks', view: 'new' })}>+</button>
 {/if}
 

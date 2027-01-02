@@ -17,6 +17,7 @@ const de = {
   'pair.bad': 'Das ist kein Kopplungslink. Er beginnt mit http und enthält den Code nach einem #.',
   'pair.scan_failed': 'Scannen ging nicht ({message}). Der Link lässt sich auch einfügen.',
   'outside': 'Diese Seite läuft nur in der App tasks mobil.',
+  'github.read_only': 'Nur lesen: Dieser Vault kommt von GitHub, und die App ändert dort nichts.',
   'no_files': 'Foto und Sprachnotiz gehen in dieser App noch nicht.',
 } as const;
 
@@ -33,6 +34,7 @@ const en = {
   'pair.bad': 'That is not a pairing link. It starts with http and has the code after a #.',
   'pair.scan_failed': 'Scanning failed ({message}). The link can be pasted as well.',
   'outside': 'This page runs inside the app tasks mobile only.',
+  'github.read_only': 'Read only: this vault comes from GitHub, and the app changes nothing there.',
   'no_files': 'Photos and voice notes do not work in this app yet.',
 } as const;
 

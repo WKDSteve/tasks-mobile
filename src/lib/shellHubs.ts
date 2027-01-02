@@ -2,6 +2,7 @@
 // queue, the files and the draft of each hub get their own databases (a suffix). A write of hub A is never read, shown
 // among the others, or sent while the phone is paired with hub B: it stays until A is paired again, or the person
 // discards it. The ids of the hubs are kept in `localStorage`; they are no secret (the hub names itself with its id).
+// A vault loaded from GitHub (`phoneVault.ts`) is one more such place, with databases of its own.
 
 import { restore } from './queue';
 import { HUB_ID } from './shellBridge';
@@ -44,16 +45,19 @@ function dropDatabase(factory: IDBFactory, name: string): Promise<void> {
 }
 
 export class Hubs {
-  constructor(private readonly prefs: Prefs, private readonly factory: IDBFactory | undefined) {}
+  /** `github`: what is opened is the vault out of a repository, not a hub's; every hub is then another one. */
+  constructor(private readonly prefs: Prefs, private readonly factory: IDBFactory | undefined, private readonly github = false) {}
 
   /** The hub whose data is opened: the one kept, else none (never paired here). */
   get current(): string | null {
+    if (this.github) return null;
     const id = this.prefs.get(CURRENT);
     return id !== null && HUB_ID.test(id) ? id : null;
   }
 
   /** The suffix of the database names of the current hub. */
   get suffix(): string {
+    if (this.github) return '@github';
     const id = this.current;
     return id === null ? '' : `@${id}`;
   }

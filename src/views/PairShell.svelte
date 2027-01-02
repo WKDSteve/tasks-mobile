@@ -5,9 +5,11 @@
   import { DEFAULT_DEVICE_NAME, type App } from '../lib/app.svelte';
   import { focusFirstInvalid } from '../lib/formErrors';
   import type { Lang, Translate } from '../lib/i18n';
+  import { GithubWay } from '../lib/phoneVault';
   import { pairingLinkOf } from '../lib/shellDevice';
   import { shellText, type ShellTextKey } from '../lib/shellTexts';
   import ExportPick from './ExportPick.svelte';
+  import GithubPart from './GithubPart.svelte';
   import MirrorPart from './MirrorPart.svelte';
 
   let { app, t, lang }: { app: App; t: Translate; lang: Lang } = $props();
@@ -102,6 +104,7 @@
     <input id="pair-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="words" translate="no" placeholder={DEFAULT_DEVICE_NAME} bind:value={name} />
     <p><button type="submit" disabled={sending}>{t('pair.go')}</button></p>
   </form>
+  <GithubPart {app} {lang} ruled />
   {#if app.mirrorWay}
     <MirrorPart {app} part="card" />
   {/if}

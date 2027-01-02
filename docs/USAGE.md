@@ -252,6 +252,26 @@ says so. Dropping a sent wish takes it off the list only; the PC may still carry
 Files (photos, voice notes), finishing a task, lists, work time, the work order and test runs need a connection to the PC.
 **Back to the PC** ends the use of the mirror, **Disconnect and delete the data** deletes what it keeps on the phone.
 
+### A vault from GitHub
+
+Only in the Android app, and only while it is not paired with a PC. The app loads a vault out of a repository of yours
+onto the phone and shows it without the PC. It **reads only**: it changes nothing on GitHub, and there is no way to
+create or change a task yet.
+
+1. On the pairing screen tap **Load from GitHub**. The first time the app asks for a token: the link opens GitHub's page
+   with everything filled in for reading; choose the repository there, make the token, paste it.
+2. Choose the repository: type a part of its name to search those of your account, or an address
+   (`https://github.com/account/repository` or `account/repository`). Then its branch, and **Load**.
+3. Choose the areas. If the repository has an `areas.json`, only what it gives the class `public` or `internal` is
+   offered. Without one nothing is ticked, and only what you tick is loaded. Closed areas are not downloaded.
+
+The status bar then says from when the vault is. Under **Options and device** › **Folder or repository on the phone**,
+**Get from GitHub** loads what changed (an area that was closed on GitHub since goes from the phone), and **Disconnect
+and delete** removes the copy and the token from the phone. Revoke the token on GitHub as well if you do not need it
+any more. To load other areas or another repository, or to pair with a PC, disconnect first.
+
+Meetings, contacts and lists are not loaded. A vault of the work (`tricentis-vault`) is refused.
+
 ## 8. Disconnect
 
 **Disconnect and delete the data** (the last line of **Options and device**, after a question) removes the device key, the kept list

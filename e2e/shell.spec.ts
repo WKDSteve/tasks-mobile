@@ -24,7 +24,7 @@ const ROUTES: Record<string, unknown> = {
 
 interface Call {
   cmd: string;
-  args: { request?: { method?: string; path?: string; link?: string; name?: string; body?: string | null } } | null;
+  args: { token?: string; request?: { method?: string; path?: string; link?: string; name?: string; body?: string | null } } | null;
 }
 
 const HUB_A = 'a'.repeat(32);
@@ -39,11 +39,13 @@ interface Stand {
   id: string;
   /** What the clipboard holds. */
   clipboard: string | null;
+  /** The token of GitHub the shell keeps. */
+  token: string | null;
 }
 
 /** Puts the shell's `invoke` into the page; what it is asked is answered here and kept. */
 async function standIn(page: Page, paired = false): Promise<Stand> {
-  const stand: Stand = { calls: [], hub: 'ok', paired, id: HUB_A, clipboard: LINK };
+  const stand: Stand = { calls: [], hub: 'ok', paired, id: HUB_A, clipboard: LINK, token: null };
   await page.exposeFunction('__shell', (cmd: string, args: Call['args']) => {
     stand.calls.push({ cmd, args });
     switch (cmd) {
@@ -58,7 +60,16 @@ async function standIn(page: Page, paired = false): Promise<Stand> {
         return { paired: true, confirm: false, hub: stand.id };
       case 'phone_forget':
         stand.paired = false;
+        stand.token = null;
         return { paired: false, confirm: false };
+      case 'github_token':
+        return stand.token;
+      case 'github_token_save':
+        stand.token = args!.token!;
+        return null;
+      case 'github_token_forget':
+        stand.token = null;
+        return null;
       case 'link_fetch': {
         if (stand.hub !== 'ok') return { refused: stand.hub };
         const path = (args?.request?.path ?? '').split('?')[0]!;
@@ -233,4 +244,144 @@ test('every target of the pairing screen is at least 44 px', async ({ page }) =>
   await page.goto(SHELL);
   await expect(page.getByTestId('pair-scan')).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
+});
+
+// ── a vault out of a repository on GitHub, without a PC ──
+// The part that speaks to GitHub and answers for the copy is a stand-in (e2e/vault-part.js); the real one is tested in
+// tasks-desktop.
+
+const TOKEN = 'github_pat_madeUp0123456789';
+
+const switchPart = (page: Page, value: Record<string, unknown>) =>
+  page.evaluate((v) => localStorage.setItem('stand-in.switches', JSON.stringify(v)), value);
+
+/** From the pairing page to the choice of the areas of `repo`. */
+async function toAreas(page: Page, repo: string): Promise<void> {
+  await page.getByRole('button', { name: 'Load from GitHub' }).click();
+  await page.getByLabel('Token', { exact: true }).fill(TOKEN);
+  await page.getByRole('button', { name: 'Use this token' }).click();
+  const window = page.getByRole('dialog', { name: 'Repository on GitHub' });
+  await window.getByLabel('Search repositories').fill(repo);
+  await window.getByRole('button', { name: new RegExp(repo) }).click();
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+}
+
+test('a vault from GitHub: nothing is ticked at first, only the chosen areas come, and the phone only reads', async ({ page }) => {
+  const stand = await standIn(page);
+  const asked = addresses(page);
+  await page.goto(SHELL);
+  await toAreas(page, 'family-vault');
+  const dialog = page.getByTestId('area-choice');
+  await expect(dialog.getByRole('checkbox')).toHaveCount(4);
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  expect(await smallTargets(page)).toEqual([]);
+  await dialog.getByTestId('areas-load').click();
+  await expect(dialog.getByRole('alert')).toHaveText('Choose at least one area.');
+  await dialog.getByLabel('garden').check();
+  await dialog.getByTestId('areas-load').click();
+  await expect(page.getByTestId('local-status')).toContainText('GitHub');
+  await go(page, 'list');
+  await expect(page.getByText('Paint the shed')).toBeVisible();
+  await expect(page.getByText('Mend the roof')).toHaveCount(0);
+  // the token is the shell's, no hub was asked, and the page reached its own files only
+  expect(stand.token).toBe(TOKEN);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(TOKEN);
+  expect(stand.calls.some((c) => c.cmd === 'link_fetch')).toBe(false);
+  expect(asked.filter((url) => !url.startsWith(SHELL) || url.includes('/api/'))).toEqual([]);
+  await page.getByText('Paint the shed').click();
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
+  // no PC refuses it, and there is no way into a form that cannot be sent
+  await expect(page.getByTestId('no-change')).toHaveText('Read only: this vault comes from GitHub, and the app changes nothing there.');
+  await expect(page.locator('.fab')).toHaveCount(0);
+});
+
+test('a repository that says what may go to a phone: its areas are ticked, the closed ones only counted; Cancel loads nothing', async ({ page }) => {
+  await standIn(page);
+  await page.goto(SHELL);
+  await toAreas(page, 'shared-vault');
+  const dialog = page.getByTestId('area-choice');
+  await expect(dialog.getByTestId('areas-closed')).toHaveText('1 more area is closed and is not loaded.');
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await expect(dialog.getByText('workshop')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('stand-in.vault'))).toBeNull();
+});
+
+test('a repository that is no vault is said as such', async ({ page }) => {
+  await standIn(page);
+  await page.goto(SHELL);
+  await toAreas(page, 'notes');
+  await expect(page.getByText('This repository has no vault with areas.')).toBeVisible();
+  await expect(page.getByTestId('area-choice')).toHaveCount(0);
+});
+
+/** The page with the garden and the house loaded from GitHub before. */
+async function withVault(page: Page): Promise<Stand> {
+  const stand = await standIn(page);
+  stand.token = TOKEN;
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('stand-in.vault', JSON.stringify({ repo: 'sample/family-vault', branch: 'main', areas: ['garden', 'house'], readAt: Date.parse('2027-01-02T09:00:00Z') }));
+  });
+  await page.goto(SHELL);
+  await expect(page.getByTestId('local-status')).toBeVisible();
+  return stand;
+}
+
+test('fetching again takes away an area that was closed; with the last one the phone forgets the vault and says why', async ({ page }) => {
+  const stand = await withVault(page);
+  await device(page, 'local');
+  await expect(page.getByTestId('github-areas')).toHaveText('Loaded areas: garden, house');
+  await switchPart(page, { closed: ['house'] });
+  await page.getByRole('button', { name: 'Get from GitHub' }).click();
+  await expect(page.getByTestId('github-areas')).toHaveText('Loaded areas: garden');
+  await go(page, 'list');
+  await expect(page.getByText('Paint the shed')).toBeVisible();
+  await expect(page.getByText('Mend the roof')).toHaveCount(0);
+  await device(page, 'local');
+  await switchPart(page, { closed: ['house', 'garden'] });
+  await page.getByRole('button', { name: 'Get from GitHub' }).click();
+  await expect(page.getByTestId('notice')).toContainText('releases no area for a phone');
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  expect(stand.token).toBeNull();
+  await page.reload();
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  await expect(page.getByText('Paint the shed')).toHaveCount(0);
+});
+
+test('disconnecting deletes the copy and the token, and the phone can be paired with a PC after it', async ({ page }) => {
+  const stand = await withVault(page);
+  await device(page);
+  await page.getByRole('button', { name: 'Disconnect and delete the data' }).click();
+  await page.getByTestId('forget-confirm').getByRole('button', { name: 'Disconnect and delete the data' }).click();
+  await expect(page.getByTestId('pair-scan')).toBeVisible();
+  expect(stand.token).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('stand-in.vault'))).toBeNull();
+  await page.getByTestId('pair-scan').click();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await expect(page.getByTestId('local-status')).toHaveCount(0);
+});
+
+test('a copy the phone cannot read is said, not shown as "offline" without a word', async ({ page }) => {
+  const stand = await standIn(page);
+  stand.token = TOKEN;
+  await page.addInitScript(() => {
+    localStorage.setItem('stand-in.vault', JSON.stringify({ repo: 'sample/family-vault', branch: 'main', areas: ['garden'], readAt: 1 }));
+    localStorage.setItem('stand-in.switches', '{"failFetch":true}');
+  });
+  await page.goto(SHELL);
+  await expect(page.getByTestId('notice')).toContainText('the engine did not start');
+});
+
+test('a paired app neither loads that part nor offers it', async ({ page }) => {
+  await standIn(page, true);
+  const asked = addresses(page);
+  await page.goto(SHELL);
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await device(page);
+  await expect(page.locator('[data-device="local"]')).toHaveCount(0);
+  expect(asked.filter((url) => url.includes('/vault/'))).toEqual([]);
 });

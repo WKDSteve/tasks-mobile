@@ -81,6 +81,20 @@ export class Shell {
     return typeof text === 'string' && text.length <= MAX_LINK ? text : null;
   }
 
+  /** The token a vault is loaded from GitHub with, kept sealed by the shell; `null` when there is none. */
+  async githubToken(): Promise<string | null> {
+    const token = await this.call('github_token');
+    return typeof token === 'string' ? token : null;
+  }
+
+  async saveGithubToken(token: string): Promise<void> {
+    await this.call('github_token_save', { token });
+  }
+
+  async forgetGithubToken(): Promise<void> {
+    await this.call('github_token_forget');
+  }
+
   /** The bridge `appkit-ui/mobile` `ipcFetch` turns into a `fetch`. */
   readonly bridge: Bridge = async (request: BridgeRequest): Promise<BridgeResponse> => {
     try {

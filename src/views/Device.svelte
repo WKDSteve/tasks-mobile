@@ -37,7 +37,8 @@
     }
     if (app.mirrorWay && !app.local) out.push({ id: 'mirror', label: mirrorTexts(lang)('card.title'), state: app.mirror ? deviceText('used') : '' });
     out.push({ id: 'export', label: deviceText('export'), state: '' });
-    if (app.localWay && !app.local && !app.mirror) out.push({ id: 'local', label: localWayTexts(lang)('card.title'), state: '' });
+    // A vault from GitHub is looked after here too: get the new state, disconnect.
+    if (app.localWay && (__SHELL__ || !app.local) && !app.mirror) out.push({ id: 'local', label: localWayTexts(lang)('card.title'), state: '' });
     return out;
   });
   /** A way that is not offered any more (it is in use now) leads back to the overview. */
@@ -100,6 +101,8 @@
     {:else if open === 'export'}
       <h2>{deviceText('export')}</h2>
       <ExportPick {app} {t} />
+    {:else if __SHELL__}
+      {#await import('./GithubPart.svelte') then view}<view.default {app} {lang} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
     {:else}
       {#await import('./LocalWayCard.svelte') then view}<view.default {app} {lang} />{:catch}<p role="alert">{t('screen.load_failed')}</p>{/await}
     {/if}

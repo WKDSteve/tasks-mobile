@@ -121,6 +121,7 @@ async function main(): Promise<void> {
     (window as unknown as { __fakeMirror: unknown }).__fakeMirror = mirrorWay;
   } else if (__SHELL__) {
     makeSource = () => shell!.source;
+    localWay = shell!.localWay;
   } else {
     makeSource = (token) => new HubSource(window.fetch.bind(window), token ?? '');
   }

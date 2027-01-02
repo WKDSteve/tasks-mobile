@@ -28,6 +28,19 @@ answers paired devices only ([docs/USAGE.md](docs/USAGE.md)).
   page.
 - Every request carries the token as a bearer header; no cookie, no cache, no referrer.
 
+## A vault from GitHub (the Android app)
+
+- The app asks `api.github.com` with a token the person makes for it (GitHub's page is prefilled for reading the
+  contents of chosen repositories). The shell keeps the token, sealed by a key of the Android Keystore; the page gets
+  it for a request and never stores it. The policy of the shell lets the page reach no other address.
+- The classes come before the download: what `areas.json` does not release, and without that file what the person did
+  not tick, is not fetched. An `areas.json` that cannot be read releases nothing. Every *Get from GitHub* judges them
+  again; an area that is closed since is deleted from the phone.
+- What speaks to GitHub and answers for the copy is a part of the shell (`vault/`, built in tasks-desktop). The page
+  loads it from its own origin, and only while the phone is not paired. The copy lies unencrypted in the app's private
+  storage, as the kept list does.
+- Nothing is written to GitHub: the part has no such request, and refuses every write of the page.
+
 ## Data classes (MOB-02, MSEC-12)
 
 - The page shows and keeps only areas whose class is `public` or `internal`. An area without a class, an unknown class
