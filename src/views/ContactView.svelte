@@ -38,7 +38,7 @@
       {#if app.may('change')}<button data-testid="contact-edit" onclick={() => app.openContactForm(contact)}>{t('contact.edit')}</button>{/if}
     </div>
     <p class="muted untrusted">
-      {contact.area}{#if contact.org} · {markHidden(contact.org)}{/if}{#if contact.role} · {markHidden(contact.role)}{/if}{#if contact.tz} · {contact.tz}{/if}
+      {contact.area}{#if contact.org}{' · '}{markHidden(contact.org)}{/if}{#if contact.role}{' · '}{markHidden(contact.role)}{/if}{#if contact.tz}{' · '}{contact.tz}{/if}
     </p>
     {#if contact.tags.length > 0}<p class="muted untrusted">{contact.tags.map(markHidden).join(' · ')}</p>{/if}
     {#if !contact.data}<p class="muted" role="status">{t('contact.no_data')}</p>{/if}
@@ -70,7 +70,7 @@
       <PartPanel name="contact" id="meetings" current={part} {alone}>
         {#if alone}<h3>{t('contact.history')}</h3>{/if}
         <ul class="plain">
-          {#each app.contactView.history as h (h.id)}<li class="untrusted">{markHidden(h.title)}{#if h.present} · {t('contact.present')}{/if}</li>{/each}
+          {#each app.contactView.history as h (h.id)}<li class="untrusted">{markHidden(h.title)}{#if h.present}{' · '}{t('contact.present')}{/if}</li>{/each}
         </ul>
       </PartPanel>
     {/if}

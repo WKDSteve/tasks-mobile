@@ -114,14 +114,14 @@
   <div class="flat-head">
     <h2 class="untrusted" data-testid="meeting-title">{#if meeting.icon}<span aria-hidden="true">{meeting.icon} </span>{/if}{markHidden(meeting.title)}</h2>
     <p class="muted">
-      {dayText(meeting.date)}{#if meeting.time} · {meeting.time}{#if meeting.end}–{meeting.end}{/if}{/if}{#if originalTime(meeting)}
-        <span data-testid="original-time">({markHidden(originalTime(meeting))})</span>{/if}{#if meeting.location} · {markHidden(meeting.location)}{/if}
-      {#if meeting.status === 'cancelled'} · {t('meeting.cancelled')}{/if}
+      {dayText(meeting.date)}{#if meeting.time}{' · '}{meeting.time}{#if meeting.end}–{meeting.end}{/if}{/if}{#if originalTime(meeting)}
+        {' '}<span data-testid="original-time">({markHidden(originalTime(meeting))})</span>{/if}{#if meeting.location}{' · '}{markHidden(meeting.location)}{/if}
+      {#if meeting.status === 'cancelled'}{' · '}{t('meeting.cancelled')}{/if}
     </p>
     {#if meeting.online}
       <p>
         <a class="join" href={meeting.online} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-testid="join"
-          >{t('meeting.join')}{#if meeting.onlineService} · {meeting.onlineService}{/if}</a
+          >{t('meeting.join')}{#if meeting.onlineService}{' · '}{meeting.onlineService}{/if}</a
         >
       </p>
     {/if}
@@ -192,7 +192,7 @@
             <button type="button" onclick={() => voice.start()} disabled={app.busy} data-testid="meeting-voice">{t('capture.voice')}</button>
           {/if}
         </div>
-        <p class="muted note">{t('capture.files_limit', { n: 1, size: sizeText(MAX_FILE_BYTES) })}</p>
+        <p class="muted note">{t('meeting.file_limit', { size: sizeText(MAX_FILE_BYTES) })}</p>
         {/if}
         {#if voice.problem}
           <p class="bad" role="alert" data-testid="mic-problem">{t('capture.mic_failed', { message: voice.problem })}</p>
@@ -247,7 +247,7 @@
     {#if app.meetingView.followups.length > 0}
       <PartPanel name="meeting" id="followups" current={part}>
         <ul class="plain">
-          {#each app.meetingView.followups as f (f.n)}<li class="untrusted">{f.ticked ? '✓' : '○'} {markHidden(f.text)}{#if f.task} → <span translate="no">{f.task}</span>{/if}</li>{/each}
+          {#each app.meetingView.followups as f (f.n)}<li class="untrusted">{f.ticked ? '✓' : '○'} {markHidden(f.text)}{#if f.task}{' → '}<span translate="no">{f.task}</span>{/if}</li>{/each}
         </ul>
       </PartPanel>
     {/if}

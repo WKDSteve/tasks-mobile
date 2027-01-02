@@ -41,7 +41,7 @@
           <li>
             <button class="row" data-contact={c.id} onclick={() => void app.openContact(c)}>
               <span class="title untrusted">{markHidden(c.name)}</span>
-              <span class="muted untrusted">{c.area}{#if c.org} · {markHidden(c.org)}{/if}{#if c.role} · {markHidden(c.role)}{/if}</span>
+              <span class="muted untrusted">{c.area}{#if c.org}{' · '}{markHidden(c.org)}{/if}{#if c.role}{' · '}{markHidden(c.role)}{/if}</span>
             </button>
           </li>
         {/each}

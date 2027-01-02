@@ -1,5 +1,5 @@
 // The colours of the areas (src/look.css) over the palette: every pair that is drawn can be read in both themes.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const look = readFileSync('src/look.css', 'utf8');
@@ -62,5 +62,14 @@ describe.each([
 
   it('no two areas have the same colour', () => {
     expect(new Set(TONES.map((name) => token(name, theme).join())).size).toBe(TONES.length);
+  });
+});
+
+// The corners of the look stand in look.css alone: a view names one, it does not set a number of its own.
+describe('corners', () => {
+  const views = ['src/App.svelte', ...readdirSync('src/views').map((name) => `src/views/${name}`)];
+  it.each(views.filter((file) => file.endsWith('.svelte')))('%s takes every corner from a token', (file) => {
+    const own = [...readFileSync(file, 'utf8').matchAll(/border-radius:\s*([^;]+);/g)].map((m) => m[1]!).filter((value) => /[1-9]\d*px/.test(value));
+    expect(own).toEqual([]);
   });
 });

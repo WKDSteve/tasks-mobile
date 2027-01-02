@@ -210,7 +210,6 @@
     font-size: 1.1rem;
     margin: 0;
     flex: 1;
-    min-width: 0;
   }
   .icon {
     border: 0;
@@ -219,6 +218,7 @@
     padding: 0;
   }
   .fake {
+    min-width: 0;
     font-size: 0.8rem;
     padding: 2px 8px;
     border-radius: var(--radius-pill);
@@ -242,7 +242,7 @@
     bottom: calc(64px + env(safe-area-inset-bottom));
     width: 56px;
     height: 56px;
-    border-radius: 20px;
+    border-radius: var(--radius-fab);
     font-size: 1.6rem;
     box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
   }

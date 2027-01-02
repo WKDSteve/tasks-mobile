@@ -148,8 +148,8 @@
       {@const items = placed.days.get(day) ?? []}
       <section class="day" data-day={day} aria-labelledby="cal-day-{day}">
         <h3 id="cal-day-{day}">
-          {weekdayText(day, lang)}{#if day === app.day} · {ct('today')}{/if}
-          <span class="muted count">{ct('day_count', { n: items.length })}</span>
+          {weekdayText(day, lang)}{#if day === app.day}{' · '}{ct('today')}{/if}
+          <span class="muted count">{ct(items.length === 1 ? 'day_count_one' : 'day_count', { n: items.length })}</span>
         </h3>
         <ul>
           {#each items as item (`${item.done ? 'f' : 'o'}:${item.id}`)}
@@ -159,13 +159,13 @@
                 <button class="row" onclick={() => void app.openTask(task)}>
                   <span class="mark" aria-hidden="true">○</span>
                   <span class="title untrusted">{markHidden(item.title)}</span>
-                  <span class="meta muted"><span class="visually-hidden">{ct('open')} · </span>{item.area}{#if item.prio !== null} · P{item.prio}{/if}</span>
+                  <span class="meta muted"><span class="visually-hidden">{ct('open')} · </span>{item.area}{#if item.prio !== null}{' · '}P{item.prio}{/if}</span>
                 </button>
               {:else}
                 <div class="row finished-row">
                   <span class="mark" aria-hidden="true">✓</span>
                   <span class="title untrusted">{markHidden(item.title)}</span>
-                  <span class="meta muted"><span class="visually-hidden">{ct('finished')} · </span>{item.area}{#if item.prio !== null} · P{item.prio}{/if}</span>
+                  <span class="meta muted"><span class="visually-hidden">{ct('finished')} · </span>{item.area}{#if item.prio !== null}{' · '}P{item.prio}{/if}</span>
                 </div>
               {/if}
             </li>

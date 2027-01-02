@@ -177,7 +177,7 @@
         {/if}
         {#each app.detail.questions as q (q.n)}
           <fieldset>
-            <legend class="untrusted">{markHidden(q.title)}{#if q.answered} · <span class="ok">{t('task.answered')}</span>{/if}</legend>
+            <legend class="untrusted">{markHidden(q.title)}{#if q.answered}{' · '}<span class="ok">{t('task.answered')}</span>{/if}</legend>
             {#each q.options as o (o.n)}
               <button
                 class="option"

@@ -224,9 +224,13 @@
   .flat-tools[hidden] {
     display: none;
   }
+  /* Side by side where both choices fit their words, else one below the other. */
+  #reports-filter {
+    flex-wrap: wrap;
+  }
   .flat-tools label {
     display: grid;
-    flex: 1;
+    flex: 1 1 9.5rem;
     gap: 4px;
     min-width: 0;
   }

@@ -81,7 +81,7 @@
     position: relative;
     flex: 1 0 auto;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-tab);
     background: none;
     color: var(--muted);
     padding-inline: 12px;

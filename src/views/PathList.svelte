@@ -30,7 +30,7 @@
         <button class="row" onclick={() => void app.openPath(p)}>
           <span class="title untrusted">{#if p.icon}<span aria-hidden="true">{p.icon} </span>{/if}{markHidden(p.title)}</span>
           <span class="muted">
-            {p.area} · {t('paths.progress', { done: done(p), total: p.progress.total })}{#if p.level} · {t('paths.level', { n: p.level.level })}{#if p.level.name} {markHidden(p.level.name)}{/if}{/if}
+            {p.area} · {t('paths.progress', { done: done(p), total: p.progress.total })}{#if p.level}{' · '}{t('paths.level', { n: p.level.level })}{#if p.level.name}{' '}{markHidden(p.level.name)}{/if}{/if}
           </span>
           <progress max={Math.max(p.progress.total, 1)} value={done(p)} aria-hidden="true"></progress>
         </button>

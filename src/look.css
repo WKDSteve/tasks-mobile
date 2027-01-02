@@ -15,6 +15,9 @@
   --radius: 14px;
   --radius-sm: 10px;
   --radius-lg: 16px;
+  /* The raised tab inside its strip, and the button that makes a new task. */
+  --radius-tab: 12px;
+  --radius-fab: 20px;
 
   /* The values decided for the apps; the kit has no tokens for them yet. */
   --motion-instant: 80ms;

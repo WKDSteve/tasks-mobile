@@ -366,17 +366,21 @@
     font-size: 1rem;
     margin: 20px 0 8px;
   }
-  /* The longer words are those of the second choice. */
+  /* The longer words are those of the second choice: on a narrow phone it takes a line of its own. */
   .choose {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin: 10px 0;
   }
   .choose div {
     display: grid;
+    flex: 2 1 6.5rem;
     gap: 4px;
     min-width: 0;
+  }
+  .choose div + div {
+    flex: 3 1 12rem;
   }
   .choose select {
     padding-inline: 8px;

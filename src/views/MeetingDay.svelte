@@ -96,7 +96,7 @@
   <details class="foreign" class:running data-foreign={r.id}>
     <summary aria-current={running ? 'time' : undefined}>
       <span class="lines">
-        {#if r.start}<span class="when">{r.start}{#if r.end}–{r.end}{/if}{#if running} · <strong>{rt('now')}</strong>{/if}</span>{/if}
+        {#if r.start}<span class="when">{r.start}{#if r.end}–{r.end}{/if}{#if running}{' · '}<strong>{rt('now')}</strong>{/if}</span>{/if}
         <span class="title untrusted">{markHidden(r.title) || rt('untitled')}</span>
         <span class="muted untrusted">{rt('from', { name: markHidden(r.source) })}</span>
       </span>
@@ -135,7 +135,7 @@
         <li>
           <button class="row" class:cancelled={m.status === 'cancelled'} data-meeting={m.id} onclick={() => void app.openMeeting(m, 'meetingday')}>
             <span class="title untrusted">{#if m.icon}<span aria-hidden="true">{m.icon} </span>{/if}{markHidden(m.title)}</span>
-            <span class="muted">{where(m)}{#if m.status === 'cancelled'} · {t('meeting.cancelled')}{/if}</span>
+            <span class="muted">{where(m)}{#if m.status === 'cancelled'}{' · '}{t('meeting.cancelled')}{/if}</span>
           </button>
         </li>
       {/each}
@@ -156,10 +156,10 @@
           <li>
             <button class="row" class:cancelled={b.meeting.status === 'cancelled'} class:running aria-current={running ? 'time' : undefined} data-meeting={b.meeting.id} onclick={() => void app.openMeeting(b.meeting, 'meetingday')}>
               <span class="when">{b.from}{#if b.to}–{b.to}{/if}{#if originalTime(b.meeting)}
-                  <span data-testid="original-time">({markHidden(originalTime(b.meeting))})</span>{/if}{#if running} · <strong>{rt('now')}</strong>{/if}</span
+                  {' '}<span data-testid="original-time">({markHidden(originalTime(b.meeting))})</span>{/if}{#if running}{' · '}<strong>{rt('now')}</strong>{/if}</span
               >
               <span class="title untrusted">{#if b.meeting.icon}<span aria-hidden="true">{b.meeting.icon} </span>{/if}{markHidden(b.meeting.title)}</span>
-              <span class="muted">{where(b.meeting)}{#if b.meeting.status === 'cancelled'} · {t('meeting.cancelled')}{/if}</span>
+              <span class="muted">{where(b.meeting)}{#if b.meeting.status === 'cancelled'}{' · '}{t('meeting.cancelled')}{/if}</span>
             </button>
           </li>
         {/if}
@@ -181,10 +181,10 @@
         >
           <button class="block" class:cancelled={b.meeting.status === 'cancelled'} data-meeting={b.meeting.id} onclick={() => void app.openMeeting(b.meeting, 'meetingday')}>
             <span class="when">{b.from}{#if b.to}–{b.to}{/if}{#if originalTime(b.meeting)}
-                <span data-testid="original-time">({markHidden(originalTime(b.meeting))})</span>{/if}</span
+                {' '}<span data-testid="original-time">({markHidden(originalTime(b.meeting))})</span>{/if}</span
             >
             <span class="title untrusted">{#if b.meeting.icon}<span aria-hidden="true">{b.meeting.icon} </span>{/if}{markHidden(b.meeting.title)}</span>
-            <span class="muted">{where(b.meeting)}{#if b.meeting.status === 'cancelled'} · {t('meeting.cancelled')}{/if}</span>
+            <span class="muted">{where(b.meeting)}{#if b.meeting.status === 'cancelled'}{' · '}{t('meeting.cancelled')}{/if}</span>
           </button>
         </li>
       {/each}

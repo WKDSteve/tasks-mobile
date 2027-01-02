@@ -126,7 +126,7 @@
     {path.area} · {t('paths.progress', {
       done: closedCount,
       total: path.progress.total,
-    })}{#if path.xp} · {t('paths.xp', { earned: path.xp.earned, possible: path.xp.possible })}{/if}
+    })}{#if path.xp}{' · '}{t('paths.xp', { earned: path.xp.earned, possible: path.xp.possible })}{/if}
   </p>
   <progress max={Math.max(path.progress.total, 1)} value={closedCount} aria-hidden="true"></progress>
   {#if !canTick}

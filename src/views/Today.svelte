@@ -220,12 +220,12 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    gap: 8px;
+    gap: 6px;
     padding: 10px 12px 2px;
   }
   .tiles li {
     display: grid;
-    padding: 10px 12px;
+    padding: 10px 8px;
     border-radius: var(--radius-lg);
     background: var(--tone-soft);
   }
