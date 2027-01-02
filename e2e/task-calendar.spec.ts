@@ -8,7 +8,7 @@ import { expect, fakeHub, open, test, go } from './fixtures';
 
 async function openCalendar(page: Page): Promise<void> {
   await go(page, 'taskcalendar');
-  await expect(page.getByRole('heading', { name: 'Task calendar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Task calendar', level: 2 })).toBeVisible();
 }
 
 async function choose(page: Page, field: string, span: string): Promise<void> {
@@ -66,7 +66,7 @@ test('lists the tasks of a day by the chosen date, open and finished, and opens 
   await page.locator('li[data-id="garden/water-the-plants"] button').click();
   await expect(page.getByTestId('task-title')).toContainText('Water the plants');
   await page.getByRole('button', { name: '← Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Task calendar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Task calendar', level: 2 })).toBeVisible();
   await expect(page.getByLabel('Date', { exact: true })).toHaveValue('start');
   await expect(page.getByLabel('Period', { exact: true })).toHaveValue('week');
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { App } from './lib/app.svelte';
-  import { chooseLang, reason, translator } from './lib/i18n';
+  import type { App, Screen } from './lib/app.svelte';
+  import { chooseLang, reason, translator, type TextKey } from './lib/i18n';
   import { preloadViews } from './lib/preload';
   import type { Shared } from './lib/share';
   import type { Elsewhere, Hubs } from './lib/shellHubs';
@@ -61,10 +61,20 @@
   const waiting = $derived(app.pending.length + app.unread);
   /** Whose colour the header and the view have. */
   const tone = $derived(toneOf(app.screen));
+  /** The views that are no target of an area but have a name of their own: the one the menu or the view uses. */
+  const NAMED: Partial<Record<Screen, TextKey>> = {
+    queue: 'nav.queue',
+    decisions: 'decisions.title',
+    workorder: 'order.title',
+    taskcalendar: 'calendar.title',
+    brief: 'nav.brief',
+    questions: 'questions.title',
+  };
   /** What the header calls the place that is shown. */
+  const named = $derived(NAMED[app.screen]);
   const title = $derived(
-    app.screen === 'queue'
-      ? t('nav.queue')
+    named
+      ? t(named)
       : app.screen === 'device'
       ? areaText(lang, 'device')
       : tone === 'lists'
@@ -200,7 +210,8 @@
   .top {
     display: flex;
     align-items: center;
-    gap: 8px;
+    /* Narrow: "Arbeitsreihenfolge" beside three symbols on a phone of 320 px. */
+    gap: 4px;
     padding: 4px 4px;
     min-height: 56px;
     background: var(--tone-soft);
@@ -225,6 +236,17 @@
     background: var(--surface-2);
     color: var(--warn);
     border: 1px solid var(--warn);
+  }
+  /* The mark of the test data takes a line of its own on a phone, so the name of the view keeps its room. */
+  @media (width < 30rem) {
+    .top {
+      flex-wrap: wrap;
+    }
+    .fake {
+      order: 1;
+      flex-basis: 100%;
+      text-align: center;
+    }
   }
   .notice {
     margin: 8px 16px;

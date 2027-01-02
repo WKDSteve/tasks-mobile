@@ -13,7 +13,7 @@
   import { untrack } from 'svelte';
   import { markHidden } from 'appkit-ui/text';
   import { addDays, dayGrid, isRunning, MIN_SPAN } from '../lib/dayGrid';
-  import { dayText, weekdayText, dateTimeText } from '../lib/format';
+  import { dayText, weekdayName, dateTimeText } from '../lib/format';
   import { place } from '../lib/place';
   import { originalTime } from '../lib/zones';
   import type { App } from '../lib/app.svelte';
@@ -112,7 +112,7 @@
 <section class="flat" aria-labelledby="meetday-title" data-testid="meeting-day" data-day={day}>
   <div class="flat-head day">
     <button aria-label={rt('prev')} data-testid="meetday-prev" onclick={() => void app.openMeetingDay(addDays(day, -1))}>‹</button>
-    <h2 id="meetday-title" aria-live="polite">{day === app.day ? `${rt('today')}, ` : ''}{weekdayText(day)} <span class="muted">{dayText(day)}</span></h2>
+    <h2 id="meetday-title" aria-live="polite">{day === app.day ? `${rt('today')}, ` : ''}{weekdayName(day)}, <span class="muted">{dayText(day)}</span></h2>
     <button aria-label={rt('next')} data-testid="meetday-next" onclick={() => void app.openMeetingDay(addDays(day, 1))}>›</button>
   </div>
   {#if day !== app.day}

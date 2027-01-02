@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayText, sizeText, weekdayText } from './format';
+import { dayText, sizeText, weekdayName, weekdayText } from './format';
 
 const plain = (s: string): string => s.replace(/\s/g, ' ');
 
@@ -25,5 +25,12 @@ describe('days from the hub, shown', () => {
   });
   it('a short weekday with day and month', () => {
     expect(weekdayText('2026-11-24', 'en')).toMatch(/^Tue/);
+  });
+});
+
+describe('weekdayName', () => {
+  it('names the day without the date that stands beside it', () => {
+    expect(weekdayName('2026-11-24', 'en')).toBe('Tue');
+    expect(weekdayName('2026-11-24', 'de')).toBe('Di');
   });
 });

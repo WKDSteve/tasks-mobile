@@ -53,6 +53,13 @@ export function weekdayText(iso: string, lang: string = pageLang()): string {
   return dateFormat(lang, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
+/** An ISO day as its short weekday alone (`Di`), where the date stands beside it. */
+export function weekdayName(iso: string, lang: string = pageLang()): string {
+  const date = new Date(`${iso}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return dateFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(date);
+}
+
 /** How long ago, short: "12 sec. ago", "vor 3 Min."; from an hour on in hours, from two days on in days. */
 export function ageText(ms: number, lang: string = pageLang()): string {
   const seconds = Math.max(0, Math.round(ms / 1000));

@@ -3,7 +3,6 @@
   import { pathShown, pointReason, pointResult, showPoint } from '../lib/typed.svelte';
   import { hasBlock, parseExercise } from '../lib/exercise';
   import { pageLang } from '../lib/format';
-  import { questionsTranslator } from '../lib/questionsTexts';
   import PointExercise from './PointExercise.svelte';
   import LearnText from './LearnText.svelte';
   import LinkedFile from './LinkedFile.svelte';
@@ -114,7 +113,7 @@
   {#if app.pathFrom === 'pathmap'}
     <button class="flat-back" onclick={() => void app.openPathMap()}>← {t('pathmap.title')}</button>
   {:else if app.pathFrom === 'questions'}
-    <button class="flat-back" onclick={() => (app.screen = 'questions')} data-testid="path-back-questions">← {questionsTranslator(pageLang() === 'de' ? 'de' : 'en')('title')}</button>
+    <button class="flat-back" onclick={() => (app.screen = 'questions')} data-testid="path-back-questions">← {t('questions.title')}</button>
   {:else}
     <button class="flat-back" onclick={() => void app.openPaths()}>← {t('paths.back')}</button>
   {/if}

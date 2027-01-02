@@ -5,7 +5,6 @@ import { lookup } from 'appkit-ui/i18n';
 import type { Lang } from './i18n';
 
 const de = {
-  'title': 'Fragekarten',
   'back': 'Lernen',
   'intro': 'Die Fragen aus dem Selbstcheck der Lernpfade. Erst selbst antworten, dann vergleichen und sagen, ob es saß.',
   'loading': 'Die Fragen werden gelesen …',
@@ -64,7 +63,6 @@ const de = {
 export type QuestionTextKey = keyof typeof de;
 
 const en: Record<QuestionTextKey, string> = {
-  'title': 'Question cards',
   'back': 'Learn',
   'intro': 'The questions of the self checks of the learning paths. Answer first, then compare and say whether you knew it.',
   'loading': 'Reading the questions …',

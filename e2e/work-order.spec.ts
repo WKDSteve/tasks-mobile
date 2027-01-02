@@ -10,7 +10,7 @@ const rows = (page: Page) => page.getByTestId('order-list').locator('li');
 
 async function openOrder(page: Page, name: string): Promise<void> {
   await go(page, 'workorder');
-  await expect(page.getByRole('heading', { name: 'Working order' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Working order', level: 2 })).toBeVisible();
   await area(page).selectOption(name);
 }
 

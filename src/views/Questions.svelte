@@ -179,7 +179,7 @@
 
 <p><button onclick={() => void app.openLearn()} data-testid="questions-back">← {qt('back')}</button></p>
 
-<h2>{qt('title')}</h2>
+<h2>{t('questions.title')}</h2>
 
 <div role="status">
   {#if read.state === 'loading'}
